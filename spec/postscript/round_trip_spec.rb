@@ -202,6 +202,71 @@ RSpec.describe "postscript round-trip property" do
     expect(program.header.comments).to eq([["Vendor", "x"]])
   end
 
+  {
+    "page and resource markers" => <<~PS,
+      %%Page: 1 1
+      %%+ extra
+      %%BeginResource: procset X 1 0
+      %%+ more
+      %%EndResource
+      showpage
+    PS
+    "an unknown comment" => <<~PS,
+      %%Foo:  body value
+      %%+  extra
+      showpage
+    PS
+  }.each do |description, body|
+    it "keeps continuations with #{description} in the body" do
+      source = "%!PS-Adobe-3.0\n%%EndComments\n#{body}"
+      program = Postscript.parse(source)
+      output = Postscript.serialize(program)
+      header, output_body = output.split("%%EndComments\n", 2)
+      markers = program.body.grep(Postscript::Model::Program::DSCMarker)
+
+      header_comments = [
+        "%%Creator: #{Postscript::Serializer::DEFAULT_CREATOR}\n",
+        "%%LanguageLevel: 3\n",
+      ]
+      expect(header.lines.grep(/^%%/)).to eq(header_comments)
+      expect(output_body).to eq(body)
+      expect(markers.map(&:text)).to include(
+        body.lines.first(2).join.delete_prefix("%%").chomp,
+      )
+    end
+  end
+
+  it "keeps body continuations out of the header without EndComments" do
+    header = "%%DocumentFonts: Helvetica\n%%+ Courier\n%%BeginSetup\n"
+    body = "0\npop\n\n%%+ orphan\n%%+ another\n" \
+           "%%Vendor: first\n\n%%+ detached\n%%Vendor: last\nshowpage\n"
+    program = Postscript.parse("#{header}#{body}")
+    output = Postscript.serialize(program)
+    serialized_header, serialized_body = output.split("%%EndComments\n", 2)
+
+    expect(program.header.document_fonts).to eq(%w[Helvetica Courier])
+    expect(program.header.comments).to eq([["BeginSetup", nil]])
+    body_comments = /^%%(?:Vendor:|\+ orphan|\+ detached)/
+    expect(serialized_header).not_to match(body_comments)
+    expect(serialized_body).to eq(body)
+    expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
+  end
+
+  it "classifies the same DSC keyword by its position" do
+    body = "%%BeginCustom\n%%Title:  Body title\n%%+ detail\n" \
+           "%%EndCustom\nshowpage\n"
+    source = "%%Title: Header title\n%%EndComments\n#{body}"
+    program = Postscript.parse(source)
+    header, output_body = Postscript.serialize(program)
+      .split("%%EndComments\n", 2)
+    sections = program.body.grep(Postscript::Model::Program::Section)
+
+    expect(program.header.title).to eq("Header title")
+    expect(header.lines.grep(/^%%Title:/)).to eq(["%%Title: Header title\n"])
+    expect(output_body).to eq(body)
+    expect(sections.map(&:keyword)).to eq(%w[BeginCustom EndCustom])
+  end
+
   context "with page setup comments" do
     let(:pages) do
       <<~PS
@@ -245,14 +310,13 @@ RSpec.describe "postscript round-trip property" do
     it "keeps the img.ps page setup after its page marker" do
       source = read_fixture("ps2svg/img.ps")
       output = Postscript.serialize(Postscript.parse(source))
-      page_comments = /^%%(?:
-        Page:|(?:Begin|End)PageSetup|PageMedia:|PageBoundingBox:
-      )/x
+      source_header, source_body = source.split("%%EndComments\n", 2)
       header, body = output.split("%%EndComments\n", 2)
 
-      expect(header).not_to match(page_comments)
-      expect(body.lines.grep(page_comments))
-        .to eq(source.lines.grep(page_comments))
+      expect(header.lines.grep(/^%%/)).to match_array(
+        source_header.lines.grep(/^%%/),
+      )
+      expect(body.lines.grep(/^%%/)).to eq(source_body.lines.grep(/^%%/))
     end
   end
 
@@ -359,8 +423,7 @@ RSpec.describe "postscript round-trip property" do
 
   {
     "a typed numeric header comment" => "%%Pages: 1",
-    "executable code" => "0 pop",
-    "a section marker" => "%%BeginSetup",
+    "a colon-less header comment" => "%%BeginSetup",
     "an ordinary comment" => "% separator",
   }.each do |boundary, line|
     context "with an orphan after #{boundary}" do
@@ -379,17 +442,25 @@ RSpec.describe "postscript round-trip property" do
         PS
       end
 
+      let(:expected_comments) do
+        comments = [
+          ["+", "orphan"], ["+", "another"], ["Vendor", "first"],
+          ["+", "third"], ["Vendor", "last"]
+        ]
+        if line == "%%BeginSetup"
+          comments.insert(0, ["BeginSetup", nil])
+          comments.insert(4, ["BeginSetup", nil])
+        end
+        comments
+      end
+
       it "preserves orphan DSC continuations" do
         program = Postscript.parse(source)
         output = Postscript.serialize(program)
         reparsed = Postscript.parse(output)
 
         expect(reparsed.header.document_fonts).to eq(%w[Helvetica Courier])
-        comments = [
-          ["+", "orphan"], ["+", "another"], ["Vendor", "first"],
-          ["+", "third"], ["Vendor", "last"]
-        ]
-        expect(reparsed.header.comments).to eq(comments)
+        expect(reparsed.header.comments).to eq(expected_comments)
         expect(reparsed.header.custom).to eq(program.header.custom)
         expect(Postscript.serialize(reparsed)).to eq(output)
       end
@@ -401,7 +472,7 @@ RSpec.describe "postscript round-trip property" do
     "BoundingBox" => "0 0 10 10",
     "DocumentFonts" => "Helvetica",
   }.each do |keyword, value|
-    it "emits one resolved #{keyword} entry for a deferred trailer value" do
+    it "keeps the deferred #{keyword} value in the trailer" do
       source = <<~PS
         %%#{keyword}: (atend)
         %%EndComments
@@ -411,20 +482,22 @@ RSpec.describe "postscript round-trip property" do
         %%EOF
       PS
       output = Postscript.serialize(Postscript.parse(source))
-      expect(output.lines.grep(/^%%#{keyword}:/)).to eq(
-        ["%%#{keyword}: #{value}\n"],
+      header, body = output.split("%%EndComments\n", 2)
+      expect(header.lines.grep(/^%%#{keyword}:/)).to eq(
+        ["%%#{keyword}: (atend)\n"],
       )
+      expect(body).to include("%%Trailer\n%%#{keyword}: #{value}\n%%EOF\n")
     end
   end
 
   it "round-trips DSC markers beside their array instead of as operands" do
-    source = "[\n%%BeginSetup\n1\n%%EndSetup\n] pop\nshowpage\n"
+    source = "[\n%%BeginSetup\n%%+ more\n1\n%%EndSetup\n] pop\nshowpage\n"
     serialized = Postscript.serialize(Postscript.parse(source))
     reparsed = Postscript.parse(serialized)
     markers = reparsed.body.grep(Postscript::Model::Program::Section)
     array = reparsed.body.grep(Postscript::Model::Literals::ArrayLiteral).first
 
-    expect(markers.map(&:text)).to eq(%w[BeginSetup EndSetup])
+    expect(markers.map(&:text)).to eq(["BeginSetup\n%%+ more", "EndSetup"])
     expect(array.elements.map(&:value)).to eq([1])
     expect(Postscript.serialize(reparsed)).to eq(serialized)
   end

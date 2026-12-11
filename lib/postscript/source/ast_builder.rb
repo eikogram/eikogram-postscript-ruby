@@ -10,9 +10,15 @@ module Postscript
       attr_reader :tokens, :stack, :body, :header, :dict_stack, :recursion_depth
 
       MAX_PROC_DEPTH = 64
+      COMPOSITE_DEPTH_CHANGE = {
+        array_open: 1, dict_open: 1, proc_open: 1,
+        array_close: -1, dict_close: -1, proc_close: -1
+      }.freeze
+      private_constant :COMPOSITE_DEPTH_CHANGE
 
-      def initialize(tokens)
+      def initialize(tokens, in_body: false)
         @tokens = tokens
+        @header_end = in_body ? 0 : header_end_line
         @stack = OperandStack.new
         @body = []
         @dict_stack = [{}] # global dictionary
@@ -27,7 +33,7 @@ module Postscript
       def build
         Model::Operators.load_all!
         consume_until(tokens.length)
-        Model::Program.new(header: @header, body: @body)
+        Model::Program.new(header: @header, body: @body, append_eof: false)
       end
 
       private
@@ -177,7 +183,7 @@ module Postscript
         # outer one.
         return [] if sub_tokens.empty?
 
-        program = AstBuilder.new(sub_tokens).build
+        program = AstBuilder.new(sub_tokens, in_body: true).build
         return program.body unless collected
 
         # Keep DSC metadata next to the literal without passing it as an operand.
@@ -285,28 +291,68 @@ module Postscript
         nil
       end
 
+      def header_end_line
+        # A top-level EndComments takes precedence over the implicit boundary.
+        first_code = nil
+        depth = 0
+        tokens.each do |token|
+          case token.type
+          when :dsc
+            return token.line if depth.zero? && token.value.strip == "EndComments"
+          else
+            first_code ||= token.line
+            depth += COMPOSITE_DEPTH_CHANGE.fetch(token.type, 0)
+          end
+        end
+        first_code || Float::INFINITY
+      end
+
       def apply_dsc(token, collected)
         text = token.value.strip
-        return apply_dsc_continuation(text, token.line, collected) if text.start_with?("+")
-
+        @dsc_target = nil unless @dsc_line && token.line == @dsc_line + 1
         @dsc_line = token.line
+
+        if token.line < @header_end
+          apply_header_comment(text)
+        elsif token.line == @header_end && text == "EndComments"
+          @dsc_target = nil
+        else
+          apply_body_comment(token.value, collected)
+        end
+      end
+
+      def apply_header_comment(text)
+        return apply_dsc_continuation(text) if text.start_with?("+")
+
         @dsc_target = nil
         keyword, separator, value = text.partition(":")
         keyword = keyword.strip
         value = separator.empty? ? nil : value.strip
-        case keyword
-        when "Page"
-          append_statement(Model::Program::Page.new(token.value), collected)
-        when *Model::Program::Section::KEYWORDS
-          append_statement(Model::Program::Section.new(token.value), collected)
-        when "PageMedia", "PageBoundingBox", "IncludeResource"
-          @dsc_target = Model::Program::DSCMarker.new(token.value)
-          append_statement(@dsc_target, collected)
-        when *Model::Program::Header::RESOURCE_FIELDS.keys
-          @dsc_target = Model::Program::Header::RESOURCE_FIELDS.fetch(keyword)
-          @header = @header.with(@dsc_target => dsc_items(@dsc_target, value.to_s))
+        if (field = Model::Program::Header::RESOURCE_FIELDS[keyword])
+          @dsc_target = field
+          @header = @header.with(field => dsc_items(field, value.to_s))
         else
           apply_dsc_header(text, keyword, value)
+        end
+      end
+
+      def apply_body_comment(raw, collected)
+        text = raw.strip
+        if text.start_with?("+") && @dsc_target.is_a?(Model::Program::DSCMarker)
+          @dsc_target = @dsc_target.class.new("#{@dsc_target.text}\n%%#{raw}")
+          @body[-1] = collected[-1] = @dsc_target
+        else
+          @dsc_target = body_marker_class(text.partition(":").first.rstrip).new(raw)
+          append_statement(@dsc_target, collected)
+        end
+      end
+
+      def body_marker_class(keyword)
+        case keyword
+        when "Page" then Model::Program::Page
+        when *Model::Program::Section::KEYWORDS, /\A(?:Begin|End)/
+          Model::Program::Section
+        else Model::Program::DSCMarker
         end
       end
 
@@ -329,13 +375,9 @@ module Postscript
         end
       end
 
-      def apply_dsc_continuation(text, line, collected)
-        @dsc_target = nil unless @dsc_line && line == @dsc_line + 1
-        @dsc_line = line
+      def apply_dsc_continuation(text)
         value = text.delete_prefix("+").strip
         case @dsc_target
-        when Model::Program::DSCMarker
-          append_statement(Model::Program::DSCMarker.new(text), collected)
         when Symbol
           previous = @header.public_send(@dsc_target)
           continued = if previous.is_a?(Array)
@@ -376,8 +418,6 @@ module Postscript
                                  pages: ::Regexp.last_match(2)&.to_i)
         when /\ALanguageLevel:\s*(\d+)\z/
           @header = @header.with(language_level: ::Regexp.last_match(1).to_i)
-        when "EOF", "EndComments"
-          nil
         else
           @dsc_target = @header.comments.length unless value.nil?
           @header = @header.with(comments: @header.comments + [[keyword, value]],

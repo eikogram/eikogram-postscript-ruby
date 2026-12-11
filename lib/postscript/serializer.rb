@@ -32,9 +32,15 @@ module Postscript
     def call
       buffer = String.new(capacity: 4096)
       emit_header(buffer)
-      emit_body(buffer)
-      buffer << "showpage\n" unless body_has_showpage?
-      buffer << "%%EOF\n"
+      eof = program.body.find do |statement|
+        statement.is_a?(Model::Program::DSCMarker) && statement.keyword == "EOF"
+      end
+      showpage = !body_has_showpage?
+      emit_body(buffer, showpage_before: showpage ? eof : nil)
+      unless eof
+        buffer << "showpage\n" if showpage
+        buffer << "%%EOF\n" if program.append_eof
+      end
       buffer
     end
 
@@ -152,8 +158,9 @@ module Postscript
     end
     private :resolved_dsc_value?
 
-    def emit_body(buffer)
+    def emit_body(buffer, showpage_before: nil)
       program.body.each do |statement|
+        buffer << "showpage\n" if statement.equal?(showpage_before)
         emit_statement(statement, buffer)
       end
     end
@@ -161,7 +168,7 @@ module Postscript
     def emit_statement(statement, buffer)
       case statement
       when Model::Program::DSCMarker
-        buffer << "%%" << statement.text << "\n"
+        emit_body_marker(statement, buffer)
       when Model::Literals::Number
         buffer << FormatNumber.call(statement.value) << "\n"
       when Model::Literals::Name
@@ -195,6 +202,13 @@ module Postscript
       end
     end
 
+    def emit_body_marker(statement, buffer)
+      # Keep an orphan continuation detached after whitespace is normalized.
+      buffer << "\n" if statement.text.lstrip.start_with?("+")
+      buffer << "%%" << statement.text << "\n"
+    end
+    private :emit_body_marker
+
     # Inline form for nodes nested inside an array, dictionary or
     # procedure: composites recurse, operators and name references
     # emit their keyword. Covers every node the AstBuilder can place
@@ -202,7 +216,8 @@ module Postscript
     def emit_inline(statement, buffer)
       case statement
       when Model::Program::DSCMarker
-        buffer << "\n%%" << statement.text << "\n"
+        buffer << "\n"
+        emit_body_marker(statement, buffer)
       when Model::Literals::Number
         buffer << FormatNumber.call(statement.value)
       when Model::Literals::Name

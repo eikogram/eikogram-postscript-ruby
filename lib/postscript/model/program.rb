@@ -7,24 +7,28 @@ module Postscript
     # literal (Number/Name/String/Array/Procedure/Dictionary) or an
     # Operator instance.
     class Program
-      attr_reader :header, :body
+      attr_reader :header, :body, :append_eof
 
-      def initialize(header: Header.new, body: [])
+      # Parsed programs carry any source EOF in the body. Generated programs
+      # request a closing marker by default.
+      def initialize(header: Header.new, body: [], append_eof: true)
         @header = header
         @body = body
+        @append_eof = append_eof
         freeze
       end
 
       def with(header: nil, body: nil)
-        Program.new(header: header || @header, body: body || @body)
+        Program.new(header: header || @header, body: body || @body,
+                    append_eof: append_eof)
       end
 
       def append(statement)
-        Program.new(header: @header, body: @body + [statement])
+        with(body: @body + [statement])
       end
 
       def concat(statements)
-        Program.new(header: @header, body: @body + statements)
+        with(body: @body + statements)
       end
 
       # Counts stored unknown-operator nodes, including literal containers.
@@ -61,7 +65,7 @@ module Postscript
 
         def initialize(text)
           @text = text.dup.freeze
-          keyword, separator, value = text.partition(":")
+          keyword, separator, value = text.partition("\n").first.partition(":")
           @keyword = keyword.strip.freeze
           @value = separator.empty? ? nil : value.strip.freeze
           freeze

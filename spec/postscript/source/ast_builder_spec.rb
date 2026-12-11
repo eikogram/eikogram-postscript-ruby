@@ -113,14 +113,14 @@ RSpec.describe Postscript::Source::AstBuilder do
     it "records typed sections and pages among the executable statements" do
       markers = program.body.grep(Postscript::Model::Program::DSCMarker)
       expect(markers.map(&:keyword)).to eq(%w[
-                                             BeginProlog EndProlog BeginSetup EndSetup Page Page Trailer
+                                             BeginProlog EndProlog BeginSetup EndSetup Page Page Trailer EOF
                                            ])
       expect(markers.grep(Postscript::Model::Program::Section).length).to eq(5)
       expect(markers.grep(Postscript::Model::Program::Page).map do |page|
         [page.label, page.ordinal]
       end).to eq([["(First page)", 1], ["second", 2]])
       expect(program.body[4].keyword).to eq("EndProlog")
-      expect(program.body.last.keyword).to eq("Trailer")
+      expect(program.body.last(2).map(&:keyword)).to eq(%w[Trailer EOF])
     end
 
     it "retains the new fields when copying a header" do
@@ -141,7 +141,9 @@ RSpec.describe Postscript::Source::AstBuilder do
     program = parse("%%DocumentFonts: Helvetica\n0 pop\n%%+ orphan\n" \
                     "%%BeginSetup\n%%+ another\n")
     expect(program.header.document_fonts).to eq(["Helvetica"])
-    expect(program.header.comments).to eq([["+", "orphan"], ["+", "another"]])
+    expect(program.header.comments).to be_empty
+    markers = program.body.grep(Postscript::Model::Program::DSCMarker)
+    expect(markers.map(&:text)).to eq(["+ orphan", "BeginSetup\n%%+ another"])
   end
 
   it "builds Moveto from operands" do
