@@ -252,6 +252,42 @@ RSpec.describe "postscript round-trip property" do
     expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
   end
 
+  context "with an embedded EndComments after executable code" do
+    let(:body) do
+      <<~PS
+        0
+        pop
+        %%Page: 1 1
+        %%BeginDocument: inset.eps
+        %%Title: Embedded title
+        %%+ details
+        %%EndComments
+        %%EndDocument
+        showpage
+      PS
+    end
+
+    it "keeps the embedded document and its comments in the body" do
+      program = Postscript.parse("%%Title: Outer title\n#{body}")
+      output = Postscript.serialize(program)
+      header, output_body = output.split("%%EndComments\n", 2)
+
+      expect(program.header.title).to eq("Outer title")
+      expect(program.header.comments).to be_empty
+      expect(header).not_to match(/^%%(?:Page:|BeginDocument:|\+)/)
+      expect(output_body).to eq(body)
+      expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
+    end
+  end
+
+  it "keeps EndComments on an executable line in the body" do
+    program = Postscript.parse("0 pop %%EndComments\nshowpage\n")
+    output = Postscript.serialize(program)
+
+    expect(output.split("%%EndComments\n", 2).last)
+      .to eq("0\npop\n%%EndComments\nshowpage\n")
+  end
+
   it "classifies the same DSC keyword by its position" do
     body = "%%BeginCustom\n%%Title:  Body title\n%%+ detail\n" \
            "%%EndCustom\nshowpage\n"

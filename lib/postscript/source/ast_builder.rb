@@ -10,15 +10,11 @@ module Postscript
       attr_reader :tokens, :stack, :body, :header, :dict_stack, :recursion_depth
 
       MAX_PROC_DEPTH = 64
-      COMPOSITE_DEPTH_CHANGE = {
-        array_open: 1, dict_open: 1, proc_open: 1,
-        array_close: -1, dict_close: -1, proc_close: -1
-      }.freeze
-      private_constant :COMPOSITE_DEPTH_CHANGE
 
       def initialize(tokens, in_body: false)
         @tokens = tokens
-        @header_end = in_body ? 0 : header_end_line
+        @header_boundary = header_boundary unless in_body
+        @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
         @stack = OperandStack.new
         @body = []
         @dict_stack = [{}] # global dictionary
@@ -291,20 +287,10 @@ module Postscript
         nil
       end
 
-      def header_end_line
-        # A top-level EndComments takes precedence over the implicit boundary.
-        first_code = nil
-        depth = 0
-        tokens.each do |token|
-          case token.type
-          when :dsc
-            return token.line if depth.zero? && token.value.strip == "EndComments"
-          else
-            first_code ||= token.line
-            depth += COMPOSITE_DEPTH_CHANGE.fetch(token.type, 0)
-          end
+      def header_boundary
+        tokens.find do |token|
+          token.type != :dsc || token.value.strip == "EndComments"
         end
-        first_code || Float::INFINITY
       end
 
       def apply_dsc(token, collected)
@@ -314,7 +300,7 @@ module Postscript
 
         if token.line < @header_end
           apply_header_comment(text)
-        elsif token.line == @header_end && text == "EndComments"
+        elsif token.equal?(@header_boundary)
           @dsc_target = nil
         else
           apply_body_comment(token.value, collected)
