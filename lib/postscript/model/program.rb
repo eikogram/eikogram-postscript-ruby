@@ -7,20 +7,16 @@ module Postscript
     # literal (Number/Name/String/Array/Procedure/Dictionary) or an
     # Operator instance.
     class Program
-      attr_reader :header, :body, :append_eof
+      attr_reader :header, :body
 
-      # Parsed programs carry any source EOF in the body. Generated programs
-      # request a closing marker by default.
-      def initialize(header: Header.new, body: [], append_eof: true)
+      def initialize(header: Header.new, body: [])
         @header = header
         @body = body
-        @append_eof = append_eof
         freeze
       end
 
       def with(header: nil, body: nil)
-        Program.new(header: header || @header, body: body || @body,
-                    append_eof: append_eof)
+        Program.new(header: header || @header, body: body || @body)
       end
 
       def append(statement)

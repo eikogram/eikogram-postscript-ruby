@@ -229,11 +229,37 @@ RSpec.describe "postscript round-trip property" do
         "%%LanguageLevel: 3\n",
       ]
       expect(header.lines.grep(/^%%/)).to eq(header_comments)
-      expect(output_body).to eq(body)
+      expect(output_body).to eq("#{body}%%EOF\n")
       expect(markers.map(&:text)).to include(
         body.lines.first(2).join.delete_prefix("%%").chomp,
       )
     end
+  end
+
+  it "closes a header-only document with EOF after showpage" do
+    source = "%!PS-Adobe-3.0\n%%Title: x\n%%EOF\n"
+    program = Postscript.parse(source)
+    output = Postscript.serialize(program)
+
+    expect(program.header.comments).to be_empty
+    expect(output.scan(/^%%EOF$/)).to eq(["%%EOF"])
+    expect(output).to end_with("%%EndComments\nshowpage\n%%EOF\n")
+  end
+
+  it "adds a closing EOF when the source has none" do
+    source = "%!PS-Adobe-3.0\n%%Title: x\n%%EndComments\n1 2 add pop\n"
+    output = Postscript.serialize(Postscript.parse(source))
+
+    expect(output).to end_with("pop\nshowpage\n%%EOF\n")
+    expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
+  end
+
+  it "closes the outer document after an embedded EOF" do
+    body = "%%BeginDocument: inset.eps\n%%EOF\n%%EndDocument\n"
+    output = Postscript.serialize(Postscript.parse("%%EndComments\n#{body}"))
+
+    expect(output).to end_with("#{body}showpage\n%%EOF\n")
+    expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
   end
 
   it "keeps body continuations out of the header without EndComments" do
@@ -248,7 +274,7 @@ RSpec.describe "postscript round-trip property" do
     expect(program.header.comments).to eq([["BeginSetup", nil]])
     body_comments = /^%%(?:Vendor:|\+ orphan|\+ detached)/
     expect(serialized_header).not_to match(body_comments)
-    expect(serialized_body).to eq(body)
+    expect(serialized_body).to eq("#{body}%%EOF\n")
     expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
   end
 
@@ -275,7 +301,7 @@ RSpec.describe "postscript round-trip property" do
       expect(program.header.title).to eq("Outer title")
       expect(program.header.comments).to be_empty
       expect(header).not_to match(/^%%(?:Page:|BeginDocument:|\+)/)
-      expect(output_body).to eq(body)
+      expect(output_body).to eq("#{body}%%EOF\n")
       expect(Postscript.serialize(Postscript.parse(output))).to eq(output)
     end
   end
@@ -285,7 +311,7 @@ RSpec.describe "postscript round-trip property" do
     output = Postscript.serialize(program)
 
     expect(output.split("%%EndComments\n", 2).last)
-      .to eq("0\npop\n%%EndComments\nshowpage\n")
+      .to eq("0\npop\n%%EndComments\nshowpage\n%%EOF\n")
   end
 
   it "classifies the same DSC keyword by its position" do
@@ -299,7 +325,7 @@ RSpec.describe "postscript round-trip property" do
 
     expect(program.header.title).to eq("Header title")
     expect(header.lines.grep(/^%%Title:/)).to eq(["%%Title: Header title\n"])
-    expect(output_body).to eq(body)
+    expect(output_body).to eq("#{body}%%EOF\n")
     expect(sections.map(&:keyword)).to eq(%w[BeginCustom EndCustom])
   end
 

@@ -15,6 +15,7 @@ module Postscript
         @tokens = tokens
         @header_boundary = header_boundary unless in_body
         @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
+        @last_document_token = tokens.last unless in_body
         @stack = OperandStack.new
         @body = []
         @dict_stack = [{}] # global dictionary
@@ -29,7 +30,7 @@ module Postscript
       def build
         Model::Operators.load_all!
         consume_until(tokens.length)
-        Model::Program.new(header: @header, body: @body, append_eof: false)
+        Model::Program.new(header: @header, body: @body)
       end
 
       private
@@ -289,19 +290,24 @@ module Postscript
 
       def header_boundary
         tokens.find do |token|
-          token.type != :dsc || token.value.strip == "EndComments"
+          token.type != :dsc || token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
         end
       end
 
+      def document_delimiter?(token)
+        # The serializer supplies the canonical document terminator.
+        (token.equal?(@last_document_token) && token.value == "EOF") ||
+          (token.equal?(@header_boundary) && token.value.strip == "EndComments")
+      end
+
       def apply_dsc(token, collected)
-        text = token.value.strip
+        return @dsc_target = nil if document_delimiter?(token)
+
         @dsc_target = nil unless @dsc_line && token.line == @dsc_line + 1
         @dsc_line = token.line
 
         if token.line < @header_end
-          apply_header_comment(text)
-        elsif token.equal?(@header_boundary)
-          @dsc_target = nil
+          apply_header_comment(token.value.strip)
         else
           apply_body_comment(token.value, collected)
         end

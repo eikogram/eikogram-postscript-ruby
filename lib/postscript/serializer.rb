@@ -32,17 +32,23 @@ module Postscript
     def call
       buffer = String.new(capacity: 4096)
       emit_header(buffer)
-      eof = program.body.find do |statement|
-        statement.is_a?(Model::Program::DSCMarker) && statement.keyword == "EOF"
-      end
+      eof = closing_eof
       showpage = !body_has_showpage?
       emit_body(buffer, showpage_before: showpage ? eof : nil)
       unless eof
         buffer << "showpage\n" if showpage
-        buffer << "%%EOF\n" if program.append_eof
+        buffer << "%%EOF\n"
       end
       buffer
     end
+
+    def closing_eof
+      last = program.body.last
+      return unless last.is_a?(Model::Program::DSCMarker)
+
+      last if last.keyword == "EOF" && last.value.nil?
+    end
+    private :closing_eof
 
     # Returns true if the program body already contains a +showpage+
     # operator, so the serializer doesn't append a duplicate.

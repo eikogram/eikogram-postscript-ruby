@@ -113,14 +113,14 @@ RSpec.describe Postscript::Source::AstBuilder do
     it "records typed sections and pages among the executable statements" do
       markers = program.body.grep(Postscript::Model::Program::DSCMarker)
       expect(markers.map(&:keyword)).to eq(%w[
-                                             BeginProlog EndProlog BeginSetup EndSetup Page Page Trailer EOF
+                                             BeginProlog EndProlog BeginSetup EndSetup Page Page Trailer
                                            ])
       expect(markers.grep(Postscript::Model::Program::Section).length).to eq(5)
       expect(markers.grep(Postscript::Model::Program::Page).map do |page|
         [page.label, page.ordinal]
       end).to eq([["(First page)", 1], ["second", 2]])
       expect(program.body[4].keyword).to eq("EndProlog")
-      expect(program.body.last(2).map(&:keyword)).to eq(%w[Trailer EOF])
+      expect(program.body.last.keyword).to eq("Trailer")
     end
 
     it "retains the new fields when copying a header" do
