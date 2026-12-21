@@ -107,6 +107,41 @@ RSpec.describe Postscript::ColorSpace do
     expect(color_space.base.family).to eq("DeviceCMYK")
   end
 
+  it "reads a 5-element NChannel DeviceN with attributes and process" do
+    color_space = space("[/DeviceN [/Cyan /Spot] /DeviceCMYK {0 0} " \
+                        "<< /Subtype /NChannel " \
+                        "/Process << /ColorSpace /DeviceCMYK " \
+                        "/Components [/Cyan] >> >>]")
+    expect(color_space.components).to eq(2)
+    expect(color_space.subtype).to eq("NChannel")
+    expect(color_space.attributes)
+      .to be_a(Postscript::Model::Literals::Dictionary)
+    expect(color_space.process.family).to eq("DeviceCMYK")
+  end
+
+  it "leaves attributes empty for the 4-element DeviceN form" do
+    color_space = space("[/DeviceN [/Spot] /DeviceGray {}]")
+    expect(color_space.attributes).to be_nil
+    expect(color_space.subtype).to be_nil
+    expect(color_space.process).to be_nil
+  end
+
+  it "accepts attributes without a Process entry" do
+    color_space = space("[/DeviceN [/Spot] /DeviceGray {} " \
+                        "<< /Subtype /DeviceN >>]")
+    expect(color_space.subtype).to eq("DeviceN")
+    expect(color_space.process).to be_nil
+  end
+
+  it "flags Separation /All and /None" do
+    all = space("[/Separation /All /DeviceGray {}]")
+    none = space("[/Separation /None /DeviceGray {}]")
+    spot = space("[/Separation /Spot /DeviceGray {}]")
+    expect([all.all?, all.none?]).to eq([true, false])
+    expect([none.all?, none.none?]).to eq([false, true])
+    expect([spot.all?, spot.none?]).to eq([false, false])
+  end
+
   it "compares and hashes equal literal values" do
     first = space("[/DeviceN [/Spot] /DeviceGray {}]")
     second = space("[/DeviceN [/Spot] /DeviceGray {}]")
@@ -118,6 +153,7 @@ RSpec.describe Postscript::ColorSpace do
 
   ["/UnknownSpace", "[]", "1", "[/DeviceRGB 1]", "[/CIEBasedA 1]",
    "[/Separation /Spot /DeviceGray 1]", "[/DeviceN [] /DeviceGray {}]",
+   "[/DeviceN [/A] /DeviceGray {} 1]", "[/Separation /A /DeviceGray {} << >>]",
    "[/ICCBased << >>]", "[/ICCBased << /N 2 >>]",
    "[/Indexed /DeviceRGB 256 ()]", "[/Pattern /DeviceRGB 1]"].each do |source|
     it "rejects unsupported or malformed space #{source}" do

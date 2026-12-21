@@ -11,7 +11,8 @@ module Postscript
                        "CIEBasedDEF" => 3, "CIEBasedDEFG" => 4 }.freeze
 
     attr_reader :literal, :family, :components, :alternate, :tint_transform,
-                :colorants, :base, :parameters, :high_value, :lookup
+                :colorants, :base, :attributes, :process, :parameters,
+                :high_value, :lookup
 
     alias hival high_value
 
@@ -30,6 +31,23 @@ module Postscript
       @colorants = [].freeze
       read_family(values)
       freeze
+    end
+
+    # The DeviceN attributes Subtype name (e.g. "NChannel"), or nil.
+    def subtype
+      value = attributes && attributes["Subtype"]
+      value.is_a?(Model::Literals::Name) ? value.value : nil
+    end
+
+    # Separation /All: marks every colorant, so conversion policy must
+    # not treat it as an ordinary spot colorant.
+    def all?
+      family == "Separation" && colorants == ["All"]
+    end
+
+    # Separation /None: produces no marks on any device.
+    def none?
+      family == "Separation" && colorants == ["None"]
     end
 
     def ==(other)
@@ -68,14 +86,32 @@ module Postscript
     end
 
     def read_tint_space(values)
-      require_length(values, 4)
+      require_tint_length(values)
       @colorants = read_colorants(values[1])
       @components = colorants.length
       @alternate = self.class.from_literal(values[2])
       @tint_transform = values[3]
-      return if tint_transform.is_a?(Model::Literals::Procedure)
+      unless tint_transform.is_a?(Model::Literals::Procedure)
+        raise ArgumentError, "tint transform must be a Procedure"
+      end
 
-      raise ArgumentError, "tint transform must be a Procedure"
+      read_attributes(values[4]) if values.length == 5
+    end
+
+    def require_tint_length(values)
+      max = family == "DeviceN" ? 5 : 4
+      return if (4..max).cover?(values.length)
+
+      raise ArgumentError, "#{family} expects #{4..max} entries"
+    end
+
+    def read_attributes(value)
+      @attributes = dictionary(value)
+      process_dict = attributes["Process"]
+      return unless process_dict
+
+      space_literal = dictionary(process_dict)["ColorSpace"]
+      @process = self.class.from_literal(space_literal) if space_literal
     end
 
     def read_colorants(value)
