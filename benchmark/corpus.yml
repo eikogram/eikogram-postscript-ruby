@@ -1,4 +1,4 @@
-repository: claricle/postsvg
+repository: eikogram/eikogram-postsvg
 commit: b699673d1a98235e38ad81f828ea2906ef3ada1c
 files:
   - path: spec/fixtures/eps2svg/img.eps

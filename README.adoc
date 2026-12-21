@@ -1,8 +1,8 @@
-= Postscript
+= Eikogram::Postscript
 
 Pure-Ruby PostScript (PS) / EPS parser, typed domain model, and
 serializer. The lower layer of the
-https://github.com/claricle/postsvg[postsvg] converter. Independently
+https://github.com/eikogram/eikogram-postsvg[postsvg] converter. Independently
 reusable for any tool that needs to read, write, or transform
 PostScript source.
 
@@ -10,17 +10,17 @@ PostScript source.
 
 [source,sh]
 ----
-gem install postscript
+gem install eikogram-postscript
 ----
 
 == Usage
 
 [source,ruby]
 ----
-require "postscript"
+require "eikogram/postscript"
 
 # Parse PS source into a typed AST
-program = Postscript::Source.parse(<<~PS)
+program = Eikogram::Postscript::Source.parse(<<~PS)
   %!PS-Adobe-3.0 EPSF-3.0
   %%BoundingBox: 0 0 100 100
   newpath
@@ -39,7 +39,7 @@ program.body.each do |node|
 end
 
 # Re-serialize back to PS source
-ps_text = Postscript::Serializer.call(program)
+ps_text = Eikogram::Postscript::Serializer.call(program)
 puts ps_text
 ----
 
@@ -50,13 +50,13 @@ puts ps_text
 
 [source,ruby]
 ----
-program = Postscript.parse(source, engine: :native)
-Postscript::Source::NativeEngine.available? # => true when it can run
+program = Eikogram::Postscript.parse(source, engine: :native)
+Eikogram::Postscript::Source::NativeEngine.available? # => true when it can run
 ----
 
 It needs the `parsanol` gem (1.3.96 or newer, Ruby 3.2 or newer), which
 this gem does not depend on: add it to your Gemfile to use it. Without
-it, `engine: :native` raises `Postscript::NativeEngineUnavailable`.
+it, `engine: :native` raises `Eikogram::Postscript::NativeEngineUnavailable`.
 
 It produces the same tokens, programs and errors as the default Ruby
 lexer; where the grammar rejects the source, the Ruby lexer tokenizes
@@ -73,9 +73,9 @@ link:docs/operators.adoc[docs/operators.adoc].
 
 [source,ruby]
 ----
-program = Postscript.parse("0 0 moveto shfill")
-Postscript.level_violations(program, level: 2)
-# => [#<struct Postscript::LevelViolation keyword="shfill", level=3>]
+program = Eikogram::Postscript.parse("0 0 moveto shfill")
+Eikogram::Postscript.level_violations(program, level: 2)
+# => [#<struct Eikogram::Postscript::LevelViolation keyword="shfill", level=3>]
 ----
 
 Without `level:`, the program's `%%LanguageLevel` header is used. With
@@ -91,17 +91,17 @@ inside `[ ]` that the AST builder drops, are not checked.
 
 == Validation
 
-`Postscript.validate` returns a `LensCore::Report` using the LensCore
+`Eikogram::Postscript.validate` returns a `LensCore::Report` using the LensCore
 diagnostics v1 contract. Validation requires `lens_core` and Ruby >= 3.1;
 add the dependency to your Gemfile (currently pinned to commit
 `98c21c82bc97e3c8c4038048acdcec4a177c5f7c` of
 https://github.com/claricle/lens_core[lens_core]). It loads lazily, so parsing
 and serialization remain usable without it. If it cannot load, validation
-raises `Postscript::Error` with the dependency requirements.
+raises `Eikogram::Postscript::Error` with the dependency requirements.
 
 [source,ruby]
 ----
-report = Postscript.validate("0 0 moveto shfill", level: 1)
+report = Eikogram::Postscript.validate("0 0 moveto shfill", level: 1)
 report.valid # => false
 report.summary # => { "errors" => 1, "warnings" => 0, "infos" => 0 }
 diagnostic = report.diagnostics.first
@@ -114,7 +114,7 @@ diagnostic.remediation # => "declare %%LanguageLevel: 3 or remove shfill"
 
 Grammar errors stop validation before model checks. Level findings cite
 the operator's vocabulary source and use the same explicit-level, header
-and default rules as `Postscript.level_violations`. For invalid grammar,
+and default rules as `Eikogram::Postscript.level_violations`. For invalid grammar,
 the profile uses the explicit level or defaults to Level 3. Unknown names
 produce warnings; warnings alone do not make `valid` false. This static
 check recognizes `def` bindings but does not simulate execution or
@@ -122,7 +122,7 @@ dictionary scope, and shares the model limitations described above.
 
 The default `engine: :auto` uses the native engine when available and Ruby
 otherwise. Pass `engine: :ruby` to select Ruby, or `engine: :native` to
-require native support (`Postscript::NativeEngineUnavailable` is raised
+require native support (`Eikogram::Postscript::NativeEngineUnavailable` is raised
 if unavailable). The defaults of `parse` and `tokenize` remain `:ruby`.
 
 Grammar findings retain each engine's message and put `line`, `column`,
@@ -139,7 +139,7 @@ or RFC 3339 string). All three LensCore renderers accept the same report:
 
 [source,ruby]
 ----
-report = Postscript.validate("{ unclosed", level: 1, engine: :ruby)
+report = Eikogram::Postscript.validate("{ unclosed", level: 1, engine: :ruby)
 puts LensCore::Renderers::Json.render(report)
 puts LensCore::Renderers::Yaml.render(report)
 puts LensCore::Renderers::Human.render(report)
@@ -152,7 +152,7 @@ Json output:
 {
   "schema_version": 1,
   "producer": {
-    "name": "postscript",
+    "name": "eikogram-postscript",
     "version": "0.2.1"
   },
   "profile": {
@@ -202,7 +202,7 @@ Yaml output:
 ---
 schema_version: 1
 producer:
-  name: postscript
+  name: eikogram-postscript
   version: 0.2.1
 profile:
   id: postscript-level-1
@@ -235,7 +235,7 @@ Human output:
 
 [source,text]
 ----
-postscript 0.2.1, profile postscript-level-1
+eikogram-postscript 0.2.1, profile postscript-level-1
 INVALID: 1 error, 0 warnings, 0 infos
 
 error  postscript.grammar.syntax  (grammar)
@@ -251,9 +251,9 @@ Three layers, each with a single responsibility:
 [cols="1,4", options="header"]
 |===
 | Layer | Owns
-| `Postscript::Source` | PS source → tokens → `Model::Program`. Lexer is comment-aware.
-| `Postscript::Model` | Typed PS records: `Program`, `Literals::*`, `Operators::*` (one class per PS operator).
-| `Postscript::Serializer` | `Model::Program` → PS source text.
+| `Eikogram::Postscript::Source` | PS source → tokens → `Model::Program`. Lexer is comment-aware.
+| `Eikogram::Postscript::Model` | Typed PS records: `Program`, `Literals::*`, `Operators::*` (one class per PS operator).
+| `Eikogram::Postscript::Serializer` | `Model::Program` → PS source text.
 |===
 
 Adding a new PS operator = writing one subclass + one `visit_*`
@@ -264,9 +264,9 @@ method. No switch edits (OCP).
 This gem also hosts three general-purpose value types that
 postsvg depends on:
 
-* `Postscript::Matrix` — 2D affine transform.
-* `Postscript::Color` — RGB / Gray / CMYK immutable value.
-* `Postscript::FormatNumber` — float → PS-safe text.
+* `Eikogram::Postscript::Matrix` — 2D affine transform.
+* `Eikogram::Postscript::Color` — RGB / Gray / CMYK immutable value.
+* `Eikogram::Postscript::FormatNumber` — float → PS-safe text.
 
 == License
 
