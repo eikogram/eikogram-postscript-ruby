@@ -4,6 +4,79 @@ module Postscript
   module Model
     module Operators
       module Color
+        class Setcolorspace < Operator
+          register_as "setcolorspace", consumes: 1
+          attr_reader :operand
+
+          def initialize(space:)
+            @operand = if space.is_a?(Postscript::ColorSpace)
+                         space.literal
+                       else
+                         space
+                       end
+            freeze
+          end
+
+          # Decode on demand: parsing cannot resolve executable names or
+          # computed spaces. Their operands must still survive serialization.
+          # ColorSpace raises ArgumentError for such unresolved values.
+          def space
+            Postscript::ColorSpace.from_literal(operand)
+          end
+
+          alias colorspace space
+
+          def operand_values
+            [operand]
+          end
+
+          def self.from_operands(stack)
+            new(space: stack.pop)
+          end
+        end
+
+        class Setcolor < Operator
+          register_as "setcolor", consumes: nil
+
+          def initialize
+            freeze
+          end
+
+          def operand_values = []
+        end
+
+        class Setpattern < Operator
+          register_as "setpattern", consumes: nil
+          attr_reader :pattern
+
+          def initialize(pattern:)
+            @pattern = pattern
+            freeze
+          end
+
+          def operand_values = [pattern]
+
+          def self.from_operands(stack)
+            new(pattern: stack.pop)
+          end
+        end
+
+        class Shfill < Operator
+          register_as "shfill", consumes: 1
+          attr_reader :shading
+
+          def initialize(shading:)
+            @shading = shading
+            freeze
+          end
+
+          def operand_values = [shading]
+
+          def self.from_operands(stack)
+            new(shading: stack.pop)
+          end
+        end
+
         class Setgray < Operator
           register_as "setgray"
           attr_reader :gray
@@ -64,6 +137,10 @@ module Postscript
             cyan = stack.pop_number
             new(cyan: cyan, magenta: magenta, yellow: yellow, key: key)
           end
+
+          def operand_values
+            [cyan, magenta, yellow, key]
+          end
         end
 
         class Sethsbcolor < Operator
@@ -82,6 +159,10 @@ module Postscript
             saturation = stack.pop_number
             hue = stack.pop_number
             new(hue: hue, saturation: saturation, brightness: brightness)
+          end
+
+          def operand_values
+            [hue, saturation, brightness]
           end
         end
       end

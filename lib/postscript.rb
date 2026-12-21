@@ -22,6 +22,7 @@ module Postscript
   autoload :FormatNumber, "postscript/format_number"
   autoload :Matrix, "postscript/matrix"
   autoload :Color, "postscript/color"
+  autoload :ColorSpace, "postscript/color_space"
   autoload :LevelViolation, "postscript/level_violation"
   autoload :Diagnostic, "postscript/diagnostic"
 
@@ -33,6 +34,7 @@ module Postscript
   autoload :Validation, "postscript/validation"
   autoload :Validator, "postscript/validator"
   autoload :LensReport, "postscript/lens_report"
+  autoload :FontInventory, "postscript/font_inventory"
   Validation.autoload :Report, "postscript/report"
 
   # PS source serializer

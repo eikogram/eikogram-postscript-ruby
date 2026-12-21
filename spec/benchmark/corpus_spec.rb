@@ -70,8 +70,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "makepattern" => 2,
         "pat1" => 1,
         "pdict" => 2,
-        "setpattern" => 2,
-        "shfill" => 2,
         "w" => 3,
         "x" => 2,
         "y" => 2,
@@ -132,12 +130,10 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       "ps2svg/new_tests/06_color_shading.ps" => {
         "rectclip" => 1,
         "rectfill" => 1,
-        "setcolorspace" => 1,
       },
       "ps2svg/new_tests/07_patterns.ps" => {
         "MyPatternType1" => 1,
         "rectfill" => 1,
-        "setpattern" => 1,
       },
       "ps2svg/new_tests/08_stroke_composite.ps" => {
         "settransfer" => 1,
@@ -152,7 +148,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       },
       "ps2svg/new_tests/12_full_feature_test.ps" => {
         "rectfill" => 1,
-        "setpattern" => 1,
       },
       "ps2svg/prog.ps" => {
         "h" => 2,

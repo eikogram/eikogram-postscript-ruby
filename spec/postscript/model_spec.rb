@@ -20,6 +20,40 @@ RSpec.describe Postscript::Model do
   end
 
   describe Postscript::Model::Program do
+    it "defaults to an empty read-only DSC comment list" do
+      comments = described_class.new.dsc_comments
+
+      expect(comments).to eq([])
+      expect(comments).to be_frozen
+    end
+
+    it "copies and freezes DSC comments and their text" do
+      text = +"%%Title: Example"
+      comment = described_class::DscComment.new(text: text, body_index: 0)
+      comments = [comment]
+      program = described_class.new(dsc_comments: comments)
+      text.replace("changed")
+      comments.clear
+
+      expect(program.dsc_comments).to eq([comment])
+      expect(program.dsc_comments).to be_frozen
+      expect(comment).to be_frozen
+      expect(comment.text).to eq("%%Title: Example")
+      expect(comment.text).to be_frozen
+      expect(comment.body_index).to eq(0)
+    end
+
+    it "preserves DSC comments when copying or extending the program" do
+      program = Postscript.parse("%%Title: Example\n1")
+      copies = [program.with, program.append(program.body.first),
+                program.concat(program.body)]
+
+      copies.each do |copy|
+        expect(copy.dsc_comments).to eq(program.dsc_comments)
+        expect(copy.dsc_comments).to be_frozen
+      end
+    end
+
     describe "#unknown_operators" do
       it "returns an empty hash for an empty program" do
         expect(described_class.new.unknown_operators).to eq({})

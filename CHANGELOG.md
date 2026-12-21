@@ -4,7 +4,91 @@ All notable changes to the postscript gem will be documented in this file.
 
 ## [Unreleased]
 
-### Added — 2026-07-28
+### Added
+
+* `Postscript::Model::Program#unknown_operators` — operators outside the
+  modeled vocabulary, kept as data with corpus counts (#49).
+* Level 2/3 vocabulary expansion; modeled coverage is now reported per
+  level (#48).
+
+### Tests
+
+* Seeded lexer fuzz coverage for strings, escapes, hex literals and comments
+  (#46).
+* Serializer round-trip tests for nested composites (#50).
+
+### Reverted
+
+* The `setcolorspace` / `setcolor` / `setpattern` / `shfill` operator models
+  (#47) were reverted in #51 because they broke `main`.
+
+## [0.2.2] — 2026-11-23
+
+### Added
+
+* `Postscript.validate` — one `LensCore::Report` covering grammar, language
+  level and vocabulary checks (#35, #38), with `Diagnostic` / `Report` value
+  types (#30), LensCore citations for profiles and vocabulary entries (#31),
+  and grammar diagnostics on both the Ruby (#32) and native PARG (#34) paths.
+* `Postscript.level_violations` — level checks against the PostScript
+  Language Guide operator pages, with `%%LanguageLevel` as the default level
+  (#21, #23, #25), and a Level 3 operator end to end as plan acceptance (#24).
+* `Postscript::Model::Vocabulary` and `Operator.language_level`, with
+  `data/guide_operators.yml` generated from the Guide (#16, #18, #20) and
+  `data/operator_overrides.yml` for what the Guide lacks (#14); the generated
+  data is checked in CI (#19).
+* Opt-in native tokenization: `Source.parse(source, engine: :native)` (#11),
+  with the PostScript PARG grammar vendored under `grammars/` and checked in
+  CI (#8).
+* `docs/operators.adoc` — operator inventory document (#22), closed out with a
+  status table and Guide-gap links (#29).
+* Benchmark on the postsvg corpus (#15).
+
+### Fixed
+
+* Lexer raises on a `)` outside a string literal (#10), decides the six Guide
+  deviations and rejects the syntax errors.
+* Delimiter source positions fixed in `Lexer` and `NativeLexer` together
+  (#36).
+* `AstBuilder` keeps dictionaries and all array elements.
+
+## [0.2.1] — 2026-10-16
+
+### Added
+
+* `operand_values` on operand-bearing operators: operators expose their own
+  operands in emission order, so consumers that build PS source from records
+  (postsvg's SVG to PS translation) can splice operand literals ahead of the
+  keyword the way the parser-path AST does. Parse/serialize round-trips are
+  unaffected.
+
+## [0.2.0] — 2026-07-28
+
+### Added
+
+* Thor-based CLI: `postscript parse`, `serialize`, `tokenize`, `version`.
+* Top-level convenience API: `Postscript.parse`, `Postscript.serialize`,
+  `Postscript.tokenize`.
+* One spec file per operator category (13 files) covering `from_operands`
+  arity, stack ordering and value semantics.
+* Round-trip property spec covering 6 representative PS programs.
+* `consumes` / `produces` declarations on all Boolean operators and
+  `Transformations::Matrix`.
+* GitHub Actions workflows: `rake.yml` (CI) and `release.yml` (trusted
+  publishing).
+
+### Fixed
+
+* Serializer appended `showpage` even when the program body already contained
+  one, accumulating duplicates on each round-trip.
+* Serializer doubled the literal count on each round-trip: the per-operator
+  emitters inlined operands while the parser also emitted them as standalone
+  statements. Operators now emit only their keyword.
+* Serializer omitted `HiResBoundingBox` even when the header carried it.
+
+## [0.1.0] — 2026-07-27
+
+### Added — initial release
 
 **0.1.0 — initial release.**
 
@@ -38,10 +122,6 @@ write, or transform PostScript source.
   mode (ParseError, LexError, SyntaxError, StackUnderflowError,
   UndefinedOperatorError, RecursionLimitError, etc.) plus
   control-flow signals (ExitSignal, QuitSignal).
-* Top-level convenience API: `Postscript.parse`,
-  `Postscript.serialize`, `Postscript.tokenize`.
-* `exe/postscript` CLI: `parse`, `serialize`, `tokenize`,
-  `version` subcommands.
 
 ### Architecture
 
@@ -60,8 +140,8 @@ and adds the rendering/conversion layer. This unlocks:
 - No `respond_to?` for type checks, no `instance_variable_set/get`.
 - No `send` to private methods.
 - `# frozen_string_literal: true` on every `.rb` file.
-- 149 specs, 0 failures.
-- Round-trip property spec covering 6 representative PS programs.
+- Round-trip property spec covering 6 representative PS programs
+  (added in 0.2.0; it caught two serializer bugs).
 
 ### Backwards compatibility
 

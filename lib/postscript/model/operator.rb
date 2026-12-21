@@ -11,8 +11,9 @@ module Postscript
     # - +self.from_operands(stack)+ that pops operands and returns a new
     #   frozen instance
     # - +self.visit_name+ (defaults to the keyword)
-    # - +self.consumes+ / +self.produces+ (stack-arity, for parser
-    #   placeholders)
+    # - +self.consumes+ / +self.produces+ (stack arity). +consumes+ is nil
+    #   when the count is variable and only known at run time
+    #   (+setcolor+, +setpattern+).
     #
     # The visitor calls +operator.accept(visitor, ctx)+ which routes to
     # +visitor.visit_<visit_name>(operator, ctx)+ via +public_send+.

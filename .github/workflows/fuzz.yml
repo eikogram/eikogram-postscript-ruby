@@ -1,0 +1,28 @@
+name: fuzz
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  pull_request:
+    paths:
+      - 'lib/postscript/source/**'
+      - 'spec/postscript/fuzz/**'
+      - 'spec/support/ps_fuzz.rb'
+      - '.github/workflows/fuzz.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: bundle exec rspec spec/postscript/fuzz
+        env:
+          PS_FUZZ_COUNT: ${{ github.event_name == 'schedule' && '1000' || '100' }}

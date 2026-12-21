@@ -11,16 +11,17 @@ module Postscript
 
       MAX_PROC_DEPTH = 64
 
-      def initialize(tokens, in_body: false)
+      def initialize(tokens, in_body: false, depth: 0)
         @tokens = tokens
         @header_boundary = header_boundary unless in_body
         @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
         @last_document_token = tokens.last unless in_body
         @stack = OperandStack.new
         @body = []
+        @dsc_comments = []
         @dict_stack = [{}] # global dictionary
         @header = Model::Program::Header.new
-        @recursion_depth = 0
+        @recursion_depth = depth
       end
 
       def self.build(tokens)
@@ -30,17 +31,13 @@ module Postscript
       def build
         Model::Operators.load_all!
         consume_until(tokens.length)
-        Model::Program.new(header: @header, body: @body)
+        Model::Program.new(header: @header, body: @body,
+                           dsc_comments: @dsc_comments)
       end
 
       private
 
-      def consume_until(end_index, terminators: [], depth: 0)
-        if depth > MAX_PROC_DEPTH
-          raise RecursionLimitError,
-                "procedure depth exceeded #{MAX_PROC_DEPTH}"
-        end
-
+      def consume_until(end_index, terminators: [])
         i = 0
         collected = []
         while i < end_index
@@ -177,10 +174,17 @@ module Postscript
       def sub_build(sub_tokens, collected: nil)
         # Build a temporary AstBuilder over a sub-token-stream and
         # harvest its body. The temp builder shares no state with the
-        # outer one.
+        # outer one. Count all composites, including empty ones, before
+        # descending.
+        if recursion_depth >= MAX_PROC_DEPTH
+          raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
+        end
         return [] if sub_tokens.empty?
 
-        program = AstBuilder.new(sub_tokens, in_body: true).build
+        program = AstBuilder.new(sub_tokens, in_body: true,
+                                             depth: recursion_depth + 1).build
+        # A composite occupies one statement in the enclosing body.
+        program.dsc_comments.each { |comment| append_dsc(comment.text) }
         return program.body unless collected
 
         # Keep DSC metadata next to the literal without passing it as an operand.
@@ -289,8 +293,10 @@ module Postscript
       end
 
       def header_boundary
+        # Stop at invalid encoding; apply_dsc reports it as a SyntaxError.
         tokens.find do |token|
-          token.type != :dsc || token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
+          token.type != :dsc || !token.value.valid_encoding? ||
+            token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
         end
       end
 
@@ -300,7 +306,19 @@ module Postscript
           (token.equal?(@header_boundary) && token.value.strip == "EndComments")
       end
 
+      def append_dsc(text)
+        @dsc_comments << Model::Program::DscComment.new(
+          text: text, body_index: @body.size,
+        )
+      end
+
       def apply_dsc(token, collected)
+        unless token.value.valid_encoding?
+          raise Postscript::SyntaxError.new("invalid encoding in DSC comment",
+                                            source_position: token_position(token))
+        end
+
+        append_dsc("%%#{token.value}")
         return @dsc_target = nil if document_delimiter?(token)
 
         @dsc_target = nil unless @dsc_line && token.line == @dsc_line + 1

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
-# Bounded, reproducible lexer inputs without changing Ruby's global RNG.
+require "timeout"
+
+# Bounded, reproducible inputs without changing Ruby's global RNG.
 module PsFuzz
   class LexerInputs
     ESCAPES = [
@@ -75,6 +77,71 @@ module PsFuzz
 
     def random_bytes
       Array.new(@random.rand(0..16)) { @random.rand(256) }.pack("C*")
+    end
+  end
+
+  class ParserInputs
+    SEED = 451_028
+    COUNT = Integer(ENV.fetch("PS_FUZZ_COUNT", "100"))
+
+    def initialize(seed:)
+      @random = Random.new(seed)
+    end
+
+    def generate(count:)
+      Array.new(count) do
+        value = @random.rand(-100..100).to_s
+        @random.rand(1..6).times do
+          value = case @random.rand(3)
+                  when 0 then "{ #{value} }"
+                  when 1 then "[ #{value} (item) ]"
+                  when 2 then "<< /item #{value} >>"
+                  end
+        end
+        "#{value} pop #{@random.rand(100)} #{@random.rand(100)} moveto"
+      end
+    end
+
+    def documents(count:)
+      Array.new(count) do
+        width = @random.rand(1..999)
+        height = @random.rand(1..999)
+        lines = ["%%Title: Drawing #{width}", "%%Creator: PsFuzz",
+                 "%%BoundingBox: 0 0 #{width} #{height}",
+                 "%%HiResBoundingBox: 0 0 #{width}.5 #{height}.5",
+                 "%%LanguageLevel: #{@random.rand(1..3)}"]
+        ending = ["\n", "\r\n"].sample(random: @random)
+        ["%!PS-Adobe-3.0", *lines.shuffle(random: @random),
+         "%%EndComments", "showpage", "%%EOF"].join(ending)
+      end
+    end
+  end
+
+  module ParserChecks
+    def expect_parse(source, index, expected)
+      context = "seed=#{ParserInputs::SEED} case=#{index}"
+      result = nil
+      before = GC.stat(:total_allocated_objects)
+      expect { result = parse_case(source) }.not_to raise_error, context
+      expect_allocations(before, source.bytesize, context)
+      expect(result).to expected, context
+    end
+
+    def expect_allocations(before, bytes, context)
+      allocated = GC.stat(:total_allocated_objects) - before
+      # Allow startup overhead and per-byte work on large hex literals.
+      ceiling = 500_000 + (bytes * 10)
+      expect(allocated).to be < ceiling, context
+    end
+
+    def parse_case(source)
+      Timeout.timeout(5) { Postscript.parse(source) }
+    rescue Postscript::Error => e
+      e
+    end
+
+    def parse_outcome
+      be_a(Postscript::Model::Program).or be_a(Postscript::Error)
     end
   end
 end

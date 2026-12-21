@@ -238,10 +238,10 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setcachedevice2+` |font-text |2 |override |`UnknownOperator`
 |`+setcacheparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+setcmykcolor+` |graphics-state |2 |guide |`Postscript::Model::Operators::Color::Setcmykcolor`
-|`+setcolor+` |color |2 |override |`UnknownOperator`
+|`+setcolor+` |color |2 |override |`Postscript::Model::Operators::Color::Setcolor`
 |`+setcolorrendering+` |color |2 |override |`UnknownOperator`
 |`+setcolorscreen+` |color |2 |override |`UnknownOperator`
-|`+setcolorspace+` |color |2 |override |`UnknownOperator`
+|`+setcolorspace+` |color |2 |override |`Postscript::Model::Operators::Color::Setcolorspace`
 |`+setcolortransfer+` |color |2 |override |`UnknownOperator`
 |`+setdash+` |graphics-state |1 |guide |`Postscript::Model::Operators::GraphicsState::Setdash`
 |`+setdevparams+` |interpreter-parameters |2 |override |`UnknownOperator`
@@ -261,7 +261,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setoverprint+` |graphics-state |2 |override |`UnknownOperator`
 |`+setpacking+` |array-string |2 |override |`UnknownOperator`
 |`+setpagedevice+` |device-output |2 |override |`UnknownOperator`
-|`+setpattern+` |color |2 |override |`UnknownOperator`
+|`+setpattern+` |color |2 |override |`Postscript::Model::Operators::Color::Setpattern`
 |`+setrgbcolor+` |graphics-state |1 |guide |`Postscript::Model::Operators::Color::Setrgbcolor`
 |`+setshared+` |virtual-memory |2 |override |`UnknownOperator`
 |`+setsmoothness+` |graphics-state |3 |override |`UnknownOperator`
@@ -274,7 +274,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setuserparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+setvmthreshold+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+shareddict+` |dictionary |2 |override |`UnknownOperator`
-|`+shfill+` |painting |3 |override |`UnknownOperator`
+|`+shfill+` |painting |3 |override |`Postscript::Model::Operators::Color::Shfill`
 |`+show+` |font-text |1 |override |`Postscript::Model::Operators::Font::Show`
 |`+showpage+` |device-output |1 |override |`Postscript::Model::Operators::Device::Showpage`
 |`+sin+` |arithmetic-math |1 |guide |`Postscript::Model::Operators::Arithmetic::Sin`
@@ -323,4 +323,4 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 
 Coverage is grouped by introduction level, not cumulative interpreter support; modeled/total counts registered gem classes against vocabulary entries. The Level 2/3 vocabulary includes the operators listed in https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM 3rd edition, Appendix A.1 and A.2], including compatibility aliases and Level 3 ProcSet operators (which require their respective resource).
 
-313 operators; 120 with a gem class; 193 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 2/113, level 3: 0/39.
+313 operators; 124 with a gem class; 189 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 5/113, level 3: 1/39.
