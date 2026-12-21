@@ -23,11 +23,12 @@ module CapabilityCorpus
 
   def file_report(entry, target)
     path = entry.fetch("path")
-    program = Postscript.parse(source(path, entry.fetch("sha256")))
-    report = Postscript::Capability::Report.call(program, target: target)
+    program = Eikogram::Postscript.parse(source(path, entry.fetch("sha256")))
+    report = Eikogram::Postscript::Capability::Report.call(program,
+                                                           target: target)
     { "path" => path, "totals" => report.totals.dup,
       "entries" => report.entries.map { |e| e.to_h.transform_keys(&:to_s) } }
-  rescue Postscript::ParseError => e
+  rescue Eikogram::Postscript::ParseError => e
     { "path" => path, "error" => "#{e.class}: #{e.message}" }
   end
 
@@ -40,7 +41,7 @@ module CapabilityCorpus
   end
 
   def totals(files)
-    totals = Postscript::Capability::Report::STATUSES.to_h { |s| [s, 0] }
+    totals = Eikogram::Postscript::Capability::Report::STATUSES.to_h { |s| [s, 0] }
     files.each do |file|
       file.fetch("totals", {}).each { |status, count| totals[status] += count }
     end
@@ -55,7 +56,7 @@ namespace :capability do
     require "digest"
     require "yaml"
     $LOAD_PATH.unshift(File.join(CapabilityCorpus::ROOT, "lib"))
-    require "postscript"
+    require "eikogram/postscript"
 
     puts YAML.dump(CapabilityCorpus.report(args[:target] || "svg"))
   end

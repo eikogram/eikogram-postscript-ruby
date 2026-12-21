@@ -1,0 +1,100 @@
+# frozen_string_literal: true
+
+module Eikogram
+  module Postscript
+    autoload :VERSION, "eikogram/postscript/version"
+
+    # Errors
+    autoload :Error, "eikogram/postscript/errors"
+    autoload :ParseError, "eikogram/postscript/errors"
+    autoload :LexError, "eikogram/postscript/errors"
+    autoload :SyntaxError, "eikogram/postscript/errors"
+    autoload :NativeEngineUnavailable, "eikogram/postscript/errors"
+    autoload :RenderError, "eikogram/postscript/errors"
+    autoload :StackUnderflowError, "eikogram/postscript/errors"
+    autoload :UndefinedOperatorError, "eikogram/postscript/errors"
+    autoload :RecursionLimitError, "eikogram/postscript/errors"
+    autoload :SizeLimitError, "eikogram/postscript/errors"
+    autoload :SerializeError, "eikogram/postscript/errors"
+    autoload :ExitSignal, "eikogram/postscript/errors"
+    autoload :QuitSignal, "eikogram/postscript/errors"
+
+    # General-purpose value types
+    autoload :FormatNumber, "eikogram/postscript/format_number"
+    autoload :Matrix, "eikogram/postscript/matrix"
+    autoload :Color, "eikogram/postscript/color"
+    autoload :ColorSpace, "eikogram/postscript/color_space"
+    autoload :LevelViolation, "eikogram/postscript/level_violation"
+    autoload :Diagnostic, "eikogram/postscript/diagnostic"
+
+    # PS source-reading layer
+    autoload :Source, "eikogram/postscript/source"
+
+    # Typed PS domain model
+    autoload :Model, "eikogram/postscript/model"
+    autoload :Validation, "eikogram/postscript/validation"
+    autoload :Validator, "eikogram/postscript/validator"
+    autoload :LensReport, "eikogram/postscript/lens_report"
+    autoload :FontInventory, "eikogram/postscript/font_inventory"
+    autoload :Capability, "eikogram/postscript/capability"
+    Validation.autoload :Report, "eikogram/postscript/report"
+
+    # PS source serializer
+    autoload :Serializer, "eikogram/postscript/serializer"
+
+    # CLI (only loaded when explicitly required or via the +eikogram-postscript+
+    # executable). Avoids pulling in +thor+ for users who only need
+    # the library API.
+    autoload :CLI, "eikogram/postscript/cli"
+
+    class << self
+      # One-shot: PS source string -> +Model::Program+.
+      #
+      # Example:
+      #   program = Eikogram::Postscript.parse(ps_source)
+      #   program.body.each { |node| puts node.class }
+      #
+      # +engine: :native+ tokenizes on parsanol's native engine (needs the
+      # optional parsanol gem); see Source.
+      def parse(source, engine: :ruby)
+        Source.parse(source, engine: engine)
+      end
+
+      # One-shot: +Model::Program+ -> PS source string.
+      #
+      # Example:
+      #   ps = Eikogram::Postscript.serialize(program, eps: true)
+      def serialize(program, **opts)
+        Serializer.call(program, **opts)
+      end
+
+      # One-shot: +Model::Program+ -> array of +LevelViolation+, one per
+      # operator that needs a newer language level than +level+. Reports
+      # and never raises for a parsed program; see Validation::Levels for
+      # how the level is chosen when +level:+ is nil. An explicit level
+      # outside 1..3 raises ArgumentError.
+      #
+      # Example:
+      #   program = Eikogram::Postscript.parse("0 0 moveto shfill")
+      #   Eikogram::Postscript.level_violations(program, level: 2)
+      #   # => [#<struct Eikogram::Postscript::LevelViolation
+      #          keyword="shfill", level=3>]
+      def level_violations(program, level: nil)
+        Validation::Levels.violations(program, level: level)
+      end
+
+      # Check grammar, language level and unknown names in one report.
+      # Auto uses the native engine when available, otherwise Ruby.
+      def validate(source, level: nil, engine: :auto, timestamp: nil)
+        Validator.call(source, level: level, engine: engine,
+                               timestamp: timestamp)
+      end
+
+      # One-shot: PS source string -> array of +Model::Token+.
+      # Useful for debugging or building alternative parsers.
+      def tokenize(source, engine: :ruby)
+        Source.tokenize(source, engine: engine)
+      end
+    end
+  end
+end
