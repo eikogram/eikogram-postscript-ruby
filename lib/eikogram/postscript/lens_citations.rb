@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require "lens_core"
+require "eikogram/postscript/model/vocabulary"
+require "eikogram/postscript/version"
+
+module Eikogram
+  module Postscript
+    # Explicitly require this optional integration when LensCore is available.
+    module LensCitations
+      PLRM_URI = "https://www.adobe.com/products/postscript/pdfs/PLRM.pdf"
+      # Guide page titles are operator keywords, but filenames can differ.
+      GUIDE_SLUGS = { "index" => "psindex" }.freeze
+
+      class << self
+        def profile(level)
+          unless level.is_a?(Integer) && (1..3).cover?(level)
+            raise ArgumentError, "level must be 1, 2 or 3, got #{level.inspect}"
+          end
+
+          citation = LensCore::Citation.new(
+            uri: PLRM_URI, label: "PLRM 3rd ed.: LanguageLevel #{level}",
+          )
+          [citation].freeze
+        end
+
+        def entry(vocabulary_entry)
+          guide = vocabulary_entry.source == :guide
+          uri = guide ? guide_uri(vocabulary_entry.keyword) : override_uri
+          title = if guide
+                    "PostScript Language Guide"
+                  else
+                    override_reason(vocabulary_entry.keyword)
+                  end
+          LensCore::Citation.new(
+            uri: uri,
+            label: "#{title}: #{vocabulary_entry.keyword}, " \
+                   "LanguageLevel #{vocabulary_entry.level}",
+          )
+        end
+
+        private
+
+        def override_uri
+          "https://github.com/eikogram/eikogram-postscript-ruby/blob/" \
+            "v#{VERSION}/data/operator_overrides.yml"
+        end
+
+        def override_reason(keyword)
+          File.open(Model::Vocabulary::OVERRIDES) do |file|
+            operators = YAML.safe_load(file).fetch("operators")
+            operators.fetch(keyword).fetch("reason")
+          end
+        end
+
+        def guide_uri(keyword)
+          metadata = File.open(Model::Vocabulary::GUIDE) do |file|
+            YAML.safe_load(file).fetch("guide")
+          end
+          slug = GUIDE_SLUGS.fetch(keyword, keyword)
+          "https://github.com/#{metadata.fetch('repository')}/blob/" \
+            "#{metadata.fetch('commit')}/docs/commands/references/#{slug}.adoc"
+        end
+      end
+    end
+  end
+end
