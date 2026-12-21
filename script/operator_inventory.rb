@@ -8,7 +8,8 @@ module OperatorInventory
   DOC = File.expand_path("../docs/operators.adoc", __dir__)
   COVERAGE_DATA = File.expand_path("../data/coverage.yml", __dir__)
   COVERAGE_HEADER = <<~YAML
-    # Generated; do not edit. Regenerate with `bundle exec rake vocabulary:coverage`.
+    # Generated; do not edit. Regenerate with
+    # `bundle exec rake vocabulary:coverage`.
     # Operator counts per gem version: total vocabulary entries, those with a
     # gem class (modeled) and those yielding UnknownOperator (unknown).
   YAML
@@ -43,12 +44,15 @@ module OperatorInventory
       ].join("\n")
     end
 
-    def totals_line
-      Postscript::Model::Operators.load_all!
-      modeled = modeled_count
-      "#{keywords.size} operators; #{modeled} with a gem class; " \
-        "#{keywords.size - modeled} represented as UnknownOperator. " \
-        "By introduction level (modeled/total): #{level_counts.join(', ')}."
+    # The prose totals line of docs/operators.adoc, built from the same
+    # counters as data/coverage.yml so the two cannot disagree.
+    def totals_line(counts = counters)
+      levels = counts["levels"].map do |key, tally|
+        "#{level_label(key)}: #{tally['modeled']}/#{tally['total']}"
+      end
+      "#{counts['total']} operators; #{counts['modeled']} with a gem class; " \
+        "#{counts['unknown']} represented as UnknownOperator. " \
+        "By introduction level (modeled/total): #{levels.join(', ')}."
     end
 
     def write(path = DOC)
@@ -115,21 +119,12 @@ module OperatorInventory
       "`#{klass ? klass.name : 'UnknownOperator'}`"
     end
 
-    def modeled_count(names = keywords)
+    def modeled_count(names)
       names.count { |keyword| Postscript::Model::Operators[keyword] }
     end
 
-    def level_counts
-      groups = keywords.group_by do |keyword|
-        Postscript::Model::Vocabulary.entry(keyword).level
-      end
-      levels = [1, 2, 3]
-      levels << nil if groups.key?(nil)
-      levels.map do |level|
-        names = groups.fetch(level, [])
-        label = level ? "level #{level}" : "unknown"
-        "#{label}: #{modeled_count(names)}/#{names.size}"
-      end
+    def level_label(key)
+      key == "unknown_level" ? "unknown" : key.tr("_", " ")
     end
   end
 end

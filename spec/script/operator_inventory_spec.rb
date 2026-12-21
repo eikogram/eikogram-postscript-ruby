@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require_relative "../../script/operator_inventory"
 
 RSpec.describe OperatorInventory do
@@ -26,22 +27,22 @@ RSpec.describe OperatorInventory do
     end
 
     it "is stale when a checked-in count is edited by hand" do
-      tampered = committed.sub(/modeled: \d+/) { "modeled: 9999" }
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, "coverage.yml")
+        fresh = described_class.render_coverage(file)
+        tampered = fresh.sub(/modeled: \d+/) { "modeled: 9999" }
+        File.write(file, tampered)
 
-      expect(tampered).not_to eq(described_class.render_coverage)
+        expect(tampered).not_to eq(described_class.render_coverage(file))
+        expect(described_class.render_coverage(file)).to eq(fresh)
+      end
     end
 
     it "agrees with the totals line in docs/operators.adoc" do
       current = YAML.safe_load(committed).fetch(Postscript::VERSION)
-      levels = current["levels"].map do |key, counts|
-        "#{key.tr('_', ' ')}: #{counts['modeled']}/#{counts['total']}"
-      end
 
-      expect(File.read(described_class::DOC)).to include(
-        "#{current['total']} operators; #{current['modeled']} with a gem " \
-        "class; #{current['unknown']} represented as UnknownOperator. " \
-        "By introduction level (modeled/total): #{levels.join(', ')}.",
-      )
+      expect(File.read(described_class::DOC))
+        .to include(described_class.totals_line(current))
     end
 
     it "keeps entries for earlier versions" do

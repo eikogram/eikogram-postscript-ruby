@@ -10,7 +10,6 @@ All notable changes to the postscript gem will be documented in this file.
   modeled vocabulary, kept as data with corpus counts (#49).
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
   level (#48).
-
 * Typed `setcolorspace` / `setcolor` and a `ColorSpace` model (#55), and
   restored `shfill` with verified color operator operand contracts (#56).
 * PostScript font inventory: `findfont` references versus embedded font
@@ -24,7 +23,6 @@ All notable changes to the postscript gem will be documented in this file.
 
 * Fuzz coverage extended from the lexer to the parser and DSC, with nesting
   bounds (#59).
-
 * Seeded lexer fuzz coverage for strings, escapes, hex literals and comments
   (#46).
 * Serializer round-trip tests for nested composites (#50).
