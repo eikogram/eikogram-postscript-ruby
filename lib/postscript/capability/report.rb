@@ -18,9 +18,11 @@ module Postscript
     # the program body and in the procedures, arrays and dictionaries it
     # contains. A user procedure call (Model::InvokeProcedure) is not an
     # operator and is not counted; its body is counted where it is defined.
-    # Likewise an UnknownOperator whose keyword the program also writes as
-    # a literal name (/w 10 def, /p {...} bind def, << /k ... >>) is a call
-    # to a user definition, wherever it appears, and is not counted.
+    # Likewise an UnknownOperator whose keyword the program binds itself
+    # (/w 10 def, /p {...} bind def, /x 1 store, << /k ... >>) is a call to
+    # a user definition, wherever it appears, and is not counted. A name
+    # only mentioned as a literal (/setpagedevice where, /x load) is not a
+    # binding, and a keyword the ledger lists under operators always counts.
     #
     # An UnknownOperator keyword takes its operators entry when the ledger
     # lists one, otherwise the "unknown_operator" feature. A registered
@@ -56,7 +58,8 @@ module Postscript
         end
 
         @target = target.dup.freeze
-        @entries = tally(program).sort.map do |(keyword, unknown), count|
+        @entries = tally(program,
+                         ledger).sort.map do |(keyword, unknown), count|
           entry(ledger, keyword, unknown, count)
         end.freeze
         @totals = sum_totals(@entries)
@@ -77,41 +80,72 @@ module Postscript
       end
 
       # Counts by [keyword, unknown?]; a keyword is registered or not, so it
-      # appears once. Unknown keywords the program names as a literal
-      # (/name or a dictionary literal key) are user definitions, not
-      # operators, and are left out.
-      def tally(program)
+      # appears once. An unknown keyword the program binds itself (see
+      # bound_names) is a user definition and is left out, unless the
+      # ledger lists it as an operator.
+      def tally(program, ledger)
         counts = Hash.new(0)
-        defined = Set.new
-        walk(program) do |node|
-          if node.is_a?(Model::Operator)
+        bound = Set.new
+        each_sequence(program) do |nodes|
+          bound.merge(bound_names(nodes))
+          nodes.grep(Model::Operator).each do |node|
+            next if node.is_a?(Model::InvokeProcedure)
+
             counts[[node.keyword, node.is_a?(Model::UnknownOperator)]] += 1
-          else
-            defined.merge(literal_names(node))
           end
         end
-        counts.reject { |(name, unknown), _| unknown && defined.include?(name) }
+        counts.reject { |key, _| user_name?(key, bound, ledger) }
       end
 
-      def literal_names(node)
-        case node
-        when Model::Literals::Name then node.literal? ? [node.value] : []
-        when Model::Literals::Dictionary then node.entries.keys.map(&:to_s)
-        else []
-        end
+      def user_name?((name, unknown), bound, ledger)
+        unknown && bound.include?(name) &&
+          !ledger.lookup(:operators, name, target)
       end
 
-      # Yields every node of the body and of the procedures, arrays and
-      # dictionaries it contains. A user procedure call (InvokeProcedure)
-      # is skipped: its body is walked where it is defined.
-      def walk(program)
-        pending = program.body.reverse
+      BINDERS = [Model::Operators::Dictionary::Def,
+                 Model::Operators::Dictionary::Store].freeze
+      private_constant :BINDERS
+
+      # Names one sequence binds: each def or store binds its literal name
+      # key, or, when parsing could not resolve the key (/x exch def, or a
+      # value made by an unknown operator), the last literal name before it
+      # since the previous binding. Dictionary literal keys are bound too.
+      # A name that is only mentioned (/x where, /x load) is not bound.
+      def bound_names(nodes)
+        candidate = nil
+        nodes.flat_map do |node|
+          if BINDERS.include?(node.class)
+            name = literal_name(node.key) || candidate
+            candidate = nil
+            [name]
+          else
+            candidate = literal_name(node) || candidate
+            node.is_a?(Model::Literals::Dictionary) ? dict_keys(node) : []
+          end
+        end.compact
+      end
+
+      def literal_name(node)
+        node.value if node.is_a?(Model::Literals::Name) && node.literal?
+      end
+
+      def dict_keys(dict)
+        dict.entries.keys.map(&:to_s)
+      end
+
+      # Yields the program body and every procedure body, array and
+      # dictionary it contains, as node lists. A user procedure call
+      # (InvokeProcedure) is not descended: its body is walked where it is
+      # defined.
+      def each_sequence(program)
+        pending = [program.body]
         until pending.empty?
-          node = pending.pop
-          next if node.is_a?(Model::InvokeProcedure)
-
-          yield node
-          pending.concat(children(node).reverse)
+          nodes = pending.shift
+          yield nodes
+          nodes.each do |node|
+            inner = children(node)
+            pending << inner unless inner.empty?
+          end
         end
       end
 

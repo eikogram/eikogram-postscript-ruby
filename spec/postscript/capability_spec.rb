@@ -240,6 +240,48 @@ RSpec.describe Postscript::Capability do
         .to eq(%w[begin end fill])
     end
 
+    it "does not count a name bound with exch def, also inside a procedure" do
+      expect(keywords_of("1 /x exch def x { 2 /h exch def h } exec"))
+        .to eq(%w[def exch exec])
+    end
+
+    it "does not count a name bound to a value an unknown operator made" do
+      expect(keywords_of("/pat1 1 makepattern def pat1"))
+        .to eq(%w[def makepattern])
+    end
+
+    it "does not count a call to a name bound with store" do
+      expect(keywords_of("/x 5 store x")).to eq(%w[store])
+    end
+
+    it "counts an operator a program only tests for with where" do
+      report = described_class.call(
+        Postscript.parse("/setpagedevice where " \
+                         "{ pop << /PageSize [612 792] >> setpagedevice } if"),
+        target: :svg,
+      )
+      setpagedevice = report.entries.find { |e| e.keyword == "setpagedevice" }
+
+      expect(report.entries.map(&:keyword))
+        .to eq(%w[if pop setpagedevice where])
+      expect([setpagedevice.count, setpagedevice.status]).to eq([1, "dropped"])
+    end
+
+    it "counts an unknown name that is only mentioned as a literal" do
+      expect(keywords_of("/zork load pop zork")).to include("zork")
+    end
+
+    it "counts a bound keyword when the ledger lists it as an operator" do
+      custom = Postscript::Capability.send(
+        :new, ledger(operators: { "zork" => both(result("approximate")) })
+      )
+      program = Postscript.parse("/zork { } def zork { zork } pop")
+      report = described_class.call(program, target: :svg, ledger: custom)
+      zork = report.entries.find { |e| e.keyword == "zork" }
+
+      expect([zork.count, zork.status]).to eq([1, "approximate"])
+    end
+
     it "totals operator occurrences per status, in status order" do
       expect(report.totals).to eq(
         "dropped" => 2, "approximate" => 1, "full" => 6, "unknown" => 0,
