@@ -90,12 +90,14 @@ module Postscript
       @colorants = read_colorants(values[1])
       @components = colorants.length
       @alternate = self.class.from_literal(values[2])
-      @tint_transform = values[3]
-      unless tint_transform.is_a?(Model::Literals::Procedure)
-        raise ArgumentError, "tint transform must be a Procedure"
-      end
-
+      @tint_transform = procedure(values[3])
       read_attributes(values[4]) if values.length == 5
+    end
+
+    def procedure(value)
+      return value if value.is_a?(Model::Literals::Procedure)
+
+      raise ArgumentError, "tint transform must be a Procedure"
     end
 
     def require_tint_length(values)
