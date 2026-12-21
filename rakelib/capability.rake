@@ -10,7 +10,10 @@ module CapabilityCorpus
   module_function
 
   def report(target)
-    manifest = YAML.safe_load_file(File.join(ROOT, "benchmark/corpus.yml"))
+    # Not YAML.safe_load_file: it needs Psych 3.3.2, and Ruby 3.0 ships
+    # Psych 3.3.0.
+    path = File.join(ROOT, "benchmark/corpus.yml")
+    manifest = YAML.safe_load(File.read(path)) # rubocop:disable Style/YAMLFileRead
     files = manifest.fetch("files").map { |entry| file_report(entry, target) }
     {
       "corpus" => "#{manifest.fetch('repository')}@#{manifest.fetch('commit')}",

@@ -203,7 +203,6 @@ RSpec.describe Postscript::Capability do
                            ["if", 1, "full"],
                            ["moveto", 1, "full"],
                            ["rlineto", 1, "full"],
-                           ["sq", 1, "dropped"],
                            ["true", 1, "full"],
                            ["zork", 2, "dropped"],
                          ])
@@ -218,20 +217,48 @@ RSpec.describe Postscript::Capability do
       )
     end
 
-    it "does not count a top-level user procedure call" do
-      expect(report.entries.find { |e| e.keyword == "sq" }.count).to eq(1)
+    def keywords_of(postscript)
+      described_class.call(Postscript.parse(postscript), target: :svg)
+        .entries.map(&:keyword)
+    end
+
+    it "does not count a user procedure call at top level or in a procedure" do
+      expect(report.entries.map(&:keyword)).not_to include("sq")
+    end
+
+    it "does not count a call to a name bound to a non-procedure value" do
+      expect(keywords_of("/w 10 def w 0 moveto")).to eq(%w[def moveto])
+    end
+
+    it "does not count a call to a procedure bound with bind def" do
+      expect(keywords_of("/p { 0 0 moveto } bind def p p"))
+        .to eq(%w[bind def moveto])
+    end
+
+    it "does not count a call to a key of a literal dictionary" do
+      expect(keywords_of("<< /k { fill } >> begin k end"))
+        .to eq(%w[begin end fill])
     end
 
     it "totals operator occurrences per status, in status order" do
       expect(report.totals).to eq(
-        "dropped" => 3, "approximate" => 1, "full" => 6, "unknown" => 0,
+        "dropped" => 2, "approximate" => 1, "full" => 6, "unknown" => 0,
       )
     end
 
-    it "uses the target's results" do
-      raster = described_class.call(program, target: "raster")
+    it "takes each entry from the requested target's column" do
+      raster = result("dropped", "Rasterizer drops it.", source: "proof.md")
+      custom = Postscript::Capability.send(
+        :new, ledger(operators: { "fill" => { "svg" => result,
+                                              "raster" => raster } })
+      )
+      fill = lambda do |target|
+        described_class.call(Postscript.parse("fill"), target: target,
+                                                       ledger: custom)
+          .entries.first.status
+      end
 
-      expect(raster.target).to eq("raster")
+      expect([fill.call(:svg), fill.call(:raster)]).to eq(%w[full dropped])
     end
 
     it "rejects an unknown target" do

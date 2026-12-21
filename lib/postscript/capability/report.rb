@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "set"
+
 module Postscript
   class Capability
     # What one program loses when converted to a target, operator by
@@ -16,6 +18,9 @@ module Postscript
     # the program body and in the procedures, arrays and dictionaries it
     # contains. A user procedure call (Model::InvokeProcedure) is not an
     # operator and is not counted; its body is counted where it is defined.
+    # Likewise an UnknownOperator whose keyword the program also writes as
+    # a literal name (/w 10 def, /p {...} bind def, << /k ... >>) is a call
+    # to a user definition, wherever it appears, and is not counted.
     #
     # An UnknownOperator keyword takes its operators entry when the ledger
     # lists one, otherwise the "unknown_operator" feature. A registered
@@ -72,20 +77,42 @@ module Postscript
       end
 
       # Counts by [keyword, unknown?]; a keyword is registered or not, so it
-      # appears once.
+      # appears once. Unknown keywords the program names as a literal
+      # (/name or a dictionary literal key) are user definitions, not
+      # operators, and are left out.
       def tally(program)
         counts = Hash.new(0)
+        defined = Set.new
+        walk(program) do |node|
+          if node.is_a?(Model::Operator)
+            counts[[node.keyword, node.is_a?(Model::UnknownOperator)]] += 1
+          else
+            defined.merge(literal_names(node))
+          end
+        end
+        counts.reject { |(name, unknown), _| unknown && defined.include?(name) }
+      end
+
+      def literal_names(node)
+        case node
+        when Model::Literals::Name then node.literal? ? [node.value] : []
+        when Model::Literals::Dictionary then node.entries.keys.map(&:to_s)
+        else []
+        end
+      end
+
+      # Yields every node of the body and of the procedures, arrays and
+      # dictionaries it contains. A user procedure call (InvokeProcedure)
+      # is skipped: its body is walked where it is defined.
+      def walk(program)
         pending = program.body.reverse
         until pending.empty?
           node = pending.pop
-          case node
-          when Model::InvokeProcedure then next
-          when Model::UnknownOperator then counts[[node.keyword, true]] += 1
-          when Model::Operator then counts[[node.keyword, false]] += 1
-          else pending.concat(children(node).reverse)
-          end
+          next if node.is_a?(Model::InvokeProcedure)
+
+          yield node
+          pending.concat(children(node).reverse)
         end
-        counts
       end
 
       def children(node)
