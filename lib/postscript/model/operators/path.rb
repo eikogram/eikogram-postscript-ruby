@@ -262,12 +262,14 @@ matrix: nil)
 
             def sequence?(value) = SEQUENCE.any? { |k| value.is_a?(k) }
 
-            # A matrix sits on top only when it is an array and the item
-            # below it is a number (4-number form) or another array/string
-            # (numarray form).
+            # A matrix sits on top only when it is an array and below it
+            # are four numbers (4-number form) or another array/string
+            # (numarray form). A single stray number below is not enough.
             def matrix_on_top?(stack)
-              stack.peek.is_a?(Literals::ArrayLiteral) &&
-                (numeric?(stack.peek(1)) || sequence?(stack.peek(1)))
+              return false unless stack.peek.is_a?(Literals::ArrayLiteral)
+
+              sequence?(stack.peek(1)) ||
+                (1..4).all? { |i| numeric?(stack.peek(i)) }
             end
           end
         end

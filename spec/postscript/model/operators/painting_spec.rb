@@ -93,6 +93,17 @@ RSpec.describe Postscript::Model::Operators::Painting do
         expect(op.operand).to be(array)
       end
 
+      it "keeps an array operand when only one number sits below it" do
+        push_numbers(5)
+        stack.push(array)
+        op = klass.from_operands(stack)
+        expect(op.operand).to be(array)
+        expect(op.matrix).to be_nil
+        expect(op).not_to be_numeric_form
+        expect(op.operand_values).to eq([array])
+        expect(stack.length).to eq(1)
+      end
+
       it "treats a lone array as the operand, not a matrix" do
         stack.push(array)
         op = klass.from_operands(stack)
