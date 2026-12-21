@@ -16,6 +16,46 @@ RSpec.describe OperatorInventory do
                          "Run bundle exec rake vocabulary:doc"
   end
 
+  describe "coverage counters" do
+    let(:path) { described_class::COVERAGE_DATA }
+    let(:committed) { File.read(path) if File.file?(path) }
+
+    it "matches the committed data/coverage.yml" do
+      expect(committed).to eq(described_class.render_coverage),
+                           "Run bundle exec rake vocabulary:coverage"
+    end
+
+    it "is stale when a checked-in count is edited by hand" do
+      tampered = committed.sub(/modeled: \d+/) { "modeled: 9999" }
+
+      expect(tampered).not_to eq(described_class.render_coverage)
+    end
+
+    it "agrees with the totals line in docs/operators.adoc" do
+      current = YAML.safe_load(committed).fetch(Postscript::VERSION)
+      levels = current["levels"].map do |key, counts|
+        "#{key.tr('_', ' ')}: #{counts['modeled']}/#{counts['total']}"
+      end
+
+      expect(File.read(described_class::DOC)).to include(
+        "#{current['total']} operators; #{current['modeled']} with a gem " \
+        "class; #{current['unknown']} represented as UnknownOperator. " \
+        "By introduction level (modeled/total): #{levels.join(', ')}.",
+      )
+    end
+
+    it "keeps entries for earlier versions" do
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, "coverage.yml")
+        File.write(file, { "0.0.1" => { "total" => 1 } }.to_yaml)
+
+        data = YAML.safe_load(described_class.render_coverage(file))
+
+        expect(data.keys).to eq(["0.0.1", Postscript::VERSION])
+      end
+    end
+  end
+
   it "includes each vocabulary keyword in exactly one table row" do
     rows = described_class.render.scan(/^\|`\+(.*?)\+` \|/).flatten
 

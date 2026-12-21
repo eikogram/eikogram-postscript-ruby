@@ -1,10 +1,17 @@
 # frozen_string_literal: true
 
+require "yaml"
 require_relative "../lib/postscript"
 
 # Generates the operator inventory from the vocabulary and class registry.
 module OperatorInventory
   DOC = File.expand_path("../docs/operators.adoc", __dir__)
+  COVERAGE_DATA = File.expand_path("../data/coverage.yml", __dir__)
+  COVERAGE_HEADER = <<~YAML
+    # Generated; do not edit. Regenerate with `bundle exec rake vocabulary:coverage`.
+    # Operator counts per gem version: total vocabulary entries, those with a
+    # gem class (modeled) and those yielding UnknownOperator (unknown).
+  YAML
   INTRO = "This page is generated; do not edit. Regenerate with " \
           "`bundle exec rake vocabulary:doc`. It is built from " \
           "`data/guide_operators.yml` (PostScript Language Guide) and " \
@@ -48,7 +55,43 @@ module OperatorInventory
       File.write(path, render)
     end
 
+    # Counters for the current gem version: overall and per introduction level.
+    def counters
+      Postscript::Model::Operators.load_all!
+      tally(keywords).merge("levels" => level_tallies)
+    end
+
+    # YAML keyed by gem version; entries for earlier versions are kept.
+    def render_coverage(path = COVERAGE_DATA)
+      existing = File.file?(path) ? YAML.safe_load_file(path) : nil
+      history = existing.is_a?(Hash) ? existing : {}
+      data = history.merge(Postscript::VERSION => counters)
+      COVERAGE_HEADER + YAML.dump(data).delete_prefix("---\n")
+    end
+
+    def write_coverage(path = COVERAGE_DATA)
+      File.write(path, render_coverage(path))
+    end
+
     private
+
+    def tally(names)
+      modeled = modeled_count(names)
+      { "total" => names.size, "modeled" => modeled,
+        "unknown" => names.size - modeled }
+    end
+
+    def level_tallies
+      groups = keywords.group_by do |keyword|
+        Postscript::Model::Vocabulary.entry(keyword).level
+      end
+      levels = [1, 2, 3]
+      levels << nil if groups.key?(nil)
+      levels.to_h do |level|
+        [level ? "level_#{level}" : "unknown_level",
+         tally(groups.fetch(level, []))]
+      end
+    end
 
     def keywords
       Postscript::Model::Vocabulary.keywords

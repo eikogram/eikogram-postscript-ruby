@@ -11,16 +11,23 @@ All notable changes to the postscript gem will be documented in this file.
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
   level (#48).
 
+* Typed `setcolorspace` / `setcolor` and a `ColorSpace` model (#55), and
+  restored `shfill` with verified color operator operand contracts (#56).
+* PostScript font inventory: `findfont` references versus embedded font
+  resources (#58).
+* `Program#dsc_comments` — ordered DSC comments with body positions (#60).
+* `data/coverage.yml` — machine-readable operator coverage counters per gem
+  version, checked for staleness in the specs
+  (`rake vocabulary:coverage`).
+
 ### Tests
+
+* Fuzz coverage extended from the lexer to the parser and DSC, with nesting
+  bounds (#59).
 
 * Seeded lexer fuzz coverage for strings, escapes, hex literals and comments
   (#46).
 * Serializer round-trip tests for nested composites (#50).
-
-### Reverted
-
-* The `setcolorspace` / `setcolor` / `setpattern` / `shfill` operator models
-  (#47) were reverted in #51 because they broke `main`.
 
 ## [0.2.2] — 2026-11-23
 
