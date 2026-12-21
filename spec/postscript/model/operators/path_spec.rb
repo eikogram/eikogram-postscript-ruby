@@ -84,4 +84,15 @@ RSpec.describe Postscript::Model::Operators::Path do
       expect(described_class::Currentpoint.consumes).to eq(0)
     end
   end
+
+  describe "::Rectclip" do
+    it "parses from source as a typed operator, not UnknownOperator" do
+      program = Postscript.parse("0 0 10 20 rectclip")
+      op = program.body.find do |s|
+        s.respond_to?(:keyword) && s.keyword == "rectclip"
+      end
+      expect(op).to be_a(described_class::Rectclip)
+      expect([op.x, op.y, op.width, op.height]).to eq([0.0, 0.0, 10.0, 20.0])
+    end
+  end
 end

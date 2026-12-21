@@ -104,7 +104,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "mark" => 2,
         "null" => 1,
         "pdfmark" => 2,
-        "rectclip" => 1,
         "selectfont" => 1,
         "setcachedevice" => 1,
         "setpagedevice" => 1,
@@ -118,7 +117,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       "ps2svg/new_tests/02_transforms.ps" => {},
       "ps2svg/new_tests/03_clipping.ps" => {
         "angle" => 1,
-        "rectfill" => 1,
       },
       "ps2svg/new_tests/04_text_fonts.ps" => {},
       "ps2svg/new_tests/05_images.ps" => {
@@ -127,13 +125,9 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "filter" => 2,
         "image" => 1,
       },
-      "ps2svg/new_tests/06_color_shading.ps" => {
-        "rectclip" => 1,
-        "rectfill" => 1,
-      },
+      "ps2svg/new_tests/06_color_shading.ps" => {},
       "ps2svg/new_tests/07_patterns.ps" => {
         "MyPatternType1" => 1,
-        "rectfill" => 1,
       },
       "ps2svg/new_tests/08_stroke_composite.ps" => {
         "settransfer" => 1,
@@ -146,9 +140,7 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "=" => 1,
         "mydict" => 1,
       },
-      "ps2svg/new_tests/12_full_feature_test.ps" => {
-        "rectfill" => 1,
-      },
+      "ps2svg/new_tests/12_full_feature_test.ps" => {},
       "ps2svg/prog.ps" => {
         "h" => 2,
         "w" => 2,
