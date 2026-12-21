@@ -1,0 +1,380 @@
+# frozen_string_literal: true
+
+require "strscan"
+
+module Eikogram
+  module Postscript
+    # Static font declarations in a parsed program; does not execute PostScript
+    # or resolve computed names. Procedures are inspected whether called or not.
+    #
+    # FontInventory.call(program) returns frozen entries, sorted by name.
+    # classification is :embedded, :referenced or :"standard-14" (an unembedded
+    # standard font). font_type and cid_font_type retain the declared numbers,
+    # or nil when unknown. Embedding takes precedence over references.
+    #
+    # Resource boundaries supply names for otherwise anonymous dictionaries.
+    class FontInventory
+      STANDARD_14 = %w[
+        Courier Courier-Bold Courier-Oblique Courier-BoldOblique
+        Helvetica Helvetica-Bold Helvetica-Oblique Helvetica-BoldOblique
+        Times-Roman Times-Bold Times-Italic Times-BoldItalic Symbol ZapfDingbats
+      ].freeze
+
+      Entry = Struct.new(:name, :classification, :font_type, :cid_font_type,
+                         keyword_init: true)
+
+      def self.call(program)
+        new(program).call
+      end
+
+      def initialize(program)
+        @program = program
+        @fonts = {}
+      end
+
+      def call
+        scan_program
+        @fonts.values.sort_by(&:name).each(&:freeze).freeze
+      end
+
+      private
+
+      def record(name, embedded: false, font_type: nil, cid_font_type: nil)
+        return if name.to_s.empty?
+
+        entry = @fonts[name] ||= new_entry(name)
+        entry.classification = :embedded if embedded
+        entry.font_type = font_type unless font_type.nil?
+        entry.cid_font_type = cid_font_type unless cid_font_type.nil?
+      end
+
+      def new_entry(name)
+        classification =
+          STANDARD_14.include?(name) ? :'standard-14' : :referenced
+        Entry.new(
+          name: name.dup.freeze,
+          classification: classification,
+        )
+      end
+
+      # Only resource boundaries split a sequence. Other DSC comments may
+      # appear between an operator and its operands.
+      def scan_program
+        resources = []
+        start = 0
+        each_resource_boundary do |position, text|
+          scan_sequence(@program.body[start...position], resources.last)
+          start = position
+          update_resources(resources, text)
+        end
+        scan_sequence(@program.body[start..], resources.last)
+      end
+
+      def each_resource_boundary
+        needed_at = nil
+        @program.dsc_comments.each do |comment|
+          text = comment.text.strip
+          needed_at = scan_needed(text, comment.body_index, needed_at)
+          next unless text.match?(/\A%%(?:Begin|End)(?:Resource|Font)\b/)
+
+          yield comment.body_index, text
+        end
+      end
+
+      def scan_needed(text, position, needed_at)
+        case text
+        when /\A%%DocumentNeededResources:\s*(.*)\z/
+          needed_resources(Regexp.last_match(1))
+          position
+        when /\A%%\+\s*(.*)\z/
+          return unless position == needed_at
+
+          needed_resources(Regexp.last_match(1))
+          position
+        end
+      end
+
+      def update_resources(resources, text)
+        if text.start_with?("%%End")
+          resources.pop
+        else
+          name = embedded_font_name(text)
+          resources << name
+          record(name, embedded: true)
+        end
+      end
+
+      def embedded_font_name(text)
+        fields = StringScanner.new(text)
+        return unless fields.skip(/%%BeginResource:\s*(?:font|CIDFont)\s+/) ||
+          fields.skip(/%%BeginFont:\s*/)
+
+        dsc_name(fields)
+      end
+
+      def needed_resources(text)
+        fields = StringScanner.new(text)
+        return unless fields.skip(/(?:font|CIDFont)(?=\s)/)
+
+        while fields.skip(/\s+/)
+          name = dsc_name(fields)
+          break unless name
+
+          record(name)
+        end
+      end
+
+      def dsc_name(fields)
+        fields.skip(/\(/) ? dsc_text(fields) : fields.scan(/\S+/)
+      end
+
+      # DSC text can contain nested parentheses and escaped delimiters.
+      def dsc_text(fields)
+        start = fields.pos
+        depth = 1
+        while fields.skip_until(/\\.|[()]/)
+          case fields.matched
+          when "(" then depth += 1
+          when ")" then depth -= 1
+          end
+          break if depth.zero?
+        end
+        return unless depth.zero?
+
+        raw = fields.string.byteslice(start...(fields.pos - 1))
+        Source::Lexer.decode_string(raw)
+      end
+
+      # Track only statically bound dictionaries within this sequence. A
+      # procedure or array gets its own scopes so its defs cannot leak out.
+      class Dictionaries
+        Scope = Struct.new(:bindings, :start, :copied)
+        attr_reader :scopes, :closed
+
+        def initialize(nodes)
+          @nodes = nodes
+          @scopes = [Scope.new({})]
+        end
+
+        def visit(node, index)
+          case node
+          when Model::Operators::Dictionary::Begin
+            open_scope(index)
+          when Model::Operators::Dictionary::End
+            @closed = nil
+            return if scopes.one?
+
+            @closed = scopes.pop
+            yield closed.bindings
+          when Model::Operators::Dictionary::Def
+            bind(node)
+          end
+        end
+
+        def lookup(node)
+          return unless node.is_a?(Model::UnknownOperator)
+
+          scope = scopes.reverse_each.find { |s| s.bindings.key?(node.keyword) }
+          value = scope&.bindings&.fetch(node.keyword)
+          value if value.is_a?(Hash)
+        end
+
+        # The name precedes either a fresh dictionary or the source findfont.
+        # A fresh dictionary can survive begin via dup or currentdict.
+        def retained_name
+          return unless closed
+
+          dict = dictionary_index(closed.start)
+          return unless dict
+
+          start = closed.copied ? source_font_index(dict - 1) : dict
+          @nodes[start - 2] if start >= 2
+        end
+
+        private
+
+        def dictionary_index(index)
+          index -= 1
+          index -= 1 if %w[dup copy].include?(keyword_at(index))
+          index if keyword_at(index) == "dict"
+        end
+
+        def open_scope(index)
+          entries = lookup(@nodes[index - 1]) if index.positive?
+          scopes << Scope.new(entries || {}, index, copied_font?(index))
+        end
+
+        def bind(node)
+          return unless node.key.is_a?(Model::Literals::Name)
+
+          scopes.last.bindings[node.key.value] = binding_value(node.value)
+        end
+
+        def binding_value(value)
+          case value
+          when Model::Literals::Dictionary then value.entries.dup
+          when Model::Computed then {} if value.operator_keyword == "dict"
+          else value
+          end
+        end
+
+        def copied_font?(index)
+          # Either copy the dictionary before begin or populate it with forall.
+          copy = keyword_at(index - 1) == "copy"
+          forall = @nodes[index + 1].is_a?(Model::Literals::Procedure) &&
+            keyword_at(index + 2) == "forall"
+          return false unless copy || forall
+
+          dict = index - (copy ? 2 : 1)
+          keyword_at(dict) == "dict" && source_font_index(dict - 1)
+        end
+
+        def source_font_index(index)
+          # The destination may reserve extra slots with length N add.
+          if keyword_at(index) == "add" &&
+              @nodes[index - 1].is_a?(Model::Literals::Number)
+            index -= 2
+          end
+          return unless keyword_at(index) == "length" &&
+            keyword_at(index - 1) == "dup" &&
+            keyword_at(index - 2) == "findfont"
+
+          index - 2
+        end
+
+        def keyword_at(index)
+          node = @nodes[index] if index >= 0
+          node.keyword if node.respond_to?(:keyword)
+        end
+      end
+      private_constant :Dictionaries
+
+      def scan_sequence(nodes, resource = nil, internal: false)
+        dictionaries = Dictionaries.new(nodes)
+        components = font_components(nodes)
+        nodes.each_with_index do |node, index|
+          dictionaries.visit(node, index) do |entries|
+            name = resource if dictionaries.scopes.one?
+            scan_font_dictionary(entries, resource: name) unless internal
+          end
+          scan_node(node, resource,
+                    internal: internal || components.key?(node))
+          scan_operator(nodes, index, dictionaries)
+        end
+        scan_open_scopes(dictionaries, resource) unless internal
+      end
+
+      def scan_open_scopes(dictionaries, resource)
+        dictionaries.scopes.each do |scope|
+          scan_font_dictionary(scope.bindings, resource: resource)
+        end
+      end
+
+      # Def operands also appear earlier in the sequence. Identify FDArray
+      # values before walking them: their dictionaries are CIDFont components,
+      # not independently embedded fonts. Explicit uses still get inspected.
+      def font_components(nodes)
+        components = {}.compare_by_identity
+        nodes.grep(Model::Operators::Dictionary::Def).each do |node|
+          components[node.value] = true if literal_name(node.key) == "FDArray"
+        end
+        components
+      end
+
+      def scan_node(node, resource = nil, internal: false)
+        case node
+        when Model::Operators::Font::Findfont
+          record(literal_name(node.name))
+        when Model::Literals::Procedure
+          scan_sequence(node.body, internal: internal)
+        when Model::Literals::ArrayLiteral
+          scan_sequence(node.elements, internal: internal)
+        when Model::Literals::Dictionary
+          scan_font_dictionary(node.entries, resource: resource) unless internal
+          scan_dictionary_values(node.entries, internal)
+        end
+      end
+
+      def scan_dictionary_values(entries, internal)
+        entries.each do |key, value|
+          scan_node(value, internal: internal || key == "FDArray")
+        end
+      end
+
+      def scan_operator(nodes, index, dictionaries)
+        node = nodes[index]
+        return unless node.is_a?(Model::UnknownOperator) && index >= 2
+
+        case node.keyword
+        when "selectfont"
+          if font_scale?(nodes[index - 1])
+            record(literal_name(nodes[index - 2]))
+          end
+        when "definefont"
+          register_font(nodes, index, dictionaries)
+        end
+      end
+
+      def register_font(nodes, index, dictionaries)
+        key = nodes[index - 2]
+        operand = nodes[index - 1]
+        case operand
+        when Model::Operators::Dictionary::End
+          key = dictionaries.retained_name
+        when Model::Operators::Stack::Exch
+          return if index < 3
+
+          operand = nodes[index - 3]
+        end
+        name = literal_name(key)
+        defined_font(name, operand, dictionaries) if name
+      end
+
+      def defined_font(name, operand, dictionaries)
+        case operand
+        when Model::Literals::Dictionary
+          entries = operand.entries
+        when Model::Operators::Dictionary::End
+          scope = dictionaries.closed
+          return record(name) if scope&.copied
+
+          entries = scope&.bindings
+        else
+          entries = dictionaries.lookup(operand)
+        end
+        scan_font_dictionary(entries, name: name) if entries
+      end
+
+      def font_scale?(node)
+        node.is_a?(Model::Literals::Number) ||
+          node.is_a?(Model::Literals::ArrayLiteral)
+      end
+
+      def scan_font_dictionary(entries, name: nil, resource: nil)
+        font_type = number(entries["FontType"])
+        cid_font_type = number(entries["CIDFontType"])
+        return if name.nil? && font_type.nil? && cid_font_type.nil?
+
+        name ||= dictionary_name(entries) || resource
+        record(name, embedded: true, font_type: font_type,
+                     cid_font_type: cid_font_type)
+      end
+
+      def dictionary_name(entries)
+        literal_name(entries["CIDFontName"]) ||
+          literal_name(entries["FontName"])
+      end
+
+      def literal_name(node)
+        case node
+        when Model::Literals::Name then node.value if node.literal?
+        when Model::Literals::StringLiteral then node.value
+        end
+      end
+
+      def number(node)
+        node.value if node.is_a?(Model::Literals::Number)
+      end
+    end
+  end
+end
