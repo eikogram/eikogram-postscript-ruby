@@ -1,6 +1,6 @@
 # The vendored grammar and artifact are copies of these files at this
 # commit. script/check_grammar.rb fails if they differ.
-repository: claricle/postscript-parg
+repository: eikogram/eikogram-postscript-parg
 commit: c017fb65bfd342fc08596a13ce9c53355e6cb9d7
 files:
   - postscript.parg
