@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Times Postscript.parse on the fixture corpus with one engine.
+# Times Eikogram::Postscript.parse on the fixture corpus with one engine.
 #
 #   bundle exec ruby benchmark/parse.rb --engine ruby [--corpus]
 #   bundle exec ruby benchmark/parse.rb --engine native [--corpus]
@@ -17,7 +17,7 @@ require "net/http"
 require "optparse"
 require "tmpdir"
 require "yaml"
-require_relative "../lib/postscript"
+require_relative "../lib/eikogram/postscript"
 
 def download_corpus_file(base_url, path, cache)
   response = Net::HTTP.get_response(URI("#{base_url}/#{path}"))
@@ -77,10 +77,10 @@ else
 end
 
 if engine == :native
-  require_relative "../lib/postscript/source/native_engine"
-  Postscript::Source::NativeEngine.available? ||
+  require_relative "../lib/eikogram/postscript/source/native_engine"
+  Eikogram::Postscript::Source::NativeEngine.available? ||
     abort("engine: native is unavailable (needs parsanol >= " \
-          "#{Postscript::Source::NativeEngine::MINIMUM_VERSION})")
+          "#{Eikogram::Postscript::Source::NativeEngine::MINIMUM_VERSION})")
   puts "engine: native, parsanol #{Parsanol::VERSION}"
 else
   puts "engine: ruby"
@@ -90,15 +90,15 @@ puts "ruby #{RUBY_VERSION}, #{RUBY_PLATFORM}"
 parsed = failed = 0
 total = 0.0
 inputs.each do |name, source|
-  Postscript.parse(source, engine: engine) # warm up
+  Eikogram::Postscript.parse(source, engine: engine) # warm up
   reps = source.bytesize < 50_000 ? 10 : 1
   seconds = Benchmark.realtime do
-    reps.times { Postscript.parse(source, engine: engine) }
+    reps.times { Eikogram::Postscript.parse(source, engine: engine) }
   end / reps
   total += seconds
   parsed += 1
   printf("  %-44s %9d B %10.1f ms\n", name, source.bytesize, seconds * 1000)
-rescue Postscript::ParseError => e
+rescue Eikogram::Postscript::ParseError => e
   failed += 1
   printf("  %-44s %9d B  fails: %s\n", name, source.bytesize, e.class)
 end

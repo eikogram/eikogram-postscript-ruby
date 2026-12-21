@@ -1,0 +1,294 @@
+# frozen_string_literal: true
+
+module Eikogram
+  module Postscript
+    # Model::Program -> PostScript source text. Walks the program's
+    # header (DSC comments) and body (Model records), emitting each as
+    # PS source. Used by the SVG -> PS direction and by tests.
+    #
+    # OCP: adding serialization for a new operator class means adding
+    # one +emit_<keyword>+ method (or falling through to the default
+    # keyword+operands emitter). No switch edits.
+    class Serializer
+      DEFAULT_LANGUAGE_LEVEL = 3
+      DEFAULT_CREATOR = "Eikogram::Postscript #{::Eikogram::Postscript::VERSION}".freeze
+
+      def self.call(program, eps: false, creator: DEFAULT_CREATOR, **_options)
+        new(program, eps: eps, creator: creator).call
+      end
+
+      attr_reader :program, :eps, :creator
+
+      def initialize(program, eps:, creator:)
+        unless program.is_a?(Model::Program)
+          raise ArgumentError,
+                "program must be a Model::Program"
+        end
+
+        @program = program
+        @eps = eps
+        @creator = creator
+      end
+
+      def call
+        buffer = String.new(capacity: 4096)
+        emit_header(buffer)
+        eof = closing_eof
+        showpage = !body_has_showpage?
+        emit_body(buffer, showpage_before: showpage ? eof : nil)
+        unless eof
+          buffer << "showpage\n" if showpage
+          buffer << "%%EOF\n"
+        end
+        buffer
+      end
+
+      def closing_eof
+        last = program.body.last
+        return unless last.is_a?(Model::Program::DSCMarker)
+
+        last if last.keyword == "EOF" && last.value.nil?
+      end
+      private :closing_eof
+
+      # Returns true if the program body already contains a +showpage+
+      # operator, so the serializer doesn't append a duplicate.
+      def body_has_showpage?
+        program.body.any?(Model::Operators::Device::Showpage)
+      end
+
+      # All methods below this point are public. They are intentionally
+      # exposed (prefixed +emit_+) so dispatch can reach them via
+      # +method_defined?+ without +respond_to?+.
+      def emit_header(buffer)
+        buffer << "%!PS-Adobe-#{DEFAULT_LANGUAGE_LEVEL}.0"
+        buffer << " EPSF-3.0" if eps
+        buffer << "\n"
+        header_creator = creator == DEFAULT_CREATOR ? program.header.creator || creator : creator
+        emit_dsc_text(buffer, "Creator", header_creator)
+        bbox = program.header.bounding_box
+        if bbox && !bbox.empty?
+          buffer << "%%BoundingBox: " << bbox.map { |v|
+            FormatNumber.call(v)
+          }.join(" ") << "\n"
+        end
+        hires = program.header.hires_bounding_box
+        if hires && !hires.empty?
+          buffer << "%%HiResBoundingBox: " << hires.map { |v|
+            FormatNumber.call(v)
+          }.join(" ") << "\n"
+        end
+        Model::Program::Header::TEXT_FIELDS.each do |keyword, field|
+          next if field == :creator
+
+          value = program.header.public_send(field)
+          emit_dsc_text(buffer, keyword, value) if value
+        end
+        if program.header.page_count
+          buffer << "%%Pages: " << [program.header.page_count, program.header.pages].compact.join(" ") << "\n"
+        end
+        buffer << "%%LanguageLevel: #{program.header.language_level || DEFAULT_LANGUAGE_LEVEL}\n"
+        emit_header_comments(buffer)
+        buffer << "%%EndComments\n"
+      end
+
+      def emit_header_comments(buffer)
+        Model::Program::Header::RESOURCE_FIELDS.each do |keyword, field|
+          items = program.header.public_send(field)
+          next if items.empty?
+
+          if field == :document_needed_resources
+            emit_needed_resources(buffer, keyword, items)
+          else
+            emit_dsc_list(buffer, "%%#{keyword}:", items)
+          end
+        end
+        orphan_safe = false
+        program.header.comments.each do |keyword, value|
+          next if value == "(atend)" && resolved_dsc_value?(keyword)
+
+          if keyword == "+"
+            # A colon-less comment or another orphan cannot absorb this line.
+            buffer << "\n" unless orphan_safe
+            buffer << "%%+ #{value}\n"
+          elsif value.nil?
+            buffer << "%%#{keyword}\n"
+          else
+            emit_dsc_text(buffer, keyword, value)
+          end
+          orphan_safe = keyword == "+" || value.nil?
+        end
+      end
+
+      def emit_dsc_text(buffer, keyword, value)
+        first, *continuations = value.to_s.split("\n", -1)
+        buffer << "%%#{keyword}: #{first}\n"
+        continuations.each { |line| buffer << "%%+ #{line}\n" }
+      end
+      private :emit_dsc_text
+
+      def emit_needed_resources(buffer, keyword, resources)
+        prefix = "%%#{keyword}:"
+        # Older callers may still supply the tokens of a single resource line.
+        resources = [resources] unless resources.first.is_a?(Array)
+        resources.chunk(&:first).each do |type, entries|
+          items = entries.filter_map { |entry| entry.drop(1).join(" ") if entry.length > 1 }
+          emit_dsc_list(buffer, prefix, items, type: type)
+          prefix = "%%+"
+        end
+      end
+      private :emit_needed_resources
+
+      def emit_dsc_list(buffer, prefix, items, type: nil)
+        continuation = ["%%+", type].compact.join(" ")
+        initial = [prefix, type].compact.join(" ")
+        line = initial.dup
+        items.each do |item|
+          if line != continuation && line.bytesize + 1 + item.bytesize > 255
+            buffer << (line == initial ? prefix : line) << "\n"
+            line = continuation.dup
+          end
+          line << " " << item
+        end
+        buffer << line << "\n"
+      end
+      private :emit_dsc_list
+
+      def resolved_dsc_value?(keyword)
+        case keyword
+        when "Pages" then !program.header.page_count.nil?
+        when "BoundingBox" then !Array(program.header.bounding_box).empty?
+        when "HiResBoundingBox"
+          !Array(program.header.hires_bounding_box).empty?
+        else false
+        end
+      end
+      private :resolved_dsc_value?
+
+      def emit_body(buffer, showpage_before: nil)
+        program.body.each do |statement|
+          buffer << "showpage\n" if statement.equal?(showpage_before)
+          emit_statement(statement, buffer)
+        end
+      end
+
+      def emit_statement(statement, buffer)
+        case statement
+        when Model::Program::DSCMarker
+          emit_body_marker(statement, buffer)
+        when Model::Literals::Number
+          buffer << FormatNumber.call(statement.value) << "\n"
+        when Model::Literals::Name
+          prefix = statement.literal? ? "/" : ""
+          buffer << prefix << statement.value << "\n"
+        when Model::Literals::StringLiteral
+          buffer << escape_string(statement.value) << "\n"
+        when Model::Literals::HexLiteral
+          buffer << "<" << statement.value << ">\n"
+        when Model::Literals::ArrayLiteral
+          emit_inline_composite(statement, buffer)
+          buffer << "\n"
+        when Model::Literals::Procedure
+          buffer << "{\n"
+          statement.body.each { |s| emit_statement(s, buffer) }
+          buffer << "}\n"
+        when Model::Literals::Dictionary
+          buffer << "<<\n"
+          statement.entries.each do |k, v|
+            buffer << "/#{k} "
+            emit_inline(v, buffer)
+            buffer << "\n"
+          end
+          buffer << ">>\n"
+        when Model::Operator
+          emit_operator(statement, buffer)
+        when Model::UnknownOperator
+          buffer << "% unhandled operator: #{statement.keyword}\n"
+        when Model::InvokeProcedure
+          buffer << statement.name << "\n"
+        end
+      end
+
+      def emit_body_marker(statement, buffer)
+        # Keep an orphan continuation detached after whitespace is normalized.
+        buffer << "\n" if statement.text.lstrip.start_with?("+")
+        buffer << "%%" << statement.text << "\n"
+      end
+      private :emit_body_marker
+
+      # Inline form for nodes nested inside an array, dictionary or
+      # procedure: composites recurse, operators and name references
+      # emit their keyword. Covers every node the AstBuilder can place
+      # in a composite, so round-trips lose nothing.
+      def emit_inline(statement, buffer)
+        case statement
+        when Model::Program::DSCMarker
+          buffer << "\n"
+          emit_body_marker(statement, buffer)
+        when Model::Literals::Number
+          buffer << FormatNumber.call(statement.value)
+        when Model::Literals::Name
+          buffer << (statement.literal? ? "/" : "") << statement.value
+        when Model::Literals::StringLiteral
+          buffer << escape_string(statement.value)
+        when Model::Literals::HexLiteral
+          buffer << "<" << statement.value << ">"
+        when Model::Literals::ArrayLiteral, Model::Literals::Dictionary,
+             Model::Literals::Procedure
+          emit_inline_composite(statement, buffer)
+        when Model::InvokeProcedure
+          buffer << statement.name
+        when Model::Operator, Model::UnknownOperator
+          buffer << statement.keyword
+        else
+          raise SerializeError, "cannot serialize #{statement.class} inline"
+        end
+      end
+
+      # Bracketed composites nest: elements recurse through emit_inline.
+      def emit_inline_composite(statement, buffer)
+        case statement
+        when Model::Literals::ArrayLiteral
+          buffer << "[ "
+          statement.elements.each do |element|
+            emit_inline(element, buffer)
+            buffer << " "
+          end
+          buffer << "]"
+        when Model::Literals::Dictionary
+          buffer << "<< "
+          statement.entries.each do |key, value|
+            buffer << "/" << key << " "
+            emit_inline(value, buffer)
+            buffer << " "
+          end
+          buffer << ">>"
+        when Model::Literals::Procedure
+          buffer << "{ "
+          statement.body.each do |inner|
+            emit_inline(inner, buffer)
+            buffer << " "
+          end
+          buffer << "}"
+        end
+      end
+
+      # Dispatch: just emit the keyword. Operands are already in the
+      # program body as separate literal statements (added by the
+      # AstBuilder). This keeps round-trip idempotent: serialized
+      # output re-parses to an identical AST.
+      def emit_operator(operator, buffer)
+        buffer << operator.keyword << "\n"
+      end
+
+      # Path
+      def escape_string(text)
+        escaped = text.to_s.gsub(/[()\\]/) { |c| "\\#{c}" }
+          .gsub("\n", '\\n')
+          .gsub("\r", '\\r')
+          .gsub("\t", '\\t')
+        "(#{escaped})"
+      end
+    end
+  end
+end

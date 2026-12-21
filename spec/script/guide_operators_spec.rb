@@ -40,7 +40,7 @@ RSpec.describe GuideOperators do
       payload = YAML.safe_load(content)
       expect(content).to start_with(header)
       expect(payload).to eq(
-        "guide" => { "repository" => "claricle/postscript-guide",
+        "guide" => { "repository" => "eikogram/eikogram-postscript-guide",
                      "commit" => commit },
         "operators" => expected,
       )

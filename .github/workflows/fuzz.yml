@@ -5,8 +5,8 @@ on:
     - cron: '17 3 * * *'
   pull_request:
     paths:
-      - 'lib/postscript/source/**'
-      - 'spec/postscript/fuzz/**'
+      - 'lib/eikogram/postscript/source/**'
+      - 'spec/eikogram/postscript/fuzz/**'
       - 'spec/support/ps_fuzz.rb'
       - '.github/workflows/fuzz.yml'
 
@@ -23,6 +23,6 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
-      - run: bundle exec rspec spec/postscript/fuzz
+      - run: bundle exec rspec spec/eikogram/postscript/fuzz
         env:
           PS_FUZZ_COUNT: ${{ github.event_name == 'schedule' && '1000' || '100' }}

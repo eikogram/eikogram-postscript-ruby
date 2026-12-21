@@ -81,7 +81,7 @@ end
 step("artifact checksum") { Parsanol::PARG::Artifact.load(ARTIFACT) }
 
 step("gem packages the grammar") do
-  spec = Gem::Specification.load(File.join(ROOT, "postscript.gemspec"))
+  spec = Gem::Specification.load(File.join(ROOT, "eikogram-postscript.gemspec"))
   missing = PACKAGED - spec.files
   fail!("not packaged: #{missing.join(', ')}") unless missing.empty?
 end
