@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "eikogram/postscript"
+require "eikogram/postscript/cli"
+
+Eikogram::Postscript::CLI.start(ARGV)

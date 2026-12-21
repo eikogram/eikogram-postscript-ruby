@@ -1,8 +1,8 @@
 # grammars/
 
 The PostScript grammar is maintained in
-[claricle/postscript-parg](https://github.com/claricle/postscript-parg)
-(claricle/postscript#4). This directory holds copies of its files:
+[eikogram/eikogram-postscript-parg](https://github.com/eikogram/eikogram-postscript-parg)
+(eikogram/eikogram-postscript-ruby#4). This directory holds copies of its files:
 
 - `postscript.parg`: the PARG source, with embedded tests.
 - `postscript.json`: the artifact compiled from it.
