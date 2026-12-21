@@ -37,11 +37,13 @@ module OperatorInventory
     end
 
     def totals_line
-      Postscript::Model::Operators.load_all!
-      modeled = modeled_count
-      "#{keywords.size} operators; #{modeled} with a gem class; " \
-        "#{keywords.size - modeled} represented as UnknownOperator. " \
-        "By introduction level (modeled/total): #{level_counts.join(', ')}."
+      counts = Postscript::Coverage.call
+      total = counts.dig("operators", "total")
+      modeled = counts.dig("operators", "modeled")
+      "#{total} operators; #{modeled} with a gem class; " \
+        "#{total - modeled} represented as UnknownOperator. " \
+        "By introduction level (modeled/total): " \
+        "#{level_counts(counts['levels']).join(', ')}."
     end
 
     def write(path = DOC)
@@ -72,20 +74,10 @@ module OperatorInventory
       "`#{klass ? klass.name : 'UnknownOperator'}`"
     end
 
-    def modeled_count(names = keywords)
-      names.count { |keyword| Postscript::Model::Operators[keyword] }
-    end
-
-    def level_counts
-      groups = keywords.group_by do |keyword|
-        Postscript::Model::Vocabulary.entry(keyword).level
-      end
-      levels = [1, 2, 3]
-      levels << nil if groups.key?(nil)
-      levels.map do |level|
-        names = groups.fetch(level, [])
-        label = level ? "level #{level}" : "unknown"
-        "#{label}: #{modeled_count(names)}/#{names.size}"
+    def level_counts(levels)
+      levels.map do |level, counts|
+        label = level == "unknown" ? level : "level #{level}"
+        "#{label}: #{counts['modeled']}/#{counts['total']}"
       end
     end
   end

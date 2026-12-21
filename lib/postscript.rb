@@ -35,6 +35,7 @@ module Postscript
   autoload :Validator, "postscript/validator"
   autoload :LensReport, "postscript/lens_report"
   autoload :FontInventory, "postscript/font_inventory"
+  autoload :Coverage, "postscript/coverage"
   Validation.autoload :Report, "postscript/report"
 
   # PS source serializer

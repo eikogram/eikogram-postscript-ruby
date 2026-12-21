@@ -6,6 +6,10 @@ All notable changes to the postscript gem will be documented in this file.
 
 ### Added
 
+* `Postscript::Coverage.call` — frozen operator counts (total and modeled,
+  overall and per introduction level), recorded in `data/coverage.yml`
+  (`rake coverage:write`); each release records it so counts can be compared
+  from one release to the next (#45).
 * `Postscript::Model::Program#unknown_operators` — operators outside the
   modeled vocabulary, kept as data with corpus counts (#49).
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
