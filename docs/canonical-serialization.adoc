@@ -1,0 +1,121 @@
+= Canonical serialization rules
+:toc:
+
+Part of claricle/postscript-ruby#45 (operator coverage, fuzzing, color spaces,
+text).
+
+This page defines *canonical* PostScript/EPS output: the byte-stable form that
+`Postscript::Serializer` (`Postscript.serialize`) produces for a given
+`Postscript::Model::Program`, so that implementations and tests have one
+definition to check against. The byte-level checks live in
+`spec/postscript/canonical_serialization_spec.rb`.
+
+Status labels used below:
+
+* *Implemented* -- the serializer already behaves this way and the spec asserts it.
+* *Target* -- the rule is the canonical definition but the serializer does not
+  enforce it yet. The spec does not assert Target rules.
+* *OPEN* -- not decided; needs a maintainer answer. Until answered, the
+  serializer keeps its current behaviour and the spec asserts neither choice.
+
+== Principles
+
+. *Same model, same bytes.* Serializing equal programs gives identical bytes on
+  every platform and under every locale.
+. *Canonical is idempotent.*
+  `serialize(parse(serialize(p))) == serialize(p)`.
+. Output is plain ASCII text with `\n` line endings and a trailing newline.
+
+== Rules
+
+[cols="2,6,1"]
+|===
+|Rule |Canonical form |Status
+
+|Number formatting
+|All numbers (body literals, `%%BoundingBox`, `%%HiResBoundingBox`) go through
+ `Postscript::FormatNumber`: integers print with no `.0`; other values print
+ with four decimals and trailing zeros stripped (`1.5` -> `1.5`,
+ `0.12345` -> `0.1235`); `-0` prints as `0`; `Infinity`, `-Infinity` and `NaN`
+ raise `ArgumentError`. The result does not depend on `LC_ALL`/`LANG`.
+|Implemented
+
+|Number rounding mode
+|Rounding of the fifth decimal follows Ruby's `format("%.4f")`
+ (round-half-even on the binary value). Not pinned further.
+|OPEN
+
+|Dictionary key order
+|Keys are written in source (insertion) order, never sorted.
+|Implemented
+
+|Dictionary layout
+|A dictionary statement is `<<`, one `/key value` line per entry, `>>`, each on
+ its own line. Inside an array, dictionary or procedure the form is inline:
+ `<< /key value >>` with single spaces.
+|Implemented
+
+|Array and procedure layout
+|Statement level: `[ e1 e2 ]` on one line with a space after `[` and after
+ every element; procedures are `{`, one statement per line, `}`. Nested
+ composites use the inline form with single spaces.
+|Implemented
+
+|String escaping
+|Strings are written `(...)`. `(`, `)` and `\` are escaped with a backslash;
+ newline, carriage return and tab are written `\n`, `\r`, `\t`. Other bytes are
+ written as is.
+|Implemented
+
+|Non-ASCII and control characters in strings
+|Bytes other than the above are written raw today. Canonical form is octal
+ `\ddd` escapes for anything outside printable ASCII.
+|Target
+
+|Hex strings
+|Written `<digits>` with the digits exactly as stored (case is not
+ normalized).
+|Implemented
+
+|Names
+|Literal names get a leading `/`; executable names are written bare.
+|Implemented
+
+|Operators
+|An operator is written as its keyword on its own line; operands are separate
+ preceding statements.
+|Implemented
+
+|Header lines
+|In order: `%!PS-Adobe-3.0` (plus ` EPSF-3.0` when `eps: true`),
+ `%%Creator:` (the `creator:` option, default `Postscript <version>`),
+ `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
+ `%%Title:` only when present, `%%LanguageLevel: 3`, `%%EndComments`.
+|Implemented
+
+|Header fields not listed above
+|Other DSC header comments (`%%CreationDate`, `%%Pages`, ...) are not
+ re-emitted. Canonical form preserves them in a fixed order.
+|Target
+
+|Trailer
+|`showpage` is appended unless the body already contains a `showpage`
+ operator; the output always ends with `%%EOF` and a newline.
+|Implemented
+
+|Unknown operators
+|Written as the comment line `% unhandled operator: <keyword>`, which does not
+ re-parse to the same statement. Canonical form writes the keyword.
+|Target
+
+|Idempotence
+|`serialize(parse(serialize(p))) == serialize(p)` for every program the parser
+ accepts. The spec asserts it for every fixture under `spec/fixtures` that
+ parses. It skips fixtures that contain unknown operators, because that rule
+ is still Target (see above).
+|Implemented
+
+|Locale independence
+|Output is identical under `LC_ALL=de_DE.UTF-8` and `LC_ALL=C`.
+|Implemented
+|===
