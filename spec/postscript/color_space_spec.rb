@@ -58,6 +58,54 @@ RSpec.describe Postscript::ColorSpace do
     expect(color_space.tint_transform).to equal(source[3])
   end
 
+  it "accepts a DeviceN attributes dictionary (NChannel)" do
+    color_space = space("[/DeviceN [/Cyan /Spot] /DeviceCMYK {pop 0 0 0} " \
+                        "<< /Subtype /NChannel /Process << /Components [/Cyan] >> " \
+                        "/Colorants << /Spot [/Separation /Spot /DeviceCMYK {0 0 0}] >> >>]")
+    expect(color_space.attributes["Subtype"].value).to eq("NChannel")
+    expect(color_space.process_colorants).to eq(["Cyan"])
+    expect(color_space.spot_colorants).to eq(["Spot"])
+  end
+
+  it "reads minimal NChannel attributes and defaults to none" do
+    color_space = space("[/DeviceN [/Cyan /Spot] /DeviceCMYK {pop} << /Subtype /NChannel >>]")
+    expect(color_space.attributes["Subtype"].value).to eq("NChannel")
+    expect(color_space.process_colorants).to eq([])
+    expect(color_space.spot_colorants).to eq([])
+    expect(space("[/DeviceN [/Spot] /DeviceGray {}]").attributes).to be_nil
+  end
+
+  it "keeps Separation at exactly four entries" do
+    expect { space("[/Separation /Spot /DeviceGray {} << >>]") }
+      .to raise_error(ArgumentError)
+    expect { space("[/DeviceN [/Spot] /DeviceGray {} 1]") }
+      .to raise_error(ArgumentError)
+  end
+
+  {
+    "/DeviceRGB" => :device, "[/CIEBasedA << >>]" => :cie,
+    "[/ICCBased << /N 3 >>]" => :icc,
+    "[/Separation /S /DeviceGray {}]" => :special,
+    "[/Indexed /DeviceRGB 1 ()]" => :indexed, "[/Pattern]" => :pattern
+  }.each do |source, policy|
+    it "classifies #{source} as #{policy}" do
+      expect(space(source).policy_class).to eq(policy)
+    end
+  end
+
+  it "falls back from Indexed over ICCBased to the ICC device alternate" do
+    color_space = space("[/Indexed [/ICCBased << /N 3 /Alternate /DeviceRGB >>] 1 ()]")
+    expect(color_space.device_fallback.family).to eq("DeviceRGB")
+  end
+
+  it "falls back through special spaces and by size when no alternate exists" do
+    expect(space("[/Separation /S [/CIEBasedA << >>] {}]").device_fallback.family)
+      .to eq("DeviceGray")
+    expect(space("[/ICCBased << /N 4 >>]").device_fallback.family).to eq("DeviceCMYK")
+    expect(space("[/Pattern]").device_fallback).to be_nil
+    expect(space("/DeviceGray").device_fallback.family).to eq("DeviceGray")
+  end
+
   it "freezes colorant names" do
     expect(space("[/DeviceN [/Spot] /DeviceGray {}]").colorants)
       .to all(be_frozen)
