@@ -38,6 +38,25 @@ RSpec.describe Postscript::Serializer do
     expect(out).to include("%%EOF")
   end
 
+  it "escapes control and non-ASCII bytes as octal and re-parses them" do
+    bytes = "\x01\xE9".b
+    program = Postscript::Model::Program.new(
+      body: [Postscript::Model::Literals::StringLiteral.new(bytes)],
+    )
+    out = serialize(program)
+    expect(out).to include('(\\001\\351)')
+    reparsed = Postscript.parse(out)
+    expect(reparsed.body.first.value.b).to eq(bytes)
+  end
+
+  it "keeps a multi-line title on one header line" do
+    program = Postscript::Model::Program.new(
+      header: Postscript::Model::Program::Header.new(title: "a\nb"),
+      body: [],
+    )
+    expect(serialize(program)).to include("%%Title: a b\n")
+  end
+
   it "emits moveto with operands" do
     program = Postscript::Model::Program.new(
       body: [Postscript::Model::Operators::Path::Moveto.new(x: 10, y: 20)],

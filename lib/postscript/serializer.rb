@@ -64,7 +64,10 @@ module Postscript
           FormatNumber.call(v)
         }.join(" ") << "\n"
       end
-      buffer << "%%Title: #{program.header.title}\n" if program.header.title
+      if program.header.title
+        title = program.header.title.to_s.gsub(/[\r\n]+/, " ")
+        buffer << "%%Title: #{title}\n"
+      end
       buffer << "%%LanguageLevel: #{DEFAULT_LANGUAGE_LEVEL}\n"
       buffer << "%%EndComments\n"
     end
@@ -178,11 +181,19 @@ module Postscript
 
     # Path
     def escape_string(text)
-      escaped = text.to_s.gsub(/[()\\]/) { |c| "\\#{c}" }
-        .gsub("\n", '\\n')
-        .gsub("\r", '\\r')
-        .gsub("\t", '\\t')
+      escaped = text.to_s.b.each_byte.map { |byte| escape_byte(byte) }.join
       "(#{escaped})"
+    end
+
+    ESCAPES = {
+      0x0A => '\\n', 0x0D => '\\r', 0x09 => '\\t',
+      0x28 => '\\(', 0x29 => '\\)', 0x5C => '\\\\'
+    }.freeze
+    private_constant :ESCAPES
+
+    def escape_byte(byte)
+      ESCAPES[byte] ||
+        (byte.between?(0x20, 0x7E) ? byte.chr : format("\\%03o", byte))
     end
   end
 end

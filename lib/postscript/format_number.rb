@@ -16,7 +16,7 @@ module Postscript
               "non-finite number: #{value.inspect}"
       end
 
-      normalized = value.zero? ? 0.0 : value
+      normalized = value.round(4).zero? ? 0.0 : value
       return normalized.to_i.to_s if normalized == normalized.to_i
 
       format("%.4f", normalized).sub(/\.?0+$/, "")

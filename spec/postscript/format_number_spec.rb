@@ -13,6 +13,11 @@ RSpec.describe Postscript::FormatNumber do
     expect(described_class.call(2.5)).to eq("2.5")
   end
 
+  it "normalizes values that round to zero at 4 decimals" do
+    expect(described_class.call(-0.00001)).to eq("0")
+    expect(described_class.call(0.00001)).to eq("0")
+  end
+
   it "normalizes negative zero" do
     expect(described_class.call(-0.0)).to eq("0")
   end
