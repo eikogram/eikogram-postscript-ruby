@@ -1,14 +1,15 @@
 = Canonical serialization rules
 :toc:
 
-Part of claricle/postscript-ruby#45 (operator coverage, fuzzing, color spaces,
-text).
+Part of eikogram/eikogram-postscript-ruby#45 (operator coverage, fuzzing,
+color spaces, text). The sibling model is `docs/canonical-serialization.adoc`
+in emf-ruby.
 
 This page defines *canonical* PostScript/EPS output: the byte-stable form that
-`Postscript::Serializer` (`Postscript.serialize`) produces for a given
-`Postscript::Model::Program`, so that implementations and tests have one
-definition to check against. The byte-level checks live in
-`spec/postscript/canonical_serialization_spec.rb`.
+`Eikogram::Postscript::Serializer` (`Eikogram::Postscript.serialize`) produces
+for a given `Eikogram::Postscript::Model::Program`, so that implementations and
+tests have one definition to check against. The byte-level checks live in
+`spec/eikogram/postscript/canonical_serialization_spec.rb`.
 
 Status labels used below:
 
@@ -34,15 +35,17 @@ Status labels used below:
 
 |Number formatting
 |All numbers (body literals, `%%BoundingBox`, `%%HiResBoundingBox`) go through
- `Postscript::FormatNumber`: integers print with no `.0`; other values print
+ `Eikogram::Postscript::FormatNumber`: integers print with no `.0`; other values print
  with four decimals and trailing zeros stripped (`1.5` -> `1.5`,
- `0.12345` -> `0.1235`); `-0` prints as `0`; `Infinity`, `-Infinity` and `NaN`
+ `0.123456` -> `0.1235`); `-0` prints as `0`; `Infinity`, `-Infinity` and `NaN`
  raise `ArgumentError`. The result does not depend on `LC_ALL`/`LANG`.
 |Implemented
 
 |Number rounding mode
-|Rounding of the fifth decimal follows Ruby's `format("%.4f")`
- (round-half-even on the binary value). Not pinned further.
+|Rounding to four decimals follows Ruby's `format("%.4f")` on the binary
+ value, so a decimal that looks like a tie may round either way (`0.12345`
+ prints `0.1234` because its binary value is just below the half). Whether
+ to pin a decimal rounding mode is not decided.
 |OPEN
 
 |Dictionary key order
@@ -88,7 +91,7 @@ Status labels used below:
 
 |Header lines
 |In order: `%!PS-Adobe-3.0` (plus ` EPSF-3.0` when `eps: true`),
- `%%Creator:` (the `creator:` option, default `Postscript <version>`),
+ `%%Creator:` (the `creator:` option, default `Eikogram::Postscript <version>`),
  `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
  `%%Title:` only when present, `%%LanguageLevel: 3`, `%%EndComments`.
 |Implemented

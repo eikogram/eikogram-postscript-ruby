@@ -7,36 +7,38 @@ require "rbconfig"
 # Byte-level checks for the rules in docs/canonical-serialization.adoc
 # marked Implemented. Target and OPEN rules are deliberately not asserted.
 # rubocop:disable-next RSpec/DescribeClass
-RSpec.describe "postscript canonical serialization" do
-  let(:root) { File.expand_path("../..", __dir__) }
-  let(:fixture_paths) do
-    Dir[File.join(root, "spec/fixtures/**/*.{ps,eps}")].sort
-  end
+RSpec.describe "PostScript canonical serialization" do
+  root = File.expand_path("../../..", __dir__)
+  fixture_glob = File.join(root, "spec/fixtures/**/*.{ps,eps}")
 
   def serialize(source, **opts)
-    Postscript.serialize(Postscript.parse(source), creator: "Test", **opts)
+    Eikogram::Postscript.serialize(Eikogram::Postscript.parse(source),
+                                   creator: "Test", **opts)
   end
 
   describe "number formatting" do
     {
       0 => "0", -0.0 => "0", 10 => "10", 10.0 => "10", 1.5 => "1.5",
-      -2.25 => "-2.25", 0.1 => "0.1", 0.12345 => "0.1235", 100.5 => "100.5"
+      -2.25 => "-2.25", 0.1 => "0.1", 0.123456 => "0.1235", 100.5 => "100.5"
     }.each do |input, bytes|
       it "formats #{input.inspect} as #{bytes}" do
-        expect(Postscript::FormatNumber.call(input)).to eq(bytes)
+        expect(Eikogram::Postscript::FormatNumber.call(input)).to eq(bytes)
       end
     end
 
-    it "rejects non-finite numbers" do
-      expect { Postscript::FormatNumber.call(Float::NAN) }
-        .to raise_error(ArgumentError)
+    [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |value|
+      it "rejects #{value.inspect}" do
+        expect { Eikogram::Postscript::FormatNumber.call(value) }
+          .to raise_error(ArgumentError)
+      end
     end
   end
 
   describe "string escaping" do
     let(:serializer) do
-      Postscript::Serializer.new(Postscript::Model::Program.new,
-                                 eps: false, creator: "Test")
+      Eikogram::Postscript::Serializer.new(
+        Eikogram::Postscript::Model::Program.new, eps: false, creator: "Test"
+      )
     end
 
     {
@@ -53,12 +55,8 @@ RSpec.describe "postscript canonical serialization" do
 
   describe "golden bytes" do
     it "writes the header, body and trailer for a minimal EPS" do
-      source = <<~PS
-        %!PS-Adobe-3.0 EPSF-3.0
-        %%BoundingBox: 0 0 200 150
-        %%Title: Demo
-        showpage
-      PS
+      source = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 150\n" \
+               "%%Title: Demo\nshowpage\n"
       expect(serialize(source, eps: true)).to eq(
         "%!PS-Adobe-3.0 EPSF-3.0\n" \
         "%%Creator: Test\n" \
@@ -71,7 +69,7 @@ RSpec.describe "postscript canonical serialization" do
       )
     end
 
-    it "omits the EPSF marker, optional comments and appends showpage" do
+    it "omits the EPSF marker and absent comments, and appends showpage" do
       expect(serialize("%!PS-Adobe-3.0\n")).to eq(
         "%!PS-Adobe-3.0\n" \
         "%%Creator: Test\n" \
@@ -79,6 +77,13 @@ RSpec.describe "postscript canonical serialization" do
         "%%EndComments\n" \
         "showpage\n" \
         "%%EOF\n",
+      )
+    end
+
+    it "uses the gem name and version as the default creator" do
+      out = Eikogram::Postscript.serialize(Eikogram::Postscript.parse(""))
+      expect(out.lines[1]).to eq(
+        "%%Creator: Eikogram::Postscript #{Eikogram::Postscript::VERSION}\n",
       )
     end
 
@@ -105,44 +110,44 @@ RSpec.describe "postscript canonical serialization" do
 
   describe "idempotence over spec/fixtures" do
     it "finds fixtures" do
-      expect(fixture_paths).not_to be_empty
+      expect(Dir[File.join(__dir__, "../../fixtures/**/*.{ps,eps}")])
+        .not_to be_empty
     end
 
-    Dir[File.expand_path("../fixtures/**/*.{ps,eps}", __dir__)].sort
-      .each do |path|
-      name = path.sub(%r{.*/spec/fixtures/}, "")
+    Dir[fixture_glob].each do |path|
+      name = path.delete_prefix("#{root}/spec/fixtures/")
 
       it "serialize(parse(serialize(p))) == serialize(p) for #{name}" do
         program = begin
-          Postscript.parse(File.read(path))
-        rescue Postscript::Error
+          Eikogram::Postscript.parse(File.binread(path))
+        rescue Eikogram::Postscript::Error
           skip "#{name} does not parse"
         end
-        once = Postscript.serialize(program, creator: "Test")
+        once = Eikogram::Postscript.serialize(program, creator: "Test")
         # "Unknown operators" is a Target rule: the comment line it
         # writes does not re-parse, so it is left out of this check.
         if once.match?(/^% unhandled operator: /)
           skip "#{name} has unknown operators (Target rule)"
         end
 
-        twice = Postscript.serialize(Postscript.parse(once), creator: "Test")
+        twice = serialize(once)
         expect(twice).to eq(once)
       end
     end
   end
 
   describe "locale independence" do
-    let(:script) do
-      <<~RUBY
-        require "postscript"
-        src = "%!PS-Adobe-3.0\\n%%BoundingBox: 0 0 100.5 100\\n" \\
-              "1.23456 0.5 moveto (a(b)) show\\n"
-        $stdout.binmode
-        print Postscript.serialize(Postscript.parse(src), creator: "Test")
-      RUBY
-    end
+    script = <<~RUBY
+      require "eikogram/postscript"
+      src = "%!PS-Adobe-3.0\\n%%BoundingBox: 0 0 100.5 100\\n" \\
+            "1.23456 0.5 moveto (a(b)) show\\n"
+      $stdout.binmode
+      print Eikogram::Postscript.serialize(
+        Eikogram::Postscript.parse(src), creator: "Test"
+      )
+    RUBY
 
-    def run_under(locale)
+    define_method(:run_under) do |locale|
       out, err, status = Open3.capture3(
         { "LC_ALL" => locale, "LANG" => locale },
         RbConfig.ruby, "-I", File.join(root, "lib"), "-e", script
@@ -154,7 +159,7 @@ RSpec.describe "postscript canonical serialization" do
 
     it "is byte-identical under LC_ALL=de_DE.UTF-8 and LC_ALL=C" do
       german = run_under("de_DE.UTF-8")
-      expect(german).to include("1.2346")
+      expect(german).to include("\n1.2346\n0.5\nmoveto\n(a\\(b\\))\nshow\n")
       expect(german).to eq(run_under("C"))
     end
   end
