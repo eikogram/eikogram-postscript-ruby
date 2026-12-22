@@ -16,7 +16,7 @@ RSpec.describe "data/guide_operators.yml" do
 
   it "identifies the Guide repository" do
     expect(data.fetch("guide").fetch("repository"))
-      .to eq("claricle/postscript-guide")
+      .to eq("eikogram/eikogram-postscript-guide")
   end
 
   it "records the Guide commit" do

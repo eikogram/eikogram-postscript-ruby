@@ -135,13 +135,13 @@ module PsFuzz
     end
 
     def parse_case(source)
-      Timeout.timeout(5) { Postscript.parse(source) }
-    rescue Postscript::Error => e
+      Timeout.timeout(5) { Eikogram::Postscript.parse(source) }
+    rescue Eikogram::Postscript::Error => e
       e
     end
 
     def parse_outcome
-      be_a(Postscript::Model::Program).or be_a(Postscript::Error)
+      be_a(Eikogram::Postscript::Model::Program).or be_a(Eikogram::Postscript::Error)
     end
   end
 end

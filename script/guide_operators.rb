@@ -79,7 +79,7 @@ module GuideOperators
 
   def to_yaml(operators, commit)
     payload = {
-      "guide" => { "repository" => "claricle/postscript-guide",
+      "guide" => { "repository" => "eikogram/eikogram-postscript-guide",
                    "commit" => commit },
       "operators" => operators.sort.to_h,
     }
