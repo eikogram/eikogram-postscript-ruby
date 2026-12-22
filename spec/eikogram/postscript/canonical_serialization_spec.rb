@@ -19,7 +19,8 @@ RSpec.describe "PostScript canonical serialization" do
   describe "number formatting" do
     {
       0 => "0", -0.0 => "0", 10 => "10", 10.0 => "10", 1.5 => "1.5",
-      -2.25 => "-2.25", 0.1 => "0.1", 0.123456 => "0.1235", 100.5 => "100.5"
+      -2.25 => "-2.25", 0.1 => "0.1", 0.123456 => "0.1235", 100.5 => "100.5",
+      -0.00001 => "0", -0.00004 => "0", -0.0001 => "-0.0001"
     }.each do |input, bytes|
       it "formats #{input.inspect} as #{bytes}" do
         expect(Eikogram::Postscript::FormatNumber.call(input)).to eq(bytes)
@@ -132,6 +133,21 @@ RSpec.describe "PostScript canonical serialization" do
 
         twice = serialize(once)
         expect(twice).to eq(once)
+      end
+    end
+  end
+
+  describe "idempotence for negatives that round to zero" do
+    [
+      "-0.00001 pop\n",
+      "-0.00004 0 moveto\n",
+      "[ -0.00002 ] pop\n",
+      "%!PS-Adobe-3.0\n%%HiResBoundingBox: -0.00001 0 1 1\n",
+    ].each do |source|
+      it "prints 0, not -0, and is idempotent for #{source.inspect}" do
+        once = serialize(source)
+        expect(once).not_to match(/(?<![\w.])-0(?![\d.])/)
+        expect(serialize(once)).to eq(once)
       end
     end
   end

@@ -37,7 +37,8 @@ Status labels used below:
 |All numbers (body literals, `%%BoundingBox`, `%%HiResBoundingBox`) go through
  `Eikogram::Postscript::FormatNumber`: integers print with no `.0`; other values print
  with four decimals and trailing zeros stripped (`1.5` -> `1.5`,
- `0.123456` -> `0.1235`); `-0` prints as `0`; `Infinity`, `-Infinity` and `NaN`
+ `0.123456` -> `0.1235`); `-0`, and any negative that rounds to zero at four
+ decimals (`-0.00001`), prints as `0`; `Infinity`, `-Infinity` and `NaN`
  raise `ArgumentError`. The result does not depend on `LC_ALL`/`LANG`.
 |Implemented
 
@@ -114,7 +115,8 @@ Status labels used below:
 |Idempotence
 |`serialize(parse(serialize(p))) == serialize(p)` for every program the parser
  accepts. The spec asserts it for every fixture under `spec/fixtures` that
- parses. It skips fixtures that contain unknown operators, because that rule
+ parses, and for small negatives that round to zero (body, array and
+ `%%HiResBoundingBox`). It skips fixtures that contain unknown operators, because that rule
  is still Target (see above).
 |Implemented
 
