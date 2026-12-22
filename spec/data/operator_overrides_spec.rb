@@ -91,7 +91,7 @@ RSpec.describe "data/operator_overrides.yml" do
     # Use the spellings in section 8.2, correcting Appendix A.2's
     # "setcolortranfer" and "UserObject" typos.
     expect(level_two_names.map do |name|
-      Postscript::Model::Vocabulary.level(name)
+      Eikogram::Postscript::Model::Vocabulary.level(name)
     end)
       .to all(eq(2))
   end
