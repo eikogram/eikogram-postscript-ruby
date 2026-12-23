@@ -23,6 +23,20 @@ RSpec.describe Eikogram::Postscript::Model::Literals::StringLiteral do
     it "stays equal to a plain string for ASCII content" do
       expect(literal("abc".b).value).to eq("abc")
     end
+
+    it "is frozen, so it cannot drift from #bytes" do
+      node = literal(+"abc")
+      expect(node.value).to be_frozen
+      expect { node.value << "XYZ" }.to raise_error(FrozenError)
+    end
+
+    it "does not follow later changes to the caller's string" do
+      source = +"abc"
+      node = literal(source)
+      source << "XYZ"
+      expect(node.value).to eq("abc")
+      expect(node.bytes).to eq("abc".b)
+    end
   end
 
   describe "#ascii_only?" do
@@ -79,5 +93,14 @@ RSpec.describe Eikogram::Postscript::Model::Literals::StringLiteral do
     expect(node).to be_a(described_class)
     expect(node.bytes).to eq("caf\xE9".b)
     expect(node.text).to be_nil
+  end
+
+  it "keeps parsed literals that compare equal serializing alike" do
+    program = Eikogram::Postscript.parse("(abc) (abc)")
+    first, second = program.body
+    expect { first.value << "XYZ" }.to raise_error(FrozenError)
+    expect(first).to eq(second)
+    lines = Eikogram::Postscript.serialize(program).lines
+    expect(lines.grep(/\A\(/)).to eq(["(abc)\n", "(abc)\n"])
   end
 end
