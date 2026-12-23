@@ -7,9 +7,20 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     described_class.call(Eikogram::Postscript.parse(source)).map(&:to_h)
   end
 
-  def font(name, classification, font_type: nil, cid_font_type: nil)
-    { name: name, classification: classification, font_type: font_type,
-      cid_font_type: cid_font_type }
+  def font(name, classification, font_type: nil, cid_font_type: nil,
+           kind: nil, cmap: nil, usecmap: nil, descendants: [])
+    kind ||= cid_font_type.nil? ? :font : :cidfont
+    { name: name, kind: kind, classification: classification,
+      font_type: font_type, cid_font_type: cid_font_type, cmap: cmap,
+      usecmap: usecmap, descendants: descendants }
+  end
+
+  def cmap(name, classification, usecmap: nil)
+    font(name, classification, kind: :cmap, usecmap: usecmap)
+  end
+
+  def cidfont(name, classification)
+    font(name, classification, kind: :cidfont)
   end
 
   it "classifies a file with only findfont Helvetica as standard-14" do
@@ -142,8 +153,8 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       %%+ CIDFont (Family (Bold)) (Face\) One)
     PS
     expected = [
-      font("Face) One", :referenced),
-      font("Family (Bold)", :referenced),
+      cidfont("Face) One", :referenced),
+      cidfont("Family (Bold)", :referenced),
       font("Foo  Bar", :referenced),
       font("Helvetica", :'standard-14'),
       font("Other", :referenced),
@@ -312,8 +323,40 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       %%DocumentNeededResources: CIDFont Ryumin-Light
       %%+ CIDFont KozMin
     PS
-    expected = [font("KozMin", :referenced), font("Ryumin-Light", :referenced)]
+    expected = [cidfont("KozMin", :referenced),
+                cidfont("Ryumin-Light", :referenced)]
     expect(inventory(source)).to eq(expected)
+  end
+
+  it "lists a Type 0 composefont with its CMap and CIDFont descendant" do
+    expected = [
+      cidfont("InventoryCID", :referenced),
+      cmap("InventoryCMap-H", :embedded, usecmap: "InventoryParent-H"),
+      cmap("InventoryParent-H", :referenced),
+      font("InventoryType0", :embedded, font_type: 0,
+                                        cmap: "InventoryCMap-H",
+                                        descendants: ["InventoryCID"]),
+    ]
+    expect(inventory(read_fixture("fonts/type0_cmap.ps"))).to eq(expected)
+  end
+
+  it "records needed CMap resources and findresource references" do
+    source = <<~PS
+      %%DocumentNeededResources: CMap Needed-H
+      /UniJIS-UCS2-H /CMap findresource pop
+      /Face /CIDFont findresource pop
+      /Plain /Font findresource pop
+      /Other /ProcSet findresource pop
+    PS
+    expected = [cidfont("Face", :referenced), cmap("Needed-H", :referenced),
+                font("Plain", :referenced),
+                cmap("UniJIS-UCS2-H", :referenced)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "classifies a FontSetInit StartData CFF embedding as font type 2" do
+    expected = [font("InventoryCFF", :embedded, font_type: 2)]
+    expect(inventory(read_fixture("fonts/cff.ps"))).to eq(expected)
   end
 
   it "recognizes a font registered by exchanging a dictionary and name" do
