@@ -23,6 +23,18 @@ RSpec.describe Eikogram::Postscript::Serializer do
     end
   end
 
+  it "keeps an unmodeled top-level operator through parse, serialize, parse" do
+    program = Eikogram::Postscript.parse("0 0 moveto\nustroke\nshowpage\n")
+    serialized = serialize(program)
+    reparsed = Eikogram::Postscript.parse(serialized)
+
+    expect(serialized).to match(/^ustroke$/)
+    expect(serialized).not_to include("unhandled operator")
+    expect(program.unknown_operators).to include("ustroke")
+    expect(reparsed.unknown_operators).to eq(program.unknown_operators)
+    expect(serialize(reparsed)).to eq(serialized)
+  end
+
   it "emits a header with EPSF-3.0 marker when eps: true" do
     program = Eikogram::Postscript::Model::Program.new(
       header: Eikogram::Postscript::Model::Program::Header.new(

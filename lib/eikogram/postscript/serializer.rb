@@ -112,7 +112,7 @@ module Eikogram
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
-          buffer << "% unhandled operator: #{statement.keyword}\n"
+          buffer << statement.keyword << "\n"
         when Model::InvokeProcedure
           buffer << statement.name << "\n"
         end
