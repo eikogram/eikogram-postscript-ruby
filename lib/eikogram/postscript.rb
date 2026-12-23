@@ -4,6 +4,9 @@ module Eikogram
   module Postscript
     autoload :VERSION, "eikogram/postscript/version"
 
+    # Per-Ractor state (see Context: Ractor safety)
+    autoload :Context, "eikogram/postscript/context"
+
     # Errors
     autoload :Error, "eikogram/postscript/errors"
     autoload :ParseError, "eikogram/postscript/errors"
@@ -48,6 +51,19 @@ module Eikogram
     autoload :CLI, "eikogram/postscript/cli"
 
     class << self
+      # The context of the current Ractor: per Ractor, never shared.
+      #
+      # Ractor-local storage (Ractor.current[] on Ruby 3.4+, Thread.current[]
+      # before that) behind an explicit Context class. Global read-only
+      # content — the operator catalogue, the vocabulary table, the frozen
+      # data constants — is not stored here: it is deep-frozen with
+      # Ractor.make_shareable and shared with every Ractor.
+      def context
+        store = Ractor.current
+        store = Thread.current unless store.respond_to?(:[])
+        store[:eikogram_postscript_context] ||= Context.new
+      end
+
       # One-shot: PS source string -> +Model::Program+.
       #
       # Example:
