@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Eikogram
   module Postscript
     class Capability
@@ -90,20 +88,28 @@ module Eikogram
         # ledger lists it as an operator.
         def tally(program, ledger)
           counts = Hash.new(0)
-          bound = Set.new
           each_sequence(program) do |nodes|
-            bound.merge(bound_names(nodes))
             nodes.grep(Model::Operator).each do |node|
               next if node.is_a?(Model::InvokeProcedure)
 
               counts[[node.keyword, node.is_a?(Model::UnknownOperator)]] += 1
             end
           end
+          bound = program_bound_names(program)
           counts.reject { |key, _| user_name?(key, bound, ledger) }
         end
 
+        # Every name the program binds, as a lookup hash.
+        def program_bound_names(program)
+          bound = {}
+          each_sequence(program) do |nodes|
+            bound_names(nodes).each { |name| bound[name] = true }
+          end
+          bound
+        end
+
         def user_name?((name, unknown), bound, ledger)
-          unknown && bound.include?(name) &&
+          unknown && bound.key?(name) &&
             !ledger.lookup(:operators, name, target)
         end
 
