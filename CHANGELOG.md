@@ -18,6 +18,15 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 * `data/coverage.yml` — machine-readable operator coverage counters per gem
   version, checked for staleness in the specs
   (`rake vocabulary:coverage`).
+* Typed Level 2 rect painting operators `rectfill`, `rectstroke` and
+  `rectclip` (#64).
+* `DeviceN` attributes (NChannel) in `ColorSpace` with a conversion-policy
+  classification (#71).
+* Canonical serialization rules (`docs/`) and byte-stability specs (#72).
+* Typed Level 2/3 graphics-state and path operators: `clipsave`,
+  `cliprestore`, `setstrokeadjust`, `setoverprint`, `setsmoothness`,
+  `gstate`, `setgstate`, `currentgstate`, `arct`, `setbbox`, `uappend`,
+  `upath` and `ucache`. Modeled operators rise from 127 to 140.
 * Context architecture for Ractor safety: the operator catalogue, the
   vocabulary table and the packaged data constants are GLOBAL READ-ONLY
   (deep-frozen, shared with every Ractor), and per-Ractor state lives in

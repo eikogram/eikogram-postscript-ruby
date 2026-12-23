@@ -201,6 +201,97 @@ module Eikogram
             end
           end
 
+          # x1 y1 x2 y2 r arct -
+          class Arct < Operator
+            register_as "arct", consumes: 5
+            attr_reader :x1, :y1, :x2, :y2, :radius
+
+            def initialize(x1:, y1:, x2:, y2:, radius:)
+              @x1 = x1
+              @y1 = y1
+              @x2 = x2
+              @y2 = y2
+              @radius = radius
+              freeze
+            end
+
+            def operand_values = [x1, y1, x2, y2, radius]
+
+            def self.from_operands(stack)
+              radius = stack.pop_number
+              y2 = stack.pop_number
+              x2 = stack.pop_number
+              y1 = stack.pop_number
+              x1 = stack.pop_number
+              new(x1: x1, y1: y1, x2: x2, y2: y2, radius: radius)
+            end
+          end
+
+          # Level 2 user-path operators.
+          #
+          # llx lly urx ury setbbox -
+          class Setbbox < Operator
+            register_as "setbbox", consumes: 4
+            attr_reader :llx, :lly, :urx, :ury
+
+            def initialize(llx:, lly:, urx:, ury:)
+              @llx = llx
+              @lly = lly
+              @urx = urx
+              @ury = ury
+              freeze
+            end
+
+            def operand_values = [llx, lly, urx, ury]
+
+            def self.from_operands(stack)
+              ury = stack.pop_number
+              urx = stack.pop_number
+              lly = stack.pop_number
+              llx = stack.pop_number
+              new(llx: llx, lly: lly, urx: urx, ury: ury)
+            end
+          end
+
+          # userpath uappend -
+          class Uappend < Operator
+            register_as "uappend", consumes: 1
+            attr_reader :userpath
+
+            def initialize(userpath:)
+              @userpath = userpath
+              freeze
+            end
+
+            def operand_values = [userpath]
+
+            def self.from_operands(stack)
+              new(userpath: stack.pop)
+            end
+          end
+
+          # bool upath userpath
+          class Upath < Operator
+            register_as "upath", consumes: 1, produces: 1
+            attr_reader :with_ucache
+
+            def initialize(with_ucache:)
+              @with_ucache = with_ucache
+              freeze
+            end
+
+            def operand_values = [with_ucache]
+
+            def self.from_operands(stack)
+              new(with_ucache: stack.pop)
+            end
+          end
+
+          # -  ucache  -
+          class Ucache < Operator
+            register_as "ucache"
+          end
+
           # Shared operand handling for the Level 2 rectangle operators
           # (rectfill, rectstroke, rectclip). Two forms:
           #

@@ -32,6 +32,9 @@ entries:
     arcn:
       svg: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
       raster: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    arct:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     astore:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
@@ -56,6 +59,12 @@ entries:
     clip:
       svg: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
       raster: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    cliprestore:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    clipsave:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     closepath:
       svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
       raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
@@ -77,6 +86,9 @@ entries:
     currentdict:
       svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
       raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    currentgstate:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     currentmatrix:
       svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
       raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
@@ -167,6 +179,9 @@ entries:
     gsave:
       svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
       raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    gstate:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     gt:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
@@ -263,6 +278,15 @@ entries:
     rcurveto:
       svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
       raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    rectclip:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    rectfill:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    rectstroke:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     repeat:
       svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
       raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
@@ -290,6 +314,9 @@ entries:
     search:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    setbbox:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     setcmykcolor:
       svg: {status: approximate, reason: "CMYK is converted to RGB without a color profile.", source: lib/postsvg/visitors/ps_visitor/color.rb}
       raster: {status: approximate, reason: "CMYK is converted to RGB without a color profile.", source: lib/postsvg/visitors/ps_visitor/color.rb}
@@ -308,6 +335,9 @@ entries:
     setgray:
       svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
       raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    setgstate:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     sethsbcolor:
       svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
       raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
@@ -326,12 +356,21 @@ entries:
     setmiterlimit:
       svg: {status: dropped, reason: "Stored in the graphics state but never emitted to SVG.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
       raster: {status: dropped, reason: "Stored in the graphics state but never emitted to SVG.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setoverprint:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     setpattern:
       svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     setrgbcolor:
       svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
       raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    setsmoothness:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    setstrokeadjust:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     shfill:
       svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -380,6 +419,15 @@ entries:
     truncate:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    uappend:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    ucache:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+    upath:
+      svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     xor:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
