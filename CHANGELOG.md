@@ -18,6 +18,10 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 * `data/coverage.yml` — machine-readable operator coverage counters per gem
   version, checked for staleness in the specs
   (`rake vocabulary:coverage`).
+* Context architecture for Ractor safety: the operator catalogue, the
+  vocabulary table and the packaged data constants are GLOBAL READ-ONLY
+  (deep-frozen, shared with every Ractor), and per-Ractor state lives in
+  `Eikogram::Postscript.context` (#74).
 
 ### Tests
 
