@@ -22,11 +22,15 @@ module Eikogram
         class << self
           # Register this class under +keyword+ in the global Registry.
           # Called at the bottom of each subclass definition.
+          #
+          # The keyword, +consumes+ and +produces+ are GLOBAL READ-ONLY: set
+          # once when the category loads (which happens in the main Ractor)
+          # and never mutated again. The frozen keyword is what keeps these
+          # class ivars shareable, so worker Ractors can read them.
           def register_as(keyword, consumes: 0, produces: 0)
+            keyword = keyword.dup.freeze
             Operators.register(keyword, self)
             @registered_keyword = keyword
-            define_method(:keyword) { keyword }
-            define_method(:visit_name) { keyword }
             @consumes = consumes
             @produces = produces
           end
@@ -43,6 +47,20 @@ module Eikogram
           def from_operands(_stack)
             new
           end
+        end
+
+        # The PS source token this operator is registered under, e.g.
+        # "moveto". Read from the class rather than defined per subclass with
+        # define_method: a method defined with a Proc from another Ractor
+        # cannot be called there, and categories load in the main Ractor.
+        def keyword
+          self.class.registered_keyword
+        end
+
+        # The visitor method this operator dispatches to. Defaults to the
+        # keyword; +UnknownOperator+ and +InvokeProcedure+ override it.
+        def visit_name
+          self.class.registered_keyword
         end
 
         def accept(visitor, ctx)
