@@ -16,6 +16,14 @@ require "rbconfig"
 RSpec.describe "Eikogram::Postscript context architecture" do
   let(:lib) { File.expand_path("../../../lib", __dir__) }
 
+  # Ruby 3.4 calls the result of a Ractor block +take+; Ruby 4.0 renamed it
+  # to +value+.
+  def ractor_value(ractor)
+    ractor.respond_to?(:value) ? ractor.value : ractor.take
+  end
+
+  # A child process, because this suite preloads the operator categories and
+  # the vocabulary in its before(:suite).
   def run_child(script)
     stdout, _stderr, status = Open3.capture3(
       RbConfig.ruby, "-I", lib, "-reikogram/postscript", "-e", script
@@ -25,11 +33,10 @@ RSpec.describe "Eikogram::Postscript context architecture" do
 
   describe "context (CONTEXT state)" do
     it "gives the main Ractor and a worker Ractor different contexts" do
-      worker_id = Ractor.new do
-        Eikogram::Postscript.context.object_id
-      end.value
+      worker = Ractor.new { Eikogram::Postscript.context.object_id }
 
-      expect(worker_id).not_to eq(Eikogram::Postscript.context.object_id)
+      expect(ractor_value(worker))
+        .not_to eq(Eikogram::Postscript.context.object_id)
     end
 
     it "starts with no native engine artifact" do
@@ -51,22 +58,23 @@ RSpec.describe "Eikogram::Postscript context architecture" do
         [Eikogram::Postscript::Model::Operators.keywords,
          Eikogram::Postscript::Model::Operators["moveto"].name,
          Eikogram::Postscript::Model::Operators.registered?("no_such_operator")]
-      end.value
+      end
 
-      expect(worker).to eq(
+      expect(ractor_value(worker)).to eq(
         [Eikogram::Postscript::Model::Operators.keywords,
          "Eikogram::Postscript::Model::Operators::Path::Moveto", false],
       )
     end
 
     it "parses, checks and serializes inside a worker Ractor" do
-      result = Ractor.new do
+      worker = Ractor.new do
         program = Eikogram::Postscript.parse("0 0 moveto shfill")
         violations = Eikogram::Postscript.level_violations(program, level: 2)
         [program.body.last.class.name, violations.map(&:keyword),
          Eikogram::Postscript.serialize(program)]
-      end.value
+      end
 
+      result = ractor_value(worker)
       expect(result[0]).to eq(
         "Eikogram::Postscript::Model::Operators::Color::Shfill",
       )
@@ -76,9 +84,8 @@ RSpec.describe "Eikogram::Postscript context architecture" do
 
     it "parses in a worker Ractor the main Ractor never seeded" do
       stdout, status = run_child(<<~RUBY)
-        program = Ractor.new do
-          Eikogram::Postscript.parse("1 2 add moveto")
-        end.value
+        worker = Ractor.new { Eikogram::Postscript.parse("1 2 add moveto") }
+        program = worker.respond_to?(:value) ? worker.value : worker.take
         print program.body.last.class.name
       RUBY
 
@@ -87,15 +94,15 @@ RSpec.describe "Eikogram::Postscript context architecture" do
     end
 
     it "reports a registration attempted from a worker Ractor" do
-      message = Ractor.new do
+      worker = Ractor.new do
         klass = Class.new
         Eikogram::Postscript::Model::Operators.register("worker_only", klass)
         "registered"
       rescue Eikogram::Postscript::Error => e
         e.message
-      end.value
+      end
 
-      expect(message).to include("main Ractor")
+      expect(ractor_value(worker)).to include("main Ractor")
       expect(Eikogram::Postscript::Model::Operators["worker_only"]).to be_nil
     end
   end
@@ -103,21 +110,22 @@ RSpec.describe "Eikogram::Postscript context architecture" do
   describe "vocabulary (GLOBAL READ-ONLY)" do
     it "shares one frozen keyword list with a worker Ractor" do
       keywords = Eikogram::Postscript::Model::Vocabulary.keywords
-      level = Ractor.new do
+      worker = Ractor.new do
         Eikogram::Postscript::Model::Vocabulary.level("shfill")
-      end.value
+      end
 
       expect(keywords).to be_frozen
       expect(Ractor.shareable?(keywords)).to be(true)
-      expect(level).to eq(3)
+      expect(ractor_value(worker)).to eq(3)
     end
 
     it "lets a worker Ractor that arrives first build its own copy" do
       stdout, status = run_child(<<~RUBY)
-        result = Ractor.new do
+        worker = Ractor.new do
           [Eikogram::Postscript::Model::Vocabulary.level("shfill"),
            Eikogram::Postscript::Model::Vocabulary.keywords.size]
-        end.value
+        end
+        result = worker.respond_to?(:value) ? worker.value : worker.take
         print result.join(",")
       RUBY
       keywords = Eikogram::Postscript::Model::Vocabulary.keywords.size
@@ -160,26 +168,28 @@ RSpec.describe "Eikogram::Postscript context architecture" do
     end
 
     it "is unavailable in a worker Ractor" do
-      expect(Ractor.new do
+      worker = Ractor.new do
         Eikogram::Postscript::Source::NativeEngine.available?
-      end.value).to be(false)
+      end
+
+      expect(ractor_value(worker)).to be(false)
     end
 
     it "explains an explicit engine: :native in a worker Ractor" do
-      message = Ractor.new do
+      worker = Ractor.new do
         Eikogram::Postscript.tokenize("1 2 add", engine: :native)
         "tokenized"
       rescue Eikogram::Postscript::NativeEngineUnavailable => e
         e.message
-      end.value
+      end
 
-      expect(message).to include("main Ractor")
+      expect(ractor_value(worker)).to include("main Ractor")
     end
 
     it "validates with the Ruby lexer for engine: :auto in a worker Ractor" do
-      expect(Ractor.new do
-        Eikogram::Postscript.validate("1 2 add").valid
-      end.value).to be(true)
+      worker = Ractor.new { Eikogram::Postscript.validate("1 2 add").valid }
+
+      expect(ractor_value(worker)).to be(true)
     end
   end
 end
