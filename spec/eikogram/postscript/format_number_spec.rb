@@ -17,6 +17,12 @@ RSpec.describe Eikogram::Postscript::FormatNumber do
     expect(described_class.call(-0.0)).to eq("0")
   end
 
+  it "prints 0 for negatives that round to zero at 4 decimals" do
+    expect(described_class.call(-0.00001)).to eq("0")
+    expect(described_class.call(-0.00004)).to eq("0")
+    expect(described_class.call(-0.0001)).to eq("-0.0001")
+  end
+
   it "raises on non-finite numbers" do
     expect do
       described_class.call(Float::NAN)

@@ -15,4 +15,4 @@ jobs:
   rake:
     uses: metanorma/ci/.github/workflows/generic-rake.yml@main
     secrets:
-      pat_token: ${{ secrets.CLARICLE_CI_PAT_TOKEN }}
+      pat_token: ${{ secrets.EIKOGRAM_CI_PAT_TOKEN }}

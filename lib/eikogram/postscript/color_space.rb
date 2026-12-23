@@ -8,12 +8,14 @@ module Eikogram
     class ColorSpace
       DEVICE_COMPONENTS = { "DeviceGray" => 1, "DeviceRGB" => 3,
                             "DeviceCMYK" => 4 }.freeze
+      DEVICE_BY_SIZE = { 1 => "DeviceGray", 3 => "DeviceRGB",
+                         4 => "DeviceCMYK" }.freeze
       CIE_COMPONENTS = { "CIEBasedA" => 1, "CIEBasedABC" => 3,
                          "CIEBasedDEF" => 3, "CIEBasedDEFG" => 4 }.freeze
 
       attr_reader :literal, :family, :components, :alternate, :tint_transform,
-                  :colorants, :base, :attributes, :process, :parameters,
-                  :high_value, :lookup
+                  :colorants, :base, :parameters, :high_value, :lookup,
+                  :attributes, :process
 
       alias hival high_value
 
@@ -49,6 +51,50 @@ module Eikogram
       # Separation /None: produces no marks on any device.
       def none?
         family == "Separation" && colorants == ["None"]
+      end
+
+      # Conversion-policy classification: :device, :cie, :icc, :special
+      # (Separation/DeviceN), :indexed or :pattern.
+      def policy_class
+        if DEVICE_COMPONENTS.key?(family) then :device
+        elsif CIE_COMPONENTS.key?(family) then :cie
+        elsif family == "ICCBased" then :icc
+        elsif %w[Separation DeviceN].include?(family) then :special
+        elsif family == "Indexed" then :indexed
+        else :pattern
+        end
+      end
+
+      # Walks alternate/base down to a device color space. CIE and ICC spaces
+      # without an alternate fall back to the device family of equal size.
+      # Returns nil for a Pattern without a base.
+      def device_fallback
+        return self if policy_class == :device
+
+        next_space = alternate || base
+        return next_space.device_fallback if next_space
+
+        name = DEVICE_BY_SIZE[components] unless policy_class == :pattern
+        return unless name
+
+        self.class.from_literal(Model::Literals::Name.new(name, literal: true))
+      end
+
+      # Names of the DeviceN NChannel /Process /Components, or [].
+      def process_colorants
+        process = attribute_dictionary("Process")
+        names = process && process["Components"]
+        return [].freeze unless names.is_a?(Model::Literals::ArrayLiteral)
+
+        names.elements.map { |name| colorant_value(name) }.freeze
+      end
+
+      # Names of the DeviceN NChannel /Colorants dictionary, or [].
+      def spot_colorants
+        spots = attribute_dictionary("Colorants")
+        return [].freeze unless spots
+
+        spots.entries.keys.map { |key| key.to_s.dup.freeze }.freeze
       end
 
       def ==(other)
@@ -87,12 +133,12 @@ module Eikogram
       end
 
       def read_tint_space(values)
-        require_tint_length(values)
+        read_tint_length(values)
         @colorants = read_colorants(values[1])
         @components = colorants.length
         @alternate = self.class.from_literal(values[2])
         @tint_transform = procedure(values[3])
-        read_attributes(values[4]) if values.length == 5
+        read_process
       end
 
       def procedure(value)
@@ -101,20 +147,23 @@ module Eikogram
         raise ArgumentError, "tint transform must be a Procedure"
       end
 
-      def require_tint_length(values)
-        max = family == "DeviceN" ? 5 : 4
-        return if (4..max).cover?(values.length)
-
-        raise ArgumentError, "#{family} expects #{4..max} entries"
+      # The NChannel /Process /ColorSpace, parsed as a ColorSpace.
+      def read_process
+        space_literal = attribute_dictionary("Process")&.[]("ColorSpace")
+        @process = self.class.from_literal(space_literal) if space_literal
       end
 
-      def read_attributes(value)
-        @attributes = dictionary(value)
-        process_dict = attributes["Process"]
-        return unless process_dict
+      def read_tint_length(values)
+        if family == "DeviceN" && values.length == 5
+          @attributes = dictionary(values[4])
+        else
+          require_length(values, 4)
+        end
+      end
 
-        space_literal = dictionary(process_dict)["ColorSpace"]
-        @process = self.class.from_literal(space_literal) if space_literal
+      def attribute_dictionary(key)
+        value = attributes && attributes[key]
+        value if value.is_a?(Model::Literals::Dictionary)
       end
 
       def read_colorants(value)

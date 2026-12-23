@@ -10,6 +10,14 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
   modeled vocabulary, kept as data with corpus counts (#49).
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
   level (#48).
+* Typed `setcolorspace` / `setcolor` and a `ColorSpace` model (#55), and
+  restored `shfill` with verified color operator operand contracts (#56).
+* PostScript font inventory: `findfont` references versus embedded font
+  resources (#58).
+* `Program#dsc_comments` — ordered DSC comments with body positions (#60).
+* `data/coverage.yml` — machine-readable operator coverage counters per gem
+  version, checked for staleness in the specs
+  (`rake vocabulary:coverage`).
 * Context architecture for Ractor safety: the operator catalogue, the
   vocabulary table and the packaged data constants are GLOBAL READ-ONLY
   (deep-frozen, shared with every Ractor), and per-Ractor state lives in
@@ -17,14 +25,11 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ### Tests
 
+* Fuzz coverage extended from the lexer to the parser and DSC, with nesting
+  bounds (#59).
 * Seeded lexer fuzz coverage for strings, escapes, hex literals and comments
   (#46).
 * Serializer round-trip tests for nested composites (#50).
-
-### Reverted
-
-* The `setcolorspace` / `setcolor` / `setpattern` / `shfill` operator models
-  (#47) were reverted in #51 because they broke `main`.
 
 ## [0.2.2] — 2026-11-23
 
