@@ -128,4 +128,159 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
       numbers.each { |n| stack.push(lit::Number.new(n)) }
     end
   end
+
+  describe "Level 2 user-path and insideness operators" do
+    let(:stack) { Eikogram::Postscript::Source::OperandStack.new }
+    let(:userpath) do
+      lit::ArrayLiteral.new([lit::Number.new(0), lit::Number.new(0),
+                             lit::Name.new("moveto")])
+    end
+    let(:other_path) do
+      lit::ArrayLiteral.new([lit::Number.new(1), lit::Name.new("lineto")])
+    end
+    let(:matrix) do
+      lit::ArrayLiteral.new([1, 0, 0, 1, 0, 0].map { |n| lit::Number.new(n) })
+    end
+
+    def lit = Eikogram::Postscript::Model::Literals
+    def operators = Eikogram::Postscript::Model::Operators
+
+    def push_numbers(*numbers)
+      numbers.each { |n| stack.push(lit::Number.new(n)) }
+    end
+
+    {
+      "ufill" => [:Ufill, 1, 0], "ueofill" => [:Ueofill, 1, 0],
+      "ustroke" => [:Ustroke, nil, 0], "ustrokepath" => [:Ustrokepath, nil, 0],
+      "infill" => [:Infill, nil, 1], "ineofill" => [:Ineofill, nil, 1],
+      "instroke" => [:Instroke, nil, 1], "inufill" => [:Inufill, nil, 1],
+      "inueofill" => [:Inueofill, nil, 1],
+      "inustroke" => [:Inustroke, nil, 1],
+      "execform" => [:Execform, 1, 0]
+    }.each do |keyword, (const, consumes, produces)|
+      it "registers #{keyword} as a Level 2 operator with its arity" do
+        klass = described_class.const_get(const)
+        expect(operators[keyword]).to be(klass)
+        expect(klass.consumes).to eq(consumes)
+        expect(klass.produces).to eq(produces)
+        expect(klass.language_level).to eq(2)
+      end
+    end
+
+    %w[ufill ueofill].each do |keyword|
+      it "pops one user path for #{keyword} and never a matrix" do
+        stack.push(userpath)
+        op = operators[keyword].from_operands(stack)
+        expect(op.userpath).to be(userpath)
+        expect(op.matrix).to be_nil
+        expect(op.operand_values).to eq([userpath])
+        expect(op).to be_frozen
+        expect(stack).to be_empty
+      end
+    end
+
+    %w[ustroke ustrokepath].each do |keyword|
+      it "pops a user path for #{keyword}" do
+        stack.push(userpath)
+        op = operators[keyword].from_operands(stack)
+        expect(op.userpath).to be(userpath)
+        expect(op.matrix).to be_nil
+      end
+
+      it "pops an optional matrix above the user path for #{keyword}" do
+        stack.push(userpath).push(matrix)
+        op = operators[keyword].from_operands(stack)
+        expect(op.userpath).to be(userpath)
+        expect(op.matrix).to be(matrix)
+        expect(op.operand_values).to eq([userpath, matrix])
+        expect(stack).to be_empty
+      end
+    end
+
+    %w[infill ineofill instroke].each do |keyword|
+      it "reads the x y form of #{keyword}" do
+        push_numbers(3, 4)
+        op = operators[keyword].from_operands(stack)
+        expect([op.x, op.y]).to eq([3.0, 4.0])
+        expect(op).to be_point_form
+        expect(op.operand_values).to eq([3.0, 4.0])
+      end
+
+      it "reads the user-path form of #{keyword}" do
+        push_numbers(9)
+        stack.push(userpath)
+        op = operators[keyword].from_operands(stack)
+        expect(op.userpath).to be(userpath)
+        expect(op).not_to be_point_form
+        expect(op.operand_values).to eq([userpath])
+        expect(stack.length).to eq(1)
+      end
+    end
+
+    %w[inufill inueofill inustroke].each do |keyword|
+      it "reads x y userpath for #{keyword}" do
+        push_numbers(3, 4)
+        stack.push(userpath)
+        op = operators[keyword].from_operands(stack)
+        expect([op.x, op.y]).to eq([3.0, 4.0])
+        expect(op.userpath).to be(userpath)
+        expect(op.probe).to be_nil
+        expect(op).to be_point_form
+        expect(op.operand_values).to eq([3.0, 4.0, userpath])
+        expect(stack).to be_empty
+      end
+
+      it "reads userpath1 userpath2 for #{keyword}" do
+        stack.push(other_path).push(userpath)
+        op = operators[keyword].from_operands(stack)
+        expect(op.probe).to be(other_path)
+        expect(op.userpath).to be(userpath)
+        expect(op).not_to be_point_form
+        expect(op.operand_values).to eq([other_path, userpath])
+        expect(stack).to be_empty
+      end
+    end
+
+    it "reads the optional matrix of inustroke in both forms" do
+      push_numbers(3, 4)
+      stack.push(userpath).push(matrix)
+      op = operators["inustroke"].from_operands(stack)
+      expect(op.matrix).to be(matrix)
+      expect(op.userpath).to be(userpath)
+      expect(op.operand_values).to eq([3.0, 4.0, userpath, matrix])
+
+      stack.push(other_path).push(userpath).push(matrix)
+      op = operators["inustroke"].from_operands(stack)
+      expect(op.matrix).to be(matrix)
+      expect(op.probe).to be(other_path)
+      expect(stack).to be_empty
+    end
+
+    it "does not take a matrix for inufill" do
+      stack.push(other_path).push(userpath).push(matrix)
+      op = operators["inufill"].from_operands(stack)
+      expect(op.userpath).to be(matrix)
+      expect(op.matrix).to be_nil
+    end
+
+    it "pops the form for execform" do
+      form = lit::Dictionary.new
+      push_numbers(7)
+      stack.push(form)
+      op = described_class::Execform.from_operands(stack)
+      expect(op.form).to be(form)
+      expect(op.operand_values).to eq([form])
+      expect(stack.length).to eq(1)
+    end
+
+    it "parses the operators as typed classes, not UnknownOperator" do
+      source = "[0 0 /moveto 10 10 /lineto] ufill " \
+               "5 5 infill " \
+               "3 4 [0 0 /moveto] [1 0 0 1 0 0] inustroke"
+      program = Eikogram::Postscript.parse("#{source} showpage")
+      expect(program.unknown_operators).to be_empty
+      expect(program.body.grep(described_class::Ufill)).not_to be_empty
+      expect(program.body.grep(described_class::Infill)).not_to be_empty
+    end
+  end
 end

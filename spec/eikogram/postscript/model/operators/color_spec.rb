@@ -154,6 +154,126 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Color do
     end
   end
 
+  describe "::Makepattern" do
+    it "pops the matrix and pattern and leaves a result" do
+      pattern = Eikogram::Postscript::Model::Literals::Dictionary.new
+      matrix = Eikogram::Postscript::Model::Literals::ArrayLiteral.new
+      stack.push(42).push(pattern).push(matrix)
+      op = described_class::Makepattern.from_operands(stack)
+
+      expect(described_class::Makepattern.consumes).to eq(2)
+      expect(described_class::Makepattern.produces).to eq(1)
+      expect(op.pattern).to equal(pattern)
+      expect(op.matrix).to equal(matrix)
+      expect(op.operand_values).to eq([pattern, matrix])
+      expect(stack.to_a).to eq([42])
+    end
+
+    it "is a Level 2 operator" do
+      expect(described_class::Makepattern.language_level).to eq(2)
+    end
+
+    it "feeds setpattern through the result sentinel" do
+      program = Eikogram::Postscript.parse(
+        "<< /PaintType 1 >> [1 0 0 1 0 0] makepattern setpattern",
+      )
+      expect(program.unknown_operators).to be_empty
+      expect(program.body.last).to be_a(described_class::Setpattern)
+    end
+  end
+
+  describe "::Colorimage" do
+    let(:matrix) do
+      lit::ArrayLiteral.new([1, 0, 0, 1, 0, 0].map { |n| lit::Number.new(n) })
+    end
+    let(:proc_a) { lit::Procedure.new }
+    let(:proc_b) { lit::Procedure.new([lit::Number.new(1)]) }
+    let(:proc_c) { lit::Procedure.new([lit::Number.new(2)]) }
+
+    def lit = Eikogram::Postscript::Model::Literals
+
+    def push_header
+      [8, 4, 8].each { |n| stack.push(lit::Number.new(n)) }
+      stack.push(matrix)
+    end
+
+    def computed(keyword)
+      Eikogram::Postscript::Model::Computed.new(operator_keyword: keyword)
+    end
+
+    it "registers as a Level 2 operator with variable arity" do
+      klass = described_class::Colorimage
+      expect(klass.consumes).to be_nil
+      expect(klass.produces).to eq(0)
+      expect(klass.language_level).to eq(2)
+    end
+
+    it "reads the single-source form" do
+      push_header
+      stack.push(proc_a).push(computed("false"))
+      stack.push(lit::Number.new(3))
+      op = described_class::Colorimage.from_operands(stack)
+
+      expect([op.width, op.height, op.bits, op.ncomp]).to eq([8, 4, 8, 3])
+      expect(op.matrix).to equal(matrix)
+      expect([op.multi, op.multi?]).to eq([false, false])
+      expect(op.sources).to eq([proc_a])
+      expect(op.source).to equal(proc_a)
+      expect(stack).to be_empty
+    end
+
+    it "lists every operand in source order and is frozen" do
+      push_header
+      stack.push(proc_a).push(computed("false"))
+      stack.push(lit::Number.new(3))
+      op = described_class::Colorimage.from_operands(stack)
+
+      expect(op.operand_values).to eq([8, 4, 8, matrix, proc_a, false, 3])
+      expect(op).to be_frozen
+    end
+
+    it "reads the multi-source form, one source per component" do
+      push_header
+      stack.push(proc_a).push(proc_b).push(proc_c)
+      stack.push(computed("true"))
+      stack.push(lit::Number.new(3))
+      op = described_class::Colorimage.from_operands(stack)
+
+      expect(op).to be_multi
+      expect(op.ncomp).to eq(3)
+      expect(op.sources).to eq([proc_a, proc_b, proc_c])
+      expect(op.sources).to be_frozen
+      expect(op.matrix).to equal(matrix)
+      expect(stack).to be_empty
+    end
+
+    it "keeps an unresolved multi flag and reads one source" do
+      push_header
+      stack.push(proc_a).push(computed("load"))
+      stack.push(lit::Number.new(1))
+      op = described_class::Colorimage.from_operands(stack)
+
+      expect(op.multi).to eq(computed("load"))
+      expect(op).not_to be_multi
+      expect(op.sources).to eq([proc_a])
+      expect(stack).to be_empty
+    end
+
+    it "parses single and multi source programs" do
+      single = "8 4 8 [1 0 0 1 0 0] {} false 1 colorimage"
+      multi = "8 4 8 [1 0 0 1 0 0] {} {} {} true 3 colorimage"
+      one = Eikogram::Postscript.parse(single)
+      three = Eikogram::Postscript.parse(multi)
+
+      expect(one.unknown_operators).to be_empty
+      expect(one.body.last.sources.length).to eq(1)
+      expect(one.body.last).not_to be_multi
+      expect(three.unknown_operators).to be_empty
+      expect(three.body.last.sources.length).to eq(3)
+      expect(three.body.last).to be_multi
+    end
+  end
+
   [
     "/DeviceRGB setcolorspace",
     "[/Indexed /DeviceRGB 1 <FF000000FF00>] setcolorspace",
