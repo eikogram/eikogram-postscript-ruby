@@ -38,6 +38,12 @@ RSpec.describe OperatorInventory do
       end
     end
 
+    it "records the live registry counts for the current version" do
+      current = YAML.safe_load(committed).fetch(Eikogram::Postscript::VERSION)
+
+      expect(current).to eq(described_class.counters)
+    end
+
     it "agrees with the totals line in docs/operators.adoc" do
       current = YAML.safe_load(committed).fetch(Eikogram::Postscript::VERSION)
 
@@ -65,10 +71,10 @@ RSpec.describe OperatorInventory do
 
   it "reports stable modeled/total counts for each introduction level" do
     expect(described_class.totals_line).to eq(
-      "313 operators; 127 with a gem class; " \
-      "186 represented as UnknownOperator. " \
+      "313 operators; 140 with a gem class; " \
+      "173 represented as UnknownOperator. " \
       "By introduction level (modeled/total): " \
-      "level 1: 118/161, level 2: 8/113, level 3: 1/39.",
+      "level 1: 118/161, level 2: 18/113, level 3: 4/39.",
     )
   end
 
