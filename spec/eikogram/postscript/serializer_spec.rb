@@ -38,6 +38,25 @@ RSpec.describe Eikogram::Postscript::Serializer do
     expect(out).to include("%%EOF")
   end
 
+  it "escapes control and non-ASCII bytes as octal and re-parses them" do
+    bytes = "\x01\xE9".b
+    program = Eikogram::Postscript::Model::Program.new(
+      body: [Eikogram::Postscript::Model::Literals::StringLiteral.new(bytes)],
+    )
+    out = serialize(program)
+    expect(out).to include('(\\001\\351)')
+    reparsed = Eikogram::Postscript.parse(out)
+    expect(reparsed.body.first.value.b).to eq(bytes)
+  end
+
+  it "keeps a multi-line title on one header line" do
+    program = Eikogram::Postscript::Model::Program.new(
+      header: Eikogram::Postscript::Model::Program::Header.new(title: "a\nb"),
+      body: [],
+    )
+    expect(serialize(program)).to include("%%Title: a b\n")
+  end
+
   it "emits moveto with operands" do
     program = Eikogram::Postscript::Model::Program.new(
       body: [Eikogram::Postscript::Model::Operators::Path::Moveto.new(x: 10, y: 20)],
