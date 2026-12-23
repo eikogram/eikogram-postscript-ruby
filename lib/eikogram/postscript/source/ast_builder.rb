@@ -311,8 +311,13 @@ module Eikogram
           when /\APages:\s*(\d+)\s+(\d+)\z/
             @header = @header.with(page_count: ::Regexp.last_match(1).to_i,
                                    pages: ::Regexp.last_match(2).to_i)
+          when /\APages:\s*(\d+)\z/
+            @header = @header.with(page_count: ::Regexp.last_match(1).to_i)
           when /\ALanguageLevel:\s*(\d+)\z/
             @header = @header.with(language_level: ::Regexp.last_match(1).to_i)
+          when /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
+            # Deferred to the trailer, whose value then sets the field.
+            nil
           when /\AEOF/, /\AEndComments/
             nil
           else

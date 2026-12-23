@@ -109,6 +109,31 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     expect(program.header.bounding_box).to eq([0.0, 0.0, 100.0, 100.0])
   end
 
+  it "sets page_count from the single-number %%Pages form" do
+    program = parse("%%Pages: 1\n")
+    expect(program.header.page_count).to eq(1)
+    expect(program.header.pages).to be_nil
+    expect(program.header.custom).to be_empty
+  end
+
+  it "resolves (atend) header values from the trailer" do
+    program = parse("%%BoundingBox: (atend)\n%%HiResBoundingBox: (atend)\n" \
+                    "%%Pages: (atend)\n%%EndComments\nshowpage\n%%Trailer\n" \
+                    "%%BoundingBox: 0 0 612 792\n%%HiResBoundingBox: 0 0 611.5 792\n" \
+                    "%%Pages: 3\n%%EOF\n")
+    expect(program.header.bounding_box).to eq([0.0, 0.0, 612.0, 792.0])
+    expect(program.header.hires_bounding_box).to eq([0.0, 0.0, 611.5, 792.0])
+    expect(program.header.page_count).to eq(3)
+    expect(program.header.custom).to eq("Trailer" => true)
+  end
+
+  it "leaves (atend) header fields unset when no trailer value follows" do
+    program = parse("%%BoundingBox: (atend)\n%%Pages: (atend)\n")
+    expect(program.header.bounding_box).to be_nil
+    expect(program.header.page_count).to be_nil
+    expect(program.header.custom).to be_empty
+  end
+
   it "captures HiResBoundingBox when present" do
     program = parse("%%HiResBoundingBox: 0.0 0.0 99.5 99.5\n")
     expect(program.header.hires_bounding_box).to eq([0.0, 0.0, 99.5, 99.5])
