@@ -259,6 +259,29 @@ Three layers, each with a single responsibility:
 Adding a new PS operator = writing one subclass + one `visit_*`
 method. No switch edits (OCP).
 
+== Ractor safety
+
+Module-level state is one of two kinds:
+
+[cols="2,4", options="header"]
+|===
+| Kind | Where it lives
+| GLOBAL READ-ONLY | Built once, deep-frozen with `Ractor.make_shareable`, shared with every Ractor: the operator catalogue (`Model::Operators.catalogue`), the vocabulary table and the packaged data constants.
+| CONTEXT | `Eikogram::Postscript.context`, one per Ractor and never shared: the native engine artifact, and the tables a Ractor builds for itself.
+|===
+
+`Model::Operators.load_all!` is the one-time seeding step: it loads every
+operator category, and each registration publishes a frozen catalogue. It is
+safe to call again, and from any Ractor — Ruby loads the categories in the
+main Ractor, which is where registrations are published. Registering an
+operator from a worker Ractor raises `Eikogram::Postscript::Error`.
+
+The native engine (`engine: :native`) needs the main Ractor, because
+parsanol's native loader keeps class-level state of its own. In a worker
+Ractor `NativeEngine.available?` is `false`, `engine: :auto` falls back to the
+Ruby lexer, and an explicit `engine: :native` raises
+`NativeEngineUnavailable`.
+
 == Value types
 
 This gem also hosts three general-purpose value types that

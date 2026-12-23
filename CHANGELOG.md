@@ -14,6 +14,10 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
   modeled vocabulary, kept as data with corpus counts (#49).
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
   level (#48).
+* Context architecture for Ractor safety: the operator catalogue, the
+  vocabulary table and the packaged data constants are GLOBAL READ-ONLY
+  (deep-frozen, shared with every Ractor), and per-Ractor state lives in
+  `Eikogram::Postscript.context` (#74).
 
 ### Tests
 
