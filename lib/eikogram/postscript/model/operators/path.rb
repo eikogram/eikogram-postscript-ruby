@@ -201,6 +201,85 @@ module Eikogram
             end
           end
 
+          # Shared operand handling for the Level 2 rectangle operators
+          # (rectfill, rectstroke, rectclip). Two forms:
+          #
+          #   x y width height  rectfill   -> x/y/width/height are numbers
+          #   numarray|numstring rectfill  -> +operand+ keeps the array or
+          #                                   string as written; x/y/width/
+          #                                   height are nil
+          #
+          # rectstroke also takes an optional trailing matrix (+matrix+).
+          module RectOperands
+            NUMERIC = [Numeric, Literals::Number].freeze
+            SEQUENCE = [Literals::ArrayLiteral, Literals::StringLiteral,
+                        Literals::HexLiteral].freeze
+
+            def self.included(base)
+              base.extend(ClassMethods)
+            end
+
+            attr_reader :x, :y, :width, :height, :operand, :matrix
+
+            def initialize(x: nil, y: nil, width: nil, height: nil,
+                           operand: nil, matrix: nil)
+              @x = x
+              @y = y
+              @width = width
+              @height = height
+              @operand = operand
+              @matrix = matrix
+              freeze
+            end
+
+            # True when written as four numbers rather than an array/string.
+            def numeric_form? = operand.nil?
+
+            def operand_values
+              base = numeric_form? ? [x, y, width, height] : [operand]
+              matrix ? base + [matrix] : base
+            end
+
+            module ClassMethods
+              def from_operands(stack)
+                matrix = stack.pop if matrix_allowed? && matrix_on_top?(stack)
+                if sequence?(stack.peek)
+                  return new(operand: stack.pop, matrix: matrix)
+                end
+
+                height = stack.pop_number
+                width = stack.pop_number
+                y = stack.pop_number
+                x = stack.pop_number
+                new(x: x, y: y, width: width, height: height, matrix: matrix)
+              end
+
+              private
+
+              def matrix_allowed? = false
+
+              def numeric?(value) = NUMERIC.any? { |k| value.is_a?(k) }
+
+              def sequence?(value) = SEQUENCE.any? { |k| value.is_a?(k) }
+
+              # A matrix sits on top only when it is an array and below it
+              # are four numbers (4-number form) or another array/string
+              # (numarray form). A single stray number below is not enough.
+              def matrix_on_top?(stack)
+                return false unless stack.peek.is_a?(Literals::ArrayLiteral)
+
+                sequence?(stack.peek(1)) ||
+                  (1..4).all? { |i| numeric?(stack.peek(i)) }
+              end
+            end
+          end
+
+          class Rectclip < Operator
+            include RectOperands
+
+            register_as "rectclip", consumes: nil
+          end
+
           class Closepath < Operator
             register_as "closepath"
           end

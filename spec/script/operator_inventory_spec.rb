@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require_relative "../../script/operator_inventory"
 
 RSpec.describe OperatorInventory do
@@ -16,6 +17,46 @@ RSpec.describe OperatorInventory do
                          "Run bundle exec rake vocabulary:doc"
   end
 
+  describe "coverage counters" do
+    let(:path) { described_class::COVERAGE_DATA }
+    let(:committed) { File.read(path) if File.file?(path) }
+
+    it "matches the committed data/coverage.yml" do
+      expect(committed).to eq(described_class.render_coverage),
+                           "Run bundle exec rake vocabulary:coverage"
+    end
+
+    it "is stale when a checked-in count is edited by hand" do
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, "coverage.yml")
+        fresh = described_class.render_coverage(file)
+        tampered = fresh.sub(/modeled: \d+/) { "modeled: 9999" }
+        File.write(file, tampered)
+
+        expect(tampered).not_to eq(described_class.render_coverage(file))
+        expect(described_class.render_coverage(file)).to eq(fresh)
+      end
+    end
+
+    it "agrees with the totals line in docs/operators.adoc" do
+      current = YAML.safe_load(committed).fetch(Eikogram::Postscript::VERSION)
+
+      expect(File.read(described_class::DOC))
+        .to include(described_class.totals_line(current))
+    end
+
+    it "keeps entries for earlier versions" do
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, "coverage.yml")
+        File.write(file, { "0.0.1" => { "total" => 1 } }.to_yaml)
+
+        data = YAML.safe_load(described_class.render_coverage(file))
+
+        expect(data.keys).to eq(["0.0.1", Eikogram::Postscript::VERSION])
+      end
+    end
+  end
+
   it "includes each vocabulary keyword in exactly one table row" do
     rows = described_class.render.scan(/^\|`\+(.*?)\+` \|/).flatten
 
@@ -24,10 +65,10 @@ RSpec.describe OperatorInventory do
 
   it "reports stable modeled/total counts for each introduction level" do
     expect(described_class.totals_line).to eq(
-      "313 operators; 124 with a gem class; " \
-      "189 represented as UnknownOperator. " \
+      "313 operators; 127 with a gem class; " \
+      "186 represented as UnknownOperator. " \
       "By introduction level (modeled/total): " \
-      "level 1: 118/161, level 2: 5/113, level 3: 1/39.",
+      "level 1: 118/161, level 2: 8/113, level 3: 1/39.",
     )
   end
 
