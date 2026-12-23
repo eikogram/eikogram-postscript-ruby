@@ -28,32 +28,66 @@ module Eikogram
         autoload :Font, "eikogram/postscript/model/operators/font"
         autoload :Container, "eikogram/postscript/model/operators/container"
 
-        @registry = {}
-        @visit_names = {}
+        # The operator catalogue, or nil until the first registration.
+        #
+        # GLOBAL READ-ONLY: every registration publishes a new catalogue that
+        # is deep-frozen with Ractor.make_shareable, so what a Ractor reads is
+        # an immutable table shared with every Ractor. Nothing mutates a
+        # published catalogue; +register+ replaces it.
+        @catalogue = nil
+
+        # What a lookup sees before the first registration.
+        EMPTY_CATALOGUE = {}.freeze
+        private_constant :EMPTY_CATALOGUE
 
         class << self
           # @api private Used by Operator subclasses at load time.
+          #
+          # Registration reaches the main Ractor even when a worker Ractor
+          # triggers the autoload of a category: Ruby loads the required file
+          # in the main Ractor. Only the main Ractor can publish, since a
+          # worker cannot write class ivars.
           def register(keyword, klass)
-            @registry[keyword] = klass
+            unless Ractor.main?
+              raise Error, "registering the #{keyword.inspect} operator " \
+                           "publishes the catalogue every Ractor shares, so " \
+                           "it belongs in the main Ractor"
+            end
+
+            @catalogue = Ractor.make_shareable(
+              (@catalogue || {}).merge(keyword => klass),
+            )
           end
 
           # Lookup by PS keyword. Returns nil for unknown keywords.
           def [](keyword)
-            @registry[keyword]
+            catalogue[keyword]
           end
 
           def registered?(keyword)
-            @registry.key?(keyword)
+            catalogue.key?(keyword)
           end
 
           def keywords
-            @registry.keys
+            catalogue.keys
           end
 
-          # Force-load every operator category so the registry is fully
-          # populated. Call this once before relying on [+].
+          # The operator catalogue: PS keyword => operator class.
+          #
+          # GLOBAL READ-ONLY. Deep-frozen, shareable with every Ractor, and
+          # never mutated — +register+ publishes a new catalogue instead.
+          # Empty until a category has loaded; +load_all!+ fills it.
+          def catalogue
+            @catalogue || EMPTY_CATALOGUE
+          end
+
+          # Force-load every operator category so the catalogue is fully
+          # populated. Call this once before relying on [+]; it is safe to
+          # call again, and from any Ractor (the categories load in the main
+          # Ractor, which is where each registration is published).
           def load_all!
             constants.each { |c| const_get(c) }
+            self
           end
         end
       end

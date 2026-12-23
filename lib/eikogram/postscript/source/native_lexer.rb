@@ -17,12 +17,16 @@ module Eikogram
           integer: :number, real: :number, radix: :operator, name: :operator
         }.freeze
 
-        # Composite captures => [open token, close token].
-        COMPOSITES = {
-          array: [[:array_open, "["], [:array_close, "]"]],
-          procedure: [[:proc_open, "{"], [:proc_close, "}"]],
-          dictionary: [[:dict_open, "<<"], [:dict_close, ">>"]],
-        }.freeze
+        # Composite captures => [open token, close token]. GLOBAL READ-ONLY:
+        # deep-frozen so that worker Ractors can read it (a shallow freeze
+        # leaves the delimiter pairs unshareable).
+        COMPOSITES = Ractor.make_shareable(
+          {
+            array: [[:array_open, "["], [:array_close, "]"]],
+            procedure: [[:proc_open, "{"], [:proc_close, "}"]],
+            dictionary: [[:dict_open, "<<"], [:dict_close, ">>"]],
+          },
+        )
 
         def self.tokenize(source)
           new(source).tokenize
