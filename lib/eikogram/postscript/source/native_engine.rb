@@ -12,8 +12,9 @@ module Eikogram
       # runtime in its place.
       module NativeEngine
         MINIMUM_VERSION = "1.3.96"
+        # GLOBAL READ-ONLY: frozen so that worker Ractors can read the path.
         ARTIFACT = File.expand_path("../../../../grammars/postscript.json",
-                                    __dir__)
+                                    __dir__).freeze
         ENTRY = "main"
 
         class << self
@@ -102,8 +103,25 @@ module Eikogram
             labels ? labels.split(", ") : []
           end
 
+          # The loaded grammar artifact.
+          #
+          # CONTEXT: per Ractor, never shared. The artifact wraps a native
+          # extension object that cannot be deep-frozen for sharing, so each
+          # Ractor would load its own; a class-level ivar memo would raise
+          # Ractor::IsolationError in a worker Ractor.
+          #
+          # Loading one is a main Ractor operation for now: parsanol's native
+          # loader and Gem::Version keep class-level state that only the main
+          # Ractor may touch. Hence +available?+ is false in a worker Ractor,
+          # where +engine: :auto+ falls back to the Ruby lexer.
           def artifact
-            @artifact ||= begin
+            unless Ractor.main?
+              unavailable!("needs the main Ractor (parsanol's native loader " \
+                           "keeps class-level state)")
+            end
+
+            context = Eikogram::Postscript.context
+            context.native_engine_artifact ||= begin
               load_parsanol
               Parsanol::PARG::Artifact.load(ARTIFACT)
             end
