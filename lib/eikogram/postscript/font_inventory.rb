@@ -13,6 +13,12 @@ module Eikogram
     # or nil when unknown. Embedding takes precedence over references.
     #
     # Resource boundaries supply names for otherwise anonymous dictionaries.
+    #
+    # kind is :font, :cidfont or :cmap. CMap resources are recorded from
+    # %%BeginResource: CMap, needed CMap lines and /X /CMap findresource.
+    # composefont records a Type 0 font (font_type 0) with its cmap name and
+    # descendant CIDFont names. A FontSetInit "/Name length StartData" is an
+    # embedded CFF font (font_type 2).
     class FontInventory
       STANDARD_14 = %w[
         Courier Courier-Bold Courier-Oblique Courier-BoldOblique
@@ -20,8 +26,17 @@ module Eikogram
         Times-Roman Times-Bold Times-Italic Times-BoldItalic Symbol ZapfDingbats
       ].freeze
 
-      Entry = Struct.new(:name, :classification, :font_type, :cid_font_type,
+      Entry = Struct.new(:name, :kind, :classification, :font_type,
+                         :cid_font_type, :cmap, :descendants,
                          keyword_init: true)
+
+      RESOURCE_KINDS = { "font" => :font, "CIDFont" => :cidfont,
+                         "CMap" => :cmap }.freeze
+      CATEGORIES = { "Font" => :font, "CIDFont" => :cidfont,
+                     "CMap" => :cmap }.freeze
+      BEGIN_RESOURCE = /%%BeginResource:\s*(font|CIDFont|CMap)\s+/
+      NEEDED_KIND = /(font|CIDFont|CMap)(?=\s)/
+      private_constant :BEGIN_RESOURCE, :NEEDED_KIND
 
       def self.call(program)
         new(program).call
@@ -39,13 +54,19 @@ module Eikogram
 
       private
 
-      def record(name, embedded: false, font_type: nil, cid_font_type: nil)
+      def record(name, embedded: false, kind: nil, **attributes)
         return if name.to_s.empty?
 
         entry = @fonts[name] ||= new_entry(name)
         entry.classification = :embedded if embedded
-        entry.font_type = font_type unless font_type.nil?
-        entry.cid_font_type = cid_font_type unless cid_font_type.nil?
+        update_entry(entry, kind, **attributes)
+      end
+
+      def update_entry(entry, kind, descendants: [], **attributes)
+        kind = :cidfont if attributes[:cid_font_type]
+        entry.kind = kind if kind && kind != :font
+        attributes.compact.each { |key, value| entry[key] = value.dup.freeze }
+        entry.descendants = (entry.descendants + descendants).uniq.freeze
       end
 
       def new_entry(name)
@@ -53,7 +74,9 @@ module Eikogram
           STANDARD_14.include?(name) ? :'standard-14' : :referenced
         Entry.new(
           name: name.dup.freeze,
+          kind: :font,
           classification: classification,
+          descendants: [].freeze,
         )
       end
 
@@ -98,29 +121,34 @@ module Eikogram
         if text.start_with?("%%End")
           resources.pop
         else
-          name = embedded_font_name(text)
+          kind, name = embedded_font_name(text)
           resources << name
-          record(name, embedded: true)
+          record(name, embedded: true, kind: kind)
         end
       end
 
       def embedded_font_name(text)
         fields = StringScanner.new(text)
-        return unless fields.skip(/%%BeginResource:\s*(?:font|CIDFont)\s+/) ||
-          fields.skip(/%%BeginFont:\s*/)
+        kind = :font
+        if fields.skip(BEGIN_RESOURCE)
+          kind = RESOURCE_KINDS.fetch(fields[1])
+        else
+          return unless fields.skip(/%%BeginFont:\s*/)
+        end
 
-        dsc_name(fields)
+        [kind, dsc_name(fields)]
       end
 
       def needed_resources(text)
         fields = StringScanner.new(text)
-        return unless fields.skip(/(?:font|CIDFont)(?=\s)/)
+        return unless fields.skip(NEEDED_KIND)
 
+        kind = RESOURCE_KINDS.fetch(fields[1])
         while fields.skip(/\s+/)
           name = dsc_name(fields)
           break unless name
 
-          record(name)
+          record(name, kind: kind)
         end
       end
 
@@ -312,7 +340,49 @@ module Eikogram
           end
         when "definefont"
           register_font(nodes, index, dictionaries)
+        else
+          scan_resource_operator(node.keyword, nodes, index)
         end
+      end
+
+      def scan_resource_operator(keyword, nodes, index)
+        case keyword
+        when "findresource"
+          record_resource(nodes[index - 2], nodes[index - 1])
+        when "composefont"
+          record_composite(nodes, index) if index >= 3
+        when "StartData"
+          record_cff(nodes[index - 2]) if nodes[index - 1].is_a?(Model::Literals::Number)
+        end
+      end
+
+      def record_resource(name, category)
+        kind = CATEGORIES[literal_name(category)]
+        record(literal_name(name), kind: kind) if kind
+      end
+
+      # name CMapName [descendants] composefont
+      def record_composite(nodes, index)
+        name = literal_name(nodes[index - 3])
+        return unless name
+
+        cmap = literal_name(nodes[index - 2])
+        record(cmap, kind: :cmap)
+        descendants = descendant_names(nodes[index - 1])
+        descendants.each { |child| record(child, kind: :cidfont) }
+        record(name, embedded: true, font_type: 0, cmap: cmap,
+                     descendants: descendants)
+      end
+
+      def descendant_names(node)
+        return [] unless node.is_a?(Model::Literals::ArrayLiteral)
+
+        node.elements.filter_map { |element| literal_name(element) }
+      end
+
+      # FontSetInit: /Name length StartData, followed by CFF data.
+      def record_cff(name)
+        record(literal_name(name), embedded: true, font_type: 2)
       end
 
       def register_font(nodes, index, dictionaries)
