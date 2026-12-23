@@ -39,6 +39,7 @@ module Eikogram
     autoload :Validator, "eikogram/postscript/validator"
     autoload :LensReport, "eikogram/postscript/lens_report"
     autoload :FontInventory, "eikogram/postscript/font_inventory"
+    autoload :Capability, "eikogram/postscript/capability"
     Validation.autoload :Report, "eikogram/postscript/report"
 
     # PS source serializer

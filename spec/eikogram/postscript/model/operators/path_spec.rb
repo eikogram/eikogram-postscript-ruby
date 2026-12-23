@@ -85,6 +85,65 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Path do
     end
   end
 
+  describe "::Arct" do
+    it "pops r, y2, x2, y1, x1 in operand order" do
+      [1.0, 2.0, 3.0, 4.0, 5.0].each { |v| stack.push(v) }
+      op = described_class::Arct.from_operands(stack)
+
+      expect([op.x1, op.y1, op.x2, op.y2, op.radius])
+        .to eq([1.0, 2.0, 3.0, 4.0, 5.0])
+      expect(op.operand_values).to eq([1.0, 2.0, 3.0, 4.0, 5.0])
+      expect(described_class::Arct.consumes).to eq(5)
+    end
+  end
+
+  describe "::Setbbox" do
+    it "pops ury, urx, lly, llx in operand order" do
+      [10.0, 20.0, 30.0, 40.0].each { |v| stack.push(v) }
+      op = described_class::Setbbox.from_operands(stack)
+
+      expect([op.llx, op.lly, op.urx, op.ury]).to eq([10.0, 20.0, 30.0, 40.0])
+      expect(described_class::Setbbox.consumes).to eq(4)
+    end
+  end
+
+  describe "::Uappend / ::Upath / ::Ucache" do
+    it "uappend pops one userpath operand" do
+      stack.push(:below)
+      stack.push(:userpath)
+      op = described_class::Uappend.from_operands(stack)
+
+      expect(op.userpath).to eq(:userpath)
+      expect(stack.length).to eq(1)
+      expect(described_class::Uappend.consumes).to eq(1)
+    end
+
+    it "upath pops a bool and produces a userpath" do
+      stack.push(true)
+      op = described_class::Upath.from_operands(stack)
+
+      expect(op.with_ucache).to be(true)
+      expect([described_class::Upath.consumes,
+              described_class::Upath.produces]).to eq([1, 1])
+    end
+
+    it "ucache is zero-arity" do
+      expect([described_class::Ucache.consumes,
+              described_class::Ucache.produces]).to eq([0, 0])
+    end
+  end
+
+  describe "Level 2 path keywords in source" do
+    it "parse as typed operators, not UnknownOperator" do
+      source = "1 2 3 4 5 arct 0 0 9 9 setbbox ucache true upath uappend"
+      keywords = Eikogram::Postscript.parse(source).body
+        .grep(Eikogram::Postscript::Model::Operator)
+        .map(&:keyword) - %w[true false]
+
+      expect(keywords).to eq(%w[arct setbbox ucache upath uappend])
+    end
+  end
+
   describe "::Rectclip" do
     it "parses from source as a typed operator, not UnknownOperator" do
       program = Eikogram::Postscript.parse("0 0 10 20 rectclip")

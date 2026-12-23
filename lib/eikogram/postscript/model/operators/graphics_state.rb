@@ -93,6 +93,105 @@ module Eikogram
               new(pattern: pattern, offset: offset)
             end
           end
+
+          # Level 3: -  clipsave  -  /  -  cliprestore  -
+          class Clipsave < Operator
+            register_as "clipsave"
+          end
+
+          class Cliprestore < Operator
+            register_as "cliprestore"
+          end
+
+          # Level 2: bool setstrokeadjust -
+          class Setstrokeadjust < Operator
+            register_as "setstrokeadjust", consumes: 1
+            attr_reader :enabled
+
+            def initialize(enabled:)
+              @enabled = enabled
+              freeze
+            end
+
+            def operand_values = [enabled]
+
+            def self.from_operands(stack)
+              new(enabled: stack.pop)
+            end
+          end
+
+          # Level 2: bool setoverprint -
+          class Setoverprint < Operator
+            register_as "setoverprint", consumes: 1
+            attr_reader :enabled
+
+            def initialize(enabled:)
+              @enabled = enabled
+              freeze
+            end
+
+            def operand_values = [enabled]
+
+            def self.from_operands(stack)
+              new(enabled: stack.pop)
+            end
+          end
+
+          # Level 3: number setsmoothness -
+          class Setsmoothness < Operator
+            register_as "setsmoothness", consumes: 1
+            attr_reader :flatness
+
+            def initialize(flatness:)
+              @flatness = flatness
+              freeze
+            end
+
+            def operand_values = [flatness]
+
+            def self.from_operands(stack)
+              new(flatness: stack.pop_number)
+            end
+          end
+
+          # Level 2: -  gstate  gstate (a fresh graphics-state object)
+          class Gstate < Operator
+            register_as "gstate", produces: 1
+          end
+
+          # Level 2: gstate setgstate -
+          class Setgstate < Operator
+            register_as "setgstate", consumes: 1
+            attr_reader :gstate
+
+            def initialize(gstate:)
+              @gstate = gstate
+              freeze
+            end
+
+            def operand_values = [gstate]
+
+            def self.from_operands(stack)
+              new(gstate: stack.pop)
+            end
+          end
+
+          # Level 2: gstate currentgstate gstate (fills and returns it)
+          class Currentgstate < Operator
+            register_as "currentgstate", consumes: 1, produces: 1
+            attr_reader :gstate
+
+            def initialize(gstate:)
+              @gstate = gstate
+              freeze
+            end
+
+            def operand_values = [gstate]
+
+            def self.from_operands(stack)
+              new(gstate: stack.pop)
+            end
+          end
         end
       end
     end

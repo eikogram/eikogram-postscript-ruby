@@ -24,7 +24,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+and+` |relational-boolean |1 |override |`Eikogram::Postscript::Model::Operators::Boolean::And`
 |`+arc+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Arc`
 |`+arcn+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Arcn`
-|`+arct+` |path-construction |2 |guide |`UnknownOperator`
+|`+arct+` |path-construction |2 |guide |`Eikogram::Postscript::Model::Operators::Path::Arct`
 |`+arcto+` |path-construction |1 |guide |`UnknownOperator`
 |`+array+` |array-string |1 |guide |`UnknownOperator`
 |`+ashow+` |font-text |1 |override |`UnknownOperator`
@@ -49,8 +49,8 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+cleartomark+` |stack-manipulation |1 |guide |`UnknownOperator`
 |`+clip+` |painting |1 |guide |`Eikogram::Postscript::Model::Operators::Painting::Clip`
 |`+clippath+` |painting |1 |guide |`UnknownOperator`
-|`+cliprestore+` |graphics-state |3 |override |`UnknownOperator`
-|`+clipsave+` |graphics-state |3 |override |`UnknownOperator`
+|`+cliprestore+` |graphics-state |3 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Cliprestore`
+|`+clipsave+` |graphics-state |3 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Clipsave`
 |`+closepath+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Closepath`
 |`+colorimage+` |painting |2 |override |`UnknownOperator`
 |`+composefont+` |font-text |3 |override |`UnknownOperator`
@@ -77,7 +77,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+currentfont+` |font-text |1 |override |`UnknownOperator`
 |`+currentglobal+` |- |2 |override |`UnknownOperator`
 |`+currentgray+` |graphics-state |1 |guide |`UnknownOperator`
-|`+currentgstate+` |graphics-state |2 |guide |`UnknownOperator`
+|`+currentgstate+` |graphics-state |2 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Currentgstate`
 |`+currenthalftone+` |graphics-state |2 |override |`UnknownOperator`
 |`+currenthsbcolor+` |graphics-state |1 |guide |`UnknownOperator`
 |`+currentlinecap+` |graphics-state |1 |guide |`UnknownOperator`
@@ -157,7 +157,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+grestore+` |graphics-state, transformations |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Grestore`
 |`+grestoreall+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Grestoreall`
 |`+gsave+` |graphics-state, transformations |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Gsave`
-|`+gstate+` |graphics-state |2 |guide |`UnknownOperator`
+|`+gstate+` |graphics-state |2 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Gstate`
 |`+gt+` |relational-boolean |1 |override |`Eikogram::Postscript::Model::Operators::Boolean::Gt`
 |`+identmatrix+` |transformations |1 |guide |`UnknownOperator`
 |`+idiv+` |arithmetic-math |1 |guide |`Eikogram::Postscript::Model::Operators::Arithmetic::Idiv`
@@ -233,7 +233,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+search+` |array-string |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Search`
 |`+selectfont+` |font-text |2 |override |`UnknownOperator`
 |`+serialnumber+` |miscellaneous |2 |override |`UnknownOperator`
-|`+setbbox+` |path-construction |2 |override |`UnknownOperator`
+|`+setbbox+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Setbbox`
 |`+setblackgeneration+` |color |2 |override |`UnknownOperator`
 |`+setcachedevice2+` |font-text |2 |override |`UnknownOperator`
 |`+setcacheparams+` |interpreter-parameters |2 |override |`UnknownOperator`
@@ -249,7 +249,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setfont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Setfont`
 |`+setglobal+` |- |2 |override |`UnknownOperator`
 |`+setgray+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::Color::Setgray`
-|`+setgstate+` |graphics-state |2 |guide |`UnknownOperator`
+|`+setgstate+` |graphics-state |2 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Setgstate`
 |`+sethalftone+` |graphics-state |2 |override |`UnknownOperator`
 |`+sethsbcolor+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::Color::Sethsbcolor`
 |`+setlinecap+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Setlinecap`
@@ -258,14 +258,14 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setmatrix+` |transformations |1 |guide |`Eikogram::Postscript::Model::Operators::Transformations::Setmatrix`
 |`+setmiterlimit+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Setmiterlimit`
 |`+setobjectformat+` |file-io |2 |override |`UnknownOperator`
-|`+setoverprint+` |graphics-state |2 |override |`UnknownOperator`
+|`+setoverprint+` |graphics-state |2 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Setoverprint`
 |`+setpacking+` |array-string |2 |override |`UnknownOperator`
 |`+setpagedevice+` |device-output |2 |override |`UnknownOperator`
 |`+setpattern+` |color |2 |override |`Eikogram::Postscript::Model::Operators::Color::Setpattern`
 |`+setrgbcolor+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::Color::Setrgbcolor`
 |`+setshared+` |virtual-memory |2 |override |`UnknownOperator`
-|`+setsmoothness+` |graphics-state |3 |override |`UnknownOperator`
-|`+setstrokeadjust+` |graphics-state |2 |override |`UnknownOperator`
+|`+setsmoothness+` |graphics-state |3 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Setsmoothness`
+|`+setstrokeadjust+` |graphics-state |2 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Setstrokeadjust`
 |`+setsystemparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+settrapparams+` |device-output |3 |override |`UnknownOperator`
 |`+settrapzone+` |device-output |3 |override |`UnknownOperator`
@@ -295,8 +295,8 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+true+` |relational-boolean |1 |override |`Eikogram::Postscript::Model::Operators::Boolean::True`
 |`+truncate+` |arithmetic-math |1 |guide |`Eikogram::Postscript::Model::Operators::Arithmetic::Truncate`
 |`+type+` |array-string |1 |guide |`UnknownOperator`
-|`+uappend+` |path-construction |2 |override |`UnknownOperator`
-|`+ucache+` |path-construction |2 |override |`UnknownOperator`
+|`+uappend+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Uappend`
+|`+ucache+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Ucache`
 |`+ucachestatus+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+ueofill+` |painting |2 |guide |`UnknownOperator`
 |`+ufill+` |painting |2 |guide |`UnknownOperator`
@@ -304,7 +304,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+undefinefont+` |font-text |2 |guide |`UnknownOperator`
 |`+undefineresource+` |resource |2 |override |`UnknownOperator`
 |`+undefineuserobject+` |virtual-memory |2 |override |`UnknownOperator`
-|`+upath+` |path-construction |2 |override |`UnknownOperator`
+|`+upath+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Upath`
 |`+usecmap+` |font-text |3 |override |`UnknownOperator`
 |`+usefont+` |font-text |3 |override |`UnknownOperator`
 |`+ustroke+` |painting |2 |guide |`UnknownOperator`
@@ -323,4 +323,4 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 
 Coverage is grouped by introduction level, not cumulative interpreter support; modeled/total counts registered gem classes against vocabulary entries. The Level 2/3 vocabulary includes the operators listed in https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM 3rd edition, Appendix A.1 and A.2], including compatibility aliases and Level 3 ProcSet operators (which require their respective resource).
 
-313 operators; 127 with a gem class; 186 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 8/113, level 3: 1/39.
+313 operators; 140 with a gem class; 173 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 18/113, level 3: 4/39.
