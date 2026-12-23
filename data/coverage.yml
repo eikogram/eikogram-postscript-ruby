@@ -4,8 +4,8 @@
 # gem class (modeled) and those yielding UnknownOperator (unknown).
 0.2.2:
   total: 313
-  modeled: 124
-  unknown: 189
+  modeled: 127
+  unknown: 186
   levels:
     level_1:
       total: 161
@@ -13,8 +13,8 @@
       unknown: 43
     level_2:
       total: 113
-      modeled: 5
-      unknown: 108
+      modeled: 8
+      unknown: 105
     level_3:
       total: 39
       modeled: 1
