@@ -121,7 +121,9 @@ module Eikogram
       end
 
       def emit_dsc_text(buffer, keyword, value)
-        first, *continuations = value.to_s.split("\n", -1)
+        # Each line break becomes a %%+ continuation, so no raw CR or LF
+        # can end the comment early.
+        first, *continuations = value.to_s.split(/\r\n|[\r\n]/, -1)
         buffer << "%%#{keyword}: #{first}\n"
         continuations.each { |line| buffer << "%%+ #{line}\n" }
       end
@@ -283,11 +285,19 @@ module Eikogram
 
       # Path
       def escape_string(text)
-        escaped = text.to_s.gsub(/[()\\]/) { |c| "\\#{c}" }
-          .gsub("\n", '\\n')
-          .gsub("\r", '\\r')
-          .gsub("\t", '\\t')
+        escaped = text.to_s.b.each_byte.map { |byte| escape_byte(byte) }.join
         "(#{escaped})"
+      end
+
+      ESCAPES = {
+        0x0A => '\\n', 0x0D => '\\r', 0x09 => '\\t',
+        0x28 => '\\(', 0x29 => '\\)', 0x5C => '\\\\'
+      }.freeze
+      private_constant :ESCAPES
+
+      def escape_byte(byte)
+        ESCAPES[byte] ||
+          (byte.between?(0x20, 0x7E) ? byte.chr : format("\\%03o", byte))
       end
     end
   end

@@ -6,7 +6,8 @@ module Eikogram
     #
     # - Integers print without a trailing ".0".
     # - Floats print to 4 decimals, trailing zeros stripped.
-    # - -0 normalizes to 0 (so viewBoxes don't read "0 -0 100 100").
+    # - -0, and any negative that rounds to zero at 4 decimals, prints as 0
+    #   (so viewBoxes don't read "0 -0 100 100").
     # - +Inf / -Inf / NaN raise ArgumentError; callers should validate.
     module FormatNumber
       module_function
@@ -17,10 +18,12 @@ module Eikogram
                 "non-finite number: #{value.inspect}"
         end
 
-        normalized = value.zero? ? 0.0 : value
+        normalized = value.round(4).zero? ? 0.0 : value
         return normalized.to_i.to_s if normalized == normalized.to_i
 
-        format("%.4f", normalized).sub(/\.?0+$/, "")
+        text = format("%.4f", normalized).sub(/\.?0+$/, "")
+        # A small negative that rounds to zero at 4 decimals prints "-0".
+        text == "-0" ? "0" : text
       end
     end
   end

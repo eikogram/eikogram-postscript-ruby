@@ -1,0 +1,401 @@
+# PostScript -> SVG and raster conversion coverage, keyed by operator
+# keyword (operators) or by feature name (features).
+# full: kept; approximate: partial or substituted; dropped: effect absent.
+# Statuses describe the postsvg PsVisitor at the baseline revision: its
+# visit_<keyword> handlers and the losses they record in Postsvg::Ledger.
+# Re-check this ledger when an operator is registered or postsvg moves.
+# Raster statuses inherit SVG unless a raster entry cites evidence of a loss.
+baseline:
+  svg:
+    converter: postsvg
+    revision: a22bc1183a29e44bb6f7c7a2aa0456a43b7d3261
+  raster:
+    converter: any SVG rasterizer
+    input: postsvg SVG
+entries:
+  operators:
+    abs:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    add:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    anchorsearch:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    and:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    arc:
+      svg: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    arcn:
+      svg: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: approximate, reason: "A non-initial arc draws no line from the current point to its start.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    astore:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    atan:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    begin:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    bitshift:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    ceiling:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    charpath:
+      svg: {status: dropped, reason: "Glyph outlines need font metrics; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: dropped, reason: "Glyph outlines need font metrics; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    clear:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    clip:
+      svg: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+      raster: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    closepath:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    concat:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    copypage:
+      svg: {status: dropped, reason: "No-op: SVG output is a single canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+      raster: {status: dropped, reason: "No-op: SVG output is a single canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+    cos:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    count:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    countdictstack:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    currentdict:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    currentmatrix:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    currentpoint:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    curveto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    cvs:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    def:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    dict:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    dictstack:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    div:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    dtransform:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    dup:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    end:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    eoclip:
+      svg: {status: approximate, reason: "Clips with the nonzero rule; the even-odd rule is lost.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+      raster: {status: approximate, reason: "Clips with the nonzero rule; the even-odd rule is lost.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    eofill:
+      svg: {status: approximate, reason: "Fills with the nonzero rule; the even-odd rule is lost.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+      raster: {status: approximate, reason: "Fills with the nonzero rule; the even-odd rule is lost.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    eq:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    exch:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    exec:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    exit:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    exp:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    "false":
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    fill:
+      svg: {status: full, reason: "Emitted as an SVG path.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+      raster: {status: full, reason: "Emitted as an SVG path.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    findfont:
+      svg: {status: approximate, reason: "Only the font name is kept; text is drawn with that SVG font-family.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: approximate, reason: "Only the font name is kept; text is drawn with that SVG font-family.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    floor:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    for:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    forall:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    ge:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    get:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    getinterval:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    grestore:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    grestoreall:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    gsave:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    gt:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    idiv:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    idtransform:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    if:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    ifelse:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    index:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    itransform:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    known:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    le:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    length:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    lineto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    ln:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    load:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    log:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    loop:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    lt:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    matrix:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    maxlength:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    mod:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    moveto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    mul:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    ne:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    neg:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    newpath:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    not:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    nulldevice:
+      svg: {status: dropped, reason: "No-op: later painting still reaches the SVG.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+      raster: {status: dropped, reason: "No-op: later painting still reaches the SVG.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+    or:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    pop:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    put:
+      svg: {status: dropped, reason: "In-place mutation is not supported; the value is not stored.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: dropped, reason: "In-place mutation is not supported; the value is not stored.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    putinterval:
+      svg: {status: dropped, reason: "In-place mutation is not supported; the substring is not stored.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: dropped, reason: "In-place mutation is not supported; the substring is not stored.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    quit:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    rcurveto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    repeat:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    rlineto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    rmoveto:
+      svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+      raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
+    roll:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/stack.rb}
+    rotate:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    round:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    scale:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    scalefont:
+      svg: {status: approximate, reason: "The size is truncated to an integer and font matrices are ignored.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: approximate, reason: "The size is truncated to an integer and font matrices are ignored.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    search:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    setcmykcolor:
+      svg: {status: approximate, reason: "CMYK is converted to RGB without a color profile.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+      raster: {status: approximate, reason: "CMYK is converted to RGB without a color profile.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    setcolor:
+      svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+    setcolorspace:
+      svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+    setdash:
+      svg: {status: approximate, reason: "The dash array is kept; the dash offset is dropped.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: approximate, reason: "The dash array is kept; the dash offset is dropped.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setfont:
+      svg: {status: approximate, reason: "Font name and size are kept; the font program is not used.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: approximate, reason: "Font name and size are kept; the font program is not used.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    setgray:
+      svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+      raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    sethsbcolor:
+      svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+      raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    setlinecap:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setlinejoin:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setlinewidth:
+      svg: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: full, reason: "Kept in the visitor's graphics state and emitted on paint.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setmatrix:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    setmiterlimit:
+      svg: {status: dropped, reason: "Stored in the graphics state but never emitted to SVG.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+      raster: {status: dropped, reason: "Stored in the graphics state but never emitted to SVG.", source: lib/postsvg/visitors/ps_visitor/graphics_state.rb}
+    setpattern:
+      svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+    setrgbcolor:
+      svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+      raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
+    shfill:
+      svg: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+    show:
+      svg: {status: approximate, reason: "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: approximate, reason: "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    showpage:
+      svg: {status: approximate, reason: "SVG output is single-page; content after the first showpage joins the same canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+      raster: {status: approximate, reason: "SVG output is single-page; content after the first showpage joins the same canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+    sin:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    sqrt:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    stopped:
+      svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+      raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
+    store:
+      svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+      raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
+    string:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    stringwidth:
+      svg: {status: approximate, reason: "Font metrics are unavailable; a zero advance is pushed.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: approximate, reason: "Font metrics are unavailable; a zero advance is pushed.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    stroke:
+      svg: {status: full, reason: "Emitted as an SVG path.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+      raster: {status: full, reason: "Emitted as an SVG path.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
+    sub:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    token:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
+    transform:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    translate:
+      svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+      raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
+    "true":
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    truncate:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
+    xor:
+      svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+      raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
+    xyshow:
+      svg: {status: dropped, reason: "Not implemented; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: dropped, reason: "Not implemented; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+  features:
+    embedded_fonts:
+      svg: {status: dropped, reason: "Embedded font programs are not used; text is drawn by font name.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+      raster: {status: dropped, reason: "Embedded font programs are not used; text is drawn by font name.", source: lib/postsvg/visitors/ps_visitor/font.rb}
+    missing_operands:
+      svg: {status: approximate, reason: "A missing or computed numeric operand is replaced with 0.", source: lib/postsvg/visitors/ps_visitor/common.rb}
+      raster: {status: approximate, reason: "A missing or computed numeric operand is replaced with 0.", source: lib/postsvg/visitors/ps_visitor/common.rb}
+    multiple_pages:
+      svg: {status: approximate, reason: "All pages are drawn onto one SVG canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+      raster: {status: approximate, reason: "All pages are drawn onto one SVG canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
+    unknown_operator:
+      svg: {status: dropped, reason: "Unregistered keywords are dropped; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "Unregistered keywords are dropped; a comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
