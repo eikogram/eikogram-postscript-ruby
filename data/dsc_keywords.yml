@@ -1,0 +1,55 @@
+# DSC keywords the gem recognizes, keyed by the text after "%%" and before
+# any ":". Keys sort in byte order. Every entry has exactly two keys:
+#   use:     header    - the parser reads it into Program#header
+#            structure - the parser recognizes it and keeps nothing extra
+#            resource  - FontInventory reads it to find fonts (the parser
+#                        keeps it in Program#header.custom)
+#   example: one comment line the gem recognizes as this keyword
+# Program#dsc_comments keeps every "%%" comment. A keyword not listed here
+# is not interpreted: the parser keeps it in Program#header.custom.
+keywords:
+  "+":
+    use: resource
+    example: "%%+ font Courier"
+  BeginFont:
+    use: resource
+    example: "%%BeginFont: Helvetica"
+  BeginResource:
+    use: resource
+    example: "%%BeginResource: font Helvetica"
+  BoundingBox:
+    use: header
+    example: "%%BoundingBox: 0 0 612 792"
+  CreationDate:
+    use: header
+    example: "%%CreationDate: (D:20240101000000)"
+  Creator:
+    use: header
+    example: "%%Creator: eikogram"
+  DocumentNeededResources:
+    use: resource
+    example: "%%DocumentNeededResources: font Times-Roman"
+  EOF:
+    use: structure
+    example: "%%EOF"
+  EndComments:
+    use: structure
+    example: "%%EndComments"
+  EndFont:
+    use: resource
+    example: "%%EndFont"
+  EndResource:
+    use: resource
+    example: "%%EndResource"
+  HiResBoundingBox:
+    use: header
+    example: "%%HiResBoundingBox: 0 0 612.5 792.25"
+  LanguageLevel:
+    use: header
+    example: "%%LanguageLevel: 2"
+  Pages:
+    use: header
+    example: "%%Pages: 1 1"
+  Title:
+    use: header
+    example: "%%Title: Sample"
