@@ -3,6 +3,7 @@
 require "spec_helper"
 require "open3"
 require "rbconfig"
+require "tmpdir"
 
 # Byte-level checks for the rules in docs/canonical-serialization.adoc
 # marked Implemented. Target and OPEN rules are deliberately not asserted.
@@ -163,14 +164,21 @@ RSpec.describe "PostScript canonical serialization" do
       )
     RUBY
 
+    # The script runs from a file, not `-e`: Windows rebuilds the command
+    # line from argv, and its quoting mangles the script's `\"` and newlines.
     define_method(:run_under) do |locale|
-      out, err, status = Open3.capture3(
-        { "LC_ALL" => locale, "LANG" => locale },
-        RbConfig.ruby, "-I", File.join(root, "lib"), "-e", script
-      )
-      raise "subprocess failed under #{locale}: #{err}" unless status.success?
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "serialize.rb")
+        File.binwrite(path, script)
+        out, err, status = Open3.capture3(
+          { "LC_ALL" => locale, "LANG" => locale },
+          RbConfig.ruby, "-I", File.join(root, "lib"), path,
+          binmode: true
+        )
+        raise "subprocess failed under #{locale}: #{err}" unless status.success?
 
-      out
+        out
+      end
     end
 
     it "is byte-identical under LC_ALL=de_DE.UTF-8 and LC_ALL=C" do
