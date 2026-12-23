@@ -11,7 +11,7 @@ module Eikogram
     # keyword+operands emitter). No switch edits.
     class Serializer
       DEFAULT_LANGUAGE_LEVEL = 3
-      DEFAULT_CREATOR = "Eikogram::Postscript #{::Eikogram::Postscript::VERSION}".freeze
+      DEFAULT_CREATOR = "Eikogram::Postscript"
 
       def self.call(program, eps: false, creator: DEFAULT_CREATOR, **_options)
         new(program, eps: eps, creator: creator).call
@@ -65,7 +65,10 @@ module Eikogram
             FormatNumber.call(v)
           }.join(" ") << "\n"
         end
-        buffer << "%%Title: #{program.header.title}\n" if program.header.title
+        if program.header.title
+          title = program.header.title.to_s.gsub(/[\r\n]+/, " ")
+          buffer << "%%Title: #{title}\n"
+        end
         buffer << "%%LanguageLevel: #{DEFAULT_LANGUAGE_LEVEL}\n"
         buffer << "%%EndComments\n"
       end
@@ -109,7 +112,7 @@ module Eikogram
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
-          buffer << "% unhandled operator: #{statement.keyword}\n"
+          buffer << statement.keyword << "\n"
         when Model::InvokeProcedure
           buffer << statement.name << "\n"
         end
@@ -179,11 +182,19 @@ module Eikogram
 
       # Path
       def escape_string(text)
-        escaped = text.to_s.gsub(/[()\\]/) { |c| "\\#{c}" }
-          .gsub("\n", '\\n')
-          .gsub("\r", '\\r')
-          .gsub("\t", '\\t')
+        escaped = text.to_s.b.each_byte.map { |byte| escape_byte(byte) }.join
         "(#{escaped})"
+      end
+
+      ESCAPES = {
+        0x0A => '\\n', 0x0D => '\\r', 0x09 => '\\t',
+        0x28 => '\\(', 0x29 => '\\)', 0x5C => '\\\\'
+      }.freeze
+      private_constant :ESCAPES
+
+      def escape_byte(byte)
+        ESCAPES[byte] ||
+          (byte.between?(0x20, 0x7E) ? byte.chr : format("\\%03o", byte))
       end
     end
   end
