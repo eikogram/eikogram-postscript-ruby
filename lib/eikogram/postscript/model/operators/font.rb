@@ -26,6 +26,161 @@ module Eikogram
             end
           end
 
+          # The scale can be a number or a transformation matrix.
+          class Selectfont < Operator
+            register_as "selectfont", consumes: 2, produces: 0
+            attr_reader :name, :scale
+
+            def initialize(name:, scale:)
+              @name = name
+              @scale = scale
+              freeze
+            end
+
+            def operand_values = [name, scale]
+
+            def self.from_operands(stack)
+              scale = stack.pop
+              new(name: stack.pop, scale: scale)
+            end
+          end
+
+          class Definefont < Operator
+            register_as "definefont", consumes: 2, produces: 1
+            attr_reader :name, :font
+
+            def initialize(name:, font:)
+              @name = name
+              @font = font
+              freeze
+            end
+
+            def operand_values = [name, font]
+
+            def self.from_operands(stack)
+              font = stack.pop
+              new(name: stack.pop, font: font)
+            end
+          end
+
+          class Findresource < Operator
+            register_as "findresource", consumes: 2, produces: 1
+            attr_reader :name, :category
+
+            def initialize(name:, category:)
+              @name = name
+              @category = category
+              freeze
+            end
+
+            def operand_values = [name, category]
+
+            def self.from_operands(stack)
+              category = stack.pop
+              new(name: stack.pop, category: category)
+            end
+          end
+
+          class Defineresource < Operator
+            register_as "defineresource", consumes: 3, produces: 1
+            attr_reader :name, :instance, :category
+
+            def initialize(name:, instance:, category:)
+              @name = name
+              @instance = instance
+              @category = category
+              freeze
+            end
+
+            def operand_values = [name, instance, category]
+
+            def self.from_operands(stack)
+              category = stack.pop
+              instance = stack.pop
+              new(name: stack.pop, instance: instance, category: category)
+            end
+          end
+
+          class Composefont < Operator
+            register_as "composefont", consumes: 3, produces: 1
+            attr_reader :name, :cmap, :cid_fonts
+
+            def initialize(name:, cmap:, cid_fonts:)
+              @name = name
+              @cmap = cmap
+              @cid_fonts = cid_fonts
+              freeze
+            end
+
+            def operand_values = [name, cmap, cid_fonts]
+
+            def self.from_operands(stack)
+              cid_fonts = stack.pop
+              cmap = stack.pop
+              new(name: stack.pop, cmap: cmap, cid_fonts: cid_fonts)
+            end
+
+            # An array can mix direct names, lookups and computed descendants.
+            # Keep placeholders for computed results so later operators consume
+            # the right entries without evaluating the PostScript.
+            def direct_cid_fonts
+              descendant_values.grep_v(Operator)
+            end
+
+            def cid_font_operands
+              descendant_values.filter_map do |value|
+                case value
+                when Findresource, Defineresource
+                  value.name if cid_category?(value.category)
+                else value
+                end
+              end
+            end
+
+            private
+
+            def cid_category?(category)
+              case category
+              when Literals::Name
+                category.literal? && category.value == "CIDFont"
+              when Literals::StringLiteral then category.value == "CIDFont"
+              else category == "CIDFont"
+              end
+            end
+
+            def descendant_values
+              case cid_fonts
+              when Array, Literals::ArrayLiteral
+                cid_fonts.any?(Operator) ? unconsumed_names : cid_fonts
+              else []
+              end
+            end
+
+            def unconsumed_names
+              values = []
+              cid_fonts.each do |item|
+                case item
+                when Stack::Dup then values << values.last
+                when Stack::Exch then values.concat(values.pop(2).reverse)
+                when Operator then apply_stack_effect(values, item)
+                else values << item
+                end
+              end
+              values.compact
+            end
+
+            def apply_stack_effect(values, operator)
+              # A bare dictionary name can supply a descendant at runtime.
+              return values << nil if operator.is_a?(UnknownOperator)
+
+              values.pop(operator.class.consumes.to_i)
+              case operator
+              when Findresource, Defineresource then values << operator
+              else operator.class.produces.to_i.times { values << nil }
+              end
+            end
+          end
+
           # Returns a new font dictionary scaled to the given size.
           class Scalefont < Operator
             register_as "scalefont", consumes: 2, produces: 1

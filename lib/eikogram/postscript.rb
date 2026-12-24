@@ -38,6 +38,8 @@ module Eikogram
     autoload :Validation, "eikogram/postscript/validation"
     autoload :Validator, "eikogram/postscript/validator"
     autoload :LensReport, "eikogram/postscript/lens_report"
+    autoload :FontDefinitions, "eikogram/postscript/font_definitions"
+    private_constant :FontDefinitions
     autoload :FontInventory, "eikogram/postscript/font_inventory"
     autoload :Capability, "eikogram/postscript/capability"
     Validation.autoload :Report, "eikogram/postscript/report"

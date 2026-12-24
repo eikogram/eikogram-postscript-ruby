@@ -42,32 +42,93 @@ module Eikogram
           end
         end
 
+        FontResource = Struct.new(:name, :category, keyword_init: true)
+
+        # Each statically named resource appears once per category, in order
+        # of first use or definition. Procedure bodies are inspected as stored.
+        def font_resources
+          resources = []
+          each_font_operand do |operand, category|
+            name = resource_name(operand)
+            next unless name
+
+            resources << FontResource.new(
+              name: name.dup.freeze, category: category.dup.freeze,
+            ).freeze
+          end
+          resources.uniq.freeze
+        end
+
         # Counts stored unknown-operator nodes, including literal containers.
         # Procedure calls do not count their referenced body again.
         def unknown_operators
           counts = Hash.new(0)
-          pending = body.dup
-          until pending.empty?
-            node = pending.pop
-            case node
-            when UnknownOperator
-              counts[node.keyword] += 1
-            else
-              pending.concat(unknown_operator_children(node))
-            end
+          each_stored_node do |node|
+            counts[node.keyword] += 1 if node.is_a?(UnknownOperator)
           end
           counts
         end
 
         private
 
-        def unknown_operator_children(node)
+        def each_stored_node
+          pending = [[body, 0]]
+          until pending.empty?
+            siblings, index = pending.pop
+            next if index == siblings.length
+
+            node = siblings[index]
+            yield node, siblings, index
+            pending << [siblings, index + 1]
+            children = stored_children(node)
+            pending << [children, 0] unless children.empty?
+          end
+        end
+
+        def stored_children(node)
           case node
           when Literals::Procedure then node.body
           when Literals::ArrayLiteral then node.elements
           when Literals::Dictionary then node.entries.to_a.flatten(1)
           else []
           end
+        end
+
+        def resource_name(node)
+          case node
+          when Literals::Name then node.value if node.literal?
+          when Literals::StringLiteral then node.value
+          when String then node
+          end
+        end
+
+        def each_font_operand(&block)
+          definitions = FontDefinitions.by_sequence
+          each_stored_node do |node, siblings, index|
+            case node
+            when Operators::Font::Definefont
+              yield definitions[siblings].at(index).name, "Font"
+            when Operators::Font::Findfont, Operators::Font::Selectfont
+              yield node.name, "Font"
+            when Operators::Font::Findresource, Operators::Font::Defineresource
+              named_resource(node, &block)
+            when Operators::Font::Composefont
+              composite_operands(node, &block)
+            end
+          end
+        end
+
+        def named_resource(node)
+          category = resource_name(node.category)
+          return unless %w[Font CIDFont CMap].include?(category)
+
+          yield node.name, category
+        end
+
+        def composite_operands(node)
+          yield node.name, "Font"
+          yield node.cmap, "CMap"
+          node.cid_font_operands.each { |name| yield name, "CIDFont" }
         end
 
         # Body DSC markers retain their source spelling, including spacing.

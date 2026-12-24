@@ -274,6 +274,12 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     end
   end
 
+  it "keeps a directly registered copy and its source external" do
+    source = "/F1 /Helvetica findfont dup length dict copy definefont pop"
+    expected = [font("F1", :referenced), font("Helvetica", :'standard-14')]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "uses the registered name of a bound inline dictionary" do
     source = <<~PS
       /F << /FontType 3 /BuildChar { pop pop } >> def
@@ -338,6 +344,17 @@ RSpec.describe Eikogram::Postscript::FontInventory do
                                         descendants: ["InventoryCID"]),
     ]
     expect(inventory(read_fixture("fonts/type0_cmap.ps"))).to eq(expected)
+  end
+
+  it "links the CIDFont in [/CIDA /CIDFont findresource] to the Type 0 font" do
+    source = "/Comp /Identity-H [/CIDA /CIDFont findresource] composefont pop"
+    expected = [
+      cidfont("CIDA", :referenced),
+      font("Comp", :embedded, font_type: 0, cmap: "Identity-H",
+                              descendants: ["CIDA"]),
+      cmap("Identity-H", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
   end
 
   it "records needed CMap resources and findresource references" do
