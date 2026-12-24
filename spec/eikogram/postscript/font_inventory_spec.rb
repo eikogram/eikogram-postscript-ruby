@@ -8,15 +8,15 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   end
 
   def font(name, classification, font_type: nil, cid_font_type: nil,
-           kind: nil, cmap: nil, descendants: [])
+           kind: nil, cmap: nil, usecmap: nil, descendants: [])
     kind ||= cid_font_type.nil? ? :font : :cidfont
     { name: name, kind: kind, classification: classification,
       font_type: font_type, cid_font_type: cid_font_type, cmap: cmap,
-      descendants: descendants }
+      usecmap: usecmap, descendants: descendants }
   end
 
-  def cmap(name, classification)
-    font(name, classification, kind: :cmap)
+  def cmap(name, classification, usecmap: nil)
+    font(name, classification, kind: :cmap, usecmap: usecmap)
   end
 
   def cidfont(name, classification)
@@ -331,7 +331,8 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   it "lists a Type 0 composefont with its CMap and CIDFont descendant" do
     expected = [
       cidfont("InventoryCID", :referenced),
-      cmap("InventoryCMap-H", :embedded),
+      cmap("InventoryCMap-H", :embedded, usecmap: "InventoryParent-H"),
+      cmap("InventoryParent-H", :referenced),
       font("InventoryType0", :embedded, font_type: 0,
                                         cmap: "InventoryCMap-H",
                                         descendants: ["InventoryCID"]),

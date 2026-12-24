@@ -27,7 +27,7 @@ module Eikogram
       ].freeze
 
       Entry = Struct.new(:name, :kind, :classification, :font_type,
-                         :cid_font_type, :cmap, :descendants,
+                         :cid_font_type, :cmap, :usecmap, :descendants,
                          keyword_init: true)
 
       RESOURCE_KINDS = { "font" => :font, "CIDFont" => :cidfont,
@@ -287,7 +287,7 @@ module Eikogram
           end
           scan_node(node, resource,
                     internal: internal || components.key?(node))
-          scan_operator(nodes, index, dictionaries)
+          scan_operator(nodes, index, dictionaries, resource)
         end
         scan_open_scopes(dictionaries, resource) unless internal
       end
@@ -329,11 +329,19 @@ module Eikogram
         end
       end
 
-      def scan_operator(nodes, index, dictionaries)
+      def scan_operator(nodes, index, dictionaries, resource = nil)
         node = nodes[index]
-        return unless node.is_a?(Model::UnknownOperator) && index >= 2
+        return unless node.is_a?(Model::UnknownOperator)
 
-        case node.keyword
+        if node.keyword == "usecmap"
+          record_usecmap(nodes[index - 1], resource) if index >= 1
+        elsif index >= 2
+          scan_font_operator(node.keyword, nodes, index, dictionaries)
+        end
+      end
+
+      def scan_font_operator(keyword, nodes, index, dictionaries)
+        case keyword
         when "selectfont"
           if font_scale?(nodes[index - 1])
             record(literal_name(nodes[index - 2]))
@@ -341,7 +349,7 @@ module Eikogram
         when "definefont"
           register_font(nodes, index, dictionaries)
         else
-          scan_resource_operator(node.keyword, nodes, index)
+          scan_resource_operator(keyword, nodes, index)
         end
       end
 
@@ -354,6 +362,16 @@ module Eikogram
         when "StartData"
           record_cff(nodes[index - 2]) if nodes[index - 1].is_a?(Model::Literals::Number)
         end
+      end
+
+      # /Parent usecmap, inside a CMap resource: the parent is referenced and
+      # the enclosing CMap names it as its usecmap parent.
+      def record_usecmap(node, resource)
+        parent = literal_name(node)
+        return unless parent
+
+        record(parent, kind: :cmap)
+        record(resource, usecmap: parent) if resource
       end
 
       def record_resource(name, category)
