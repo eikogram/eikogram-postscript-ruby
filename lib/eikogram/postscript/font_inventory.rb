@@ -331,35 +331,31 @@ module Eikogram
 
       def scan_operator(nodes, index, dictionaries, resource = nil)
         node = nodes[index]
-        return unless node.is_a?(Model::UnknownOperator)
-
-        if node.keyword == "usecmap"
-          record_usecmap(nodes[index - 1], resource) if index >= 1
-        elsif index >= 2
-          scan_font_operator(node.keyword, nodes, index, dictionaries)
-        end
-      end
-
-      def scan_font_operator(keyword, nodes, index, dictionaries)
-        case keyword
-        when "selectfont"
-          if font_scale?(nodes[index - 1])
-            record(literal_name(nodes[index - 2]))
-          end
-        when "definefont"
-          register_font(nodes, index, dictionaries)
+        case node
+        when Model::UnknownOperator
+          scan_unknown_operator(node.keyword, nodes, index, resource)
+        when Model::Operators::Font::Definefont
+          register_font(nodes, index, dictionaries) if index >= 2
         else
-          scan_resource_operator(keyword, nodes, index)
+          scan_font_operator(node, index) if index >= 2
         end
       end
 
-      def scan_resource_operator(keyword, nodes, index)
-        case keyword
-        when "findresource"
-          record_resource(nodes[index - 2], nodes[index - 1])
-        when "composefont"
-          record_composite(nodes, index) if index >= 3
-        when "StartData"
+      def scan_font_operator(node, index)
+        case node
+        when Model::Operators::Font::Selectfont
+          record(literal_name(node.name)) if font_scale?(node.scale)
+        when Model::Operators::Font::Findresource
+          record_resource(node.name, node.category)
+        when Model::Operators::Font::Composefont
+          record_composite(node) if index >= 3
+        end
+      end
+
+      def scan_unknown_operator(keyword, nodes, index, resource)
+        if keyword == "usecmap"
+          record_usecmap(nodes[index - 1], resource) if index >= 1
+        elsif keyword == "StartData" && index >= 2
           record_cff(nodes[index - 2]) if nodes[index - 1].is_a?(Model::Literals::Number)
         end
       end
@@ -380,13 +376,13 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(nodes, index)
-        name = literal_name(nodes[index - 3])
+      def record_composite(node)
+        name = literal_name(node.name)
         return unless name
 
-        cmap = literal_name(nodes[index - 2])
+        cmap = literal_name(node.cmap)
         record(cmap, kind: :cmap)
-        descendants = descendant_names(nodes[index - 1])
+        descendants = descendant_names(node.cid_fonts)
         descendants.each { |child| record(child, kind: :cidfont) }
         record(name, embedded: true, font_type: 0, cmap: cmap,
                      descendants: descendants)
@@ -403,9 +399,17 @@ module Eikogram
         record(literal_name(name), embedded: true, font_type: 2)
       end
 
+      def definition_operands(nodes, index)
+        node = nodes[index]
+        return node.operand_values if node.font.is_a?(Model::Literals::Dictionary)
+
+        # Named dictionaries, end and exch need the source sequence because
+        # the parse stack cannot resolve their runtime values.
+        [nodes[index - 2], nodes[index - 1]]
+      end
+
       def register_font(nodes, index, dictionaries)
-        key = nodes[index - 2]
-        operand = nodes[index - 1]
+        key, operand = definition_operands(nodes, index)
         case operand
         when Model::Operators::Dictionary::End
           key = dictionaries.retained_name
