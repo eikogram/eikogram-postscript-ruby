@@ -71,8 +71,9 @@ module Eikogram
 
         private
 
+        # DSC markers stay in the stored program but occupy no operand slots.
         def each_stored_node
-          pending = [[body, 0]]
+          pending = [[body.grep_v(DSCMarker), 0]]
           until pending.empty?
             siblings, index = pending.pop
             next if index == siblings.length
@@ -81,7 +82,7 @@ module Eikogram
             yield node, siblings, index
             pending << [siblings, index + 1]
             children = stored_children(node)
-            pending << [children, 0] unless children.empty?
+            pending << [children.grep_v(DSCMarker), 0] unless children.empty?
           end
         end
 

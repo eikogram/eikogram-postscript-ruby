@@ -362,6 +362,21 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     end
   end
 
+  it "links an exchanged CIDFont across an intervening DSC comment" do
+    source = <<~PS
+      /Comp /Map /CIDA
+      %%Foo: bar
+      [exch] composefont pop
+    PS
+    expected = [
+      cidfont("CIDA", :referenced),
+      font("Comp", :embedded, font_type: 0, cmap: "Map",
+                              descendants: ["CIDA"]),
+      cmap("Map", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "records needed CMap resources and findresource references" do
     source = <<~PS
       %%DocumentNeededResources: CMap Needed-H

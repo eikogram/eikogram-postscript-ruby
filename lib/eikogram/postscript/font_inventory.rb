@@ -235,6 +235,8 @@ module Eikogram
       private_constant :Dictionaries
 
       def scan_sequence(nodes, resource = nil, internal: false)
+        # Resource boundaries have already been applied using body indices.
+        nodes = nodes.grep_v(Model::Program::DSCMarker)
         dictionaries = Dictionaries.new(nodes)
         components = font_components(nodes)
         nodes.each_with_index do |node, index|
