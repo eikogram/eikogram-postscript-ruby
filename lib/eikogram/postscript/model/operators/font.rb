@@ -59,6 +59,123 @@ module Eikogram
             end
           end
 
+          # The scale can be a point size or a transformation matrix.
+          class Selectfont < Operator
+            register_as "selectfont", consumes: 2
+            attr_reader :name, :size
+
+            def initialize(name:, size:)
+              @name = name
+              @size = size
+              freeze
+            end
+
+            def self.from_operands(stack)
+              size = stack.pop
+              new(name: stack.pop, size: size)
+            end
+          end
+
+          class Rootfont < Operator
+            register_as "rootfont", produces: 1
+          end
+
+          class Findencoding < Operator
+            register_as "findencoding", consumes: 1, produces: 1
+            attr_reader :index
+
+            def initialize(index:)
+              @index = index
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(index: stack.pop_number.to_i)
+            end
+          end
+
+          # Horizontal and vertical widths, bounding box and origin vector.
+          class Setcachedevice2 < Operator
+            register_as "setcachedevice2", consumes: 10
+            attr_reader :w0x, :w0y, :llx, :lly, :urx, :ury, :w1x, :w1y, :vx, :vy
+
+            def initialize(w0x:, w0y:, llx:, lly:, urx:, ury:, w1x:, w1y:, vx:,
+vy:)
+              @w0x = w0x
+              @w0y = w0y
+              @llx = llx
+              @lly = lly
+              @urx = urx
+              @ury = ury
+              @w1x = w1x
+              @w1y = w1y
+              @vx = vx
+              @vy = vy
+              freeze
+            end
+
+            def self.from_operands(stack)
+              w0x, w0y, llx, lly, urx, ury, w1x, w1y, vx, vy =
+                Array.new(consumes) { stack.pop_number }.reverse
+              new(w0x: w0x, w0y: w0y, llx: llx, lly: lly, urx: urx, ury: ury,
+                  w1x: w1x, w1y: w1y, vx: vx, vy: vy)
+            end
+          end
+
+          class Glyphshow < Operator
+            register_as "glyphshow", consumes: 1
+            attr_reader :name
+
+            def initialize(name:)
+              @name = name
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(name: stack.pop)
+            end
+          end
+
+          # Both axes accept a displacement array or an encoded number string.
+          class DisplacementShow < Operator
+            attr_reader :text, :displacements
+
+            def initialize(text:, displacements:)
+              @text = text
+              @displacements = displacements
+              freeze
+            end
+
+            def self.from_operands(stack)
+              displacements = stack.pop
+              new(text: stack.pop, displacements: displacements)
+            end
+          end
+
+          class Xshow < DisplacementShow
+            register_as "xshow", consumes: 2
+          end
+
+          class Yshow < DisplacementShow
+            register_as "yshow", consumes: 2
+          end
+
+          class Cshow < Operator
+            register_as "cshow", consumes: 2
+            attr_reader :procedure, :text
+
+            def initialize(procedure:, text:)
+              @procedure = procedure
+              @text = text
+              freeze
+            end
+
+            def self.from_operands(stack)
+              text = stack.pop
+              new(procedure: stack.pop, text: text)
+            end
+          end
+
           # Renders +text+ at the current point using the current font.
           class Show < Operator
             register_as "show", consumes: 1, produces: 0

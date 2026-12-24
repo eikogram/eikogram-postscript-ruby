@@ -103,7 +103,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "mark" => 2,
         "null" => 1,
         "pdfmark" => 2,
-        "selectfont" => 1,
         "setcachedevice" => 1,
         "setpagedevice" => 1,
         "status" => 1,
