@@ -180,6 +180,16 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
     end
 
     %w[ustroke ustrokepath].each do |keyword|
+      it "keeps a calculated matrix above the path for #{keyword}" do
+        source = "42 false upath [1 0 0 1 2 3 add 0] #{keyword} setgray"
+        program = Eikogram::Postscript.parse(source)
+        op = program.body.grep(operators[keyword]).first
+        expect(op.matrix).to be(program.body.grep(lit::ArrayLiteral).first)
+        expect(op.matrix[6]).to be_a(operators["add"])
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(program.body.last.gray).to eq(42)
+      end
+
       it "keeps the computed path below a literal matrix for #{keyword}" do
         op = Eikogram::Postscript.parse(
           "false upath [1 0 0 1 0 0] #{keyword}",
@@ -273,6 +283,38 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
         expect(op.operand_values).to eq([other_path, userpath])
         expect(stack).to be_empty
       end
+    end
+
+    it "keeps point coordinates below a path and calculated matrix" do
+      source = "3 4 false upath [1 0 0 1 2 3 add 0] inustroke"
+      op = Eikogram::Postscript.parse(source).body.last
+      expect(op.point).to eq([3, 4])
+      expect(op.userpath.operator_keyword).to eq("upath")
+      expect(op.matrix[6]).to be_a(operators["add"])
+    end
+
+    it "keeps both paths below a matrix with chained calculations" do
+      source = "[] false upath [1 0 0 1 2 3 add 4 mul neg 0] inustroke"
+      program = Eikogram::Postscript.parse(source)
+      op = program.body.last
+      expect(op.probe).to be(program.body.first)
+      expect(op.userpath.operator_keyword).to eq("upath")
+      expect(op.matrix[8]).to be_a(operators["mul"])
+      expect(op.matrix[9]).to be_a(operators["neg"])
+    end
+
+    it "rejects a matrix calculation that needs operands outside the array" do
+      source = "false upath [1 add 0 0 1 0 0 0] ustroke"
+      op = Eikogram::Postscript.parse(source).body.last
+      expect(op.matrix).to be_nil
+      expect(op.userpath).to be_a(lit::ArrayLiteral)
+    end
+
+    it "keeps a six-token path with fewer than six numeric results" do
+      source = "false upath [1 0 0 1 2 add] ustroke"
+      op = Eikogram::Postscript.parse(source).body.last
+      expect(op.matrix).to be_nil
+      expect(op.userpath).to be_a(lit::ArrayLiteral)
     end
 
     it "recognizes a computed path and matrix after point coordinates" do

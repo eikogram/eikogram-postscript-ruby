@@ -49,7 +49,14 @@ module Eikogram
           # optional trailing matrix is a six-number array that sits on top
           # of a user path.
           module UserPathOperands
-            NUMERIC = [Numeric, Literals::Number].freeze
+            ARITHMETIC = [
+              Arithmetic::Add, Arithmetic::Sub, Arithmetic::Mul, Arithmetic::Div,
+              Arithmetic::Idiv, Arithmetic::Mod, Arithmetic::Neg, Arithmetic::Abs,
+              Arithmetic::Ceiling, Arithmetic::Floor, Arithmetic::Round,
+              Arithmetic::Truncate, Arithmetic::Sqrt, Arithmetic::Atan,
+              Arithmetic::Cos, Arithmetic::Sin, Arithmetic::Ln, Arithmetic::Log,
+              Arithmetic::Exp
+            ].freeze
             SEQUENCE = [Literals::ArrayLiteral, Literals::StringLiteral,
                         Literals::HexLiteral, Literals::Procedure].freeze
 
@@ -62,9 +69,28 @@ module Eikogram
             def self.matrix?(value)
               return value.operator_keyword == "matrix" if value.is_a?(Computed)
 
-              value.is_a?(Literals::ArrayLiteral) && value.length == 6 &&
-                value.all? { |e| NUMERIC.any? { |k| e.is_a?(k) } }
+              value.is_a?(Literals::ArrayLiteral) && numeric_count(value) == 6
             end
+
+            # Arrays retain the expression tokens. Count numeric results
+            # without evaluating the arithmetic or changing the source array.
+            def self.numeric_count(array)
+              depth = 0
+              array.each do |entry|
+                case entry
+                when Numeric, Literals::Number
+                  depth += 1
+                when *ARITHMETIC
+                  return if depth < entry.class.consumes
+
+                  depth += entry.class.produces - entry.class.consumes
+                else
+                  return
+                end
+              end
+              depth
+            end
+            private_class_method :numeric_count
 
             # Pops "x y" and returns [x, y].
             def self.pop_point(stack)
