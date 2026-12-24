@@ -43,17 +43,6 @@ RSpec.describe "PostScript canonical bytes" do
     golden = File.join(golden_dir, "#{name.tr('/', '_')}.sha256")
 
     describe name do
-      before do
-        skip "#{name} does not parse" unless parses?(path)
-      end
-
-      def parses?(path)
-        canonical(path)
-        true
-      rescue Eikogram::Postscript::Error
-        false
-      end
-
       it "matches the golden SHA-256" do
         digest = Digest::SHA256.hexdigest(canonical(path))
         if update
