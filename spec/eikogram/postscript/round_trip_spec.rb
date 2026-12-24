@@ -559,6 +559,55 @@ RSpec.describe "postscript round-trip property" do
     end
   end
 
+  context "with noncanonical numbers in the trailer" do
+    let(:declarations) do
+      <<~PS
+        %%BoundingBox: (atend)
+        %%HiResBoundingBox: (atend)
+        %%Pages: (atend)
+      PS
+    end
+
+    let(:body) do
+      <<~PS
+        showpage
+        %%Trailer
+        %%BoundingBox: 0.0 0.0 10.0 10.0
+        %%HiResBoundingBox: -0.0 +0 1.234567e1 10.50
+        %%Pages: 002 01
+        %%EOF
+      PS
+    end
+
+    it "preserves the deferred headers and original numeric spelling" do
+      source = "#{declarations}%%EndComments\n#{body}"
+      program = Eikogram::Postscript.parse(source)
+      output = Eikogram::Postscript.serialize(program)
+      header, serialized_body = output.split("%%EndComments\n", 2)
+
+      expect(program.header.to_h).to include(
+        bounding_box: [0, 0, 10, 10],
+        hires_bounding_box: [0, 0, 12.34567, 10.5],
+        page_count: 2, pages: 1
+      )
+      expect(header.lines.grep(/^%%(?:BoundingBox|HiResBoundingBox|Pages):/))
+        .to eq(declarations.lines)
+      expect(serialized_body).to eq(body)
+      expect(Eikogram::Postscript.serialize(Eikogram::Postscript.parse(output)))
+        .to eq(output)
+    end
+  end
+
+  it "writes an edited page count even if a pre-trailer marker matches it" do
+    source = "%%Pages: (atend)\n%%EndComments\n%%Pages: 3\n" \
+             "showpage\n%%Trailer\n%%Pages: 2\n"
+    program = Eikogram::Postscript.parse(source)
+    edited = program.with(header: program.header.with(page_count: 3))
+    header = Eikogram::Postscript.serialize(edited).split("%%EndComments\n").first
+
+    expect(header.lines.grep(/^%%Pages:/)).to eq(["%%Pages: 3\n"])
+  end
+
   it "round-trips DSC markers beside their array instead of as operands" do
     source = "[\n%%BeginSetup\n%%+ more\n1\n%%EndSetup\n] pop\nshowpage\n"
     serialized = Eikogram::Postscript.serialize(Eikogram::Postscript.parse(source))

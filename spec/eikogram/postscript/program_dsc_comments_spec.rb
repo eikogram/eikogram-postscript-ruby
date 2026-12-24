@@ -37,20 +37,44 @@ RSpec.describe Eikogram::Postscript::Model::Program, "#dsc_comments" do # ruboco
         %%Pages: 1
         %%DocumentNeededResources: font Helvetica
         %%+ font Times-Roman
+        %%Vendor: first
         %%EndComments
         %%Page: 1 1
         {
         %%Page: inside 1
+        %%Vendor: second
         }
+        %%BeginFeature: *Duplex True
+        %%EndFeature
+        %%PrivateFlag
         %%Trailer
         %% EOF
       PS
     end
 
+    let(:recognised_lines) do
+      {
+        "BoundingBox" => "0 0 10 10", "HiResBoundingBox" => "0 0 9.5 9.5",
+        "Title" => "t", "Creator" => "c", "CreationDate" => "d",
+        "Pages" => "1", "LanguageLevel" => "2",
+        "DocumentFonts" => "Helvetica",
+        "DocumentNeededResources" => "font Courier",
+        "DocumentProcessColors" => "Cyan",
+        "DocumentCustomColors" => "(Spot Red)",
+        "EndComments" => nil, "BeginProlog" => nil, "EndProlog" => nil,
+        "BeginSetup" => nil, "BeginResource" => "font Courier",
+        "EndResource" => nil, "BeginFont" => "Helvetica", "EndFont" => nil,
+        "EndSetup" => nil, "Page" => "one 1", "BeginPageSetup" => nil,
+        "EndPageSetup" => nil, "BeginDocument" => "inset.eps",
+        "EndDocument" => nil, "PageTrailer" => nil, "Trailer" => nil,
+        "EOF" => nil
+      }
+    end
+
     it "counts unknown keywords, not recognised ones or continuations" do
       program = Eikogram::Postscript::Source.parse(mixed_source)
       expect(program.unknown_dsc_keywords).to eq(
-        "DocumentNeededResources" => 1, "Page" => 2, "Trailer" => 1,
+        "Vendor" => 2, "PrivateFlag" => 1,
       )
     end
 
@@ -59,20 +83,14 @@ RSpec.describe Eikogram::Postscript::Model::Program, "#dsc_comments" do # ruboco
       expect(program.unknown_dsc_keywords).to eq({})
     end
 
-    it "is a frozen list whose keywords the builder never leaves in custom" do
-      lines = {
-        "BoundingBox" => "0 0 10 10", "HiResBoundingBox" => "0 0 9.5 9.5",
-        "Title" => "t", "Creator" => "c", "CreationDate" => "d",
-        "Pages" => "1", "LanguageLevel" => "2",
-        "EndComments" => nil, "EOF" => nil
-      }
-      source = lines.map do |key, value|
+    it "lists the structured header fields, pages and section markers" do
+      source = recognised_lines.map do |key, value|
         value ? "%%#{key}: #{value}\n" : "%%#{key}\n"
       end.join
       program = Eikogram::Postscript::Source.parse(source)
 
       expect(recognised).to be_frozen
-      expect(recognised).to match_array(lines.keys)
+      expect(recognised).to match_array(recognised_lines.keys)
       expect(program.header.custom).to be_empty
       expect(program.unknown_dsc_keywords).to be_empty
     end

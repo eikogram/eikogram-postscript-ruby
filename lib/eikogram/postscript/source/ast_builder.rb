@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../deferred_dsc"
+
 module Eikogram
   module Postscript
     module Source
@@ -13,17 +15,12 @@ module Eikogram
         MAX_PROC_DEPTH = 64
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
-        # Trailer forms that resolve an (atend) header field; anything else
-        # stays a plain body marker.
-        TRAILER_VALUE = /\A(?:(?:HiRes)?BoundingBox:\s*(?:-?[\d.eE+-]+\s+){3}-?[\d.eE+-]+|
-                           Pages:\s*\d+(?:\s+\d+)?)\z/x
 
         def initialize(tokens, in_body: false, depth: 0)
           @tokens = tokens
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
           @last_document_token = tokens.last unless in_body
-          @atend = []
           @stack = OperandStack.new
           @body = []
           @dsc_comments = []
@@ -39,6 +36,9 @@ module Eikogram
         def build
           Model::Operators.load_all!
           consume_until(tokens.length)
+          DeferredDsc.resolve(@header.comments, @body).each_value do |fields|
+            @header = @header.with(**fields)
+          end
           Model::Program.new(header: @header, body: @body,
                              dsc_comments: @dsc_comments)
         end
@@ -304,7 +304,7 @@ module Eikogram
           # Stop at invalid encoding; apply_dsc reports it as a SyntaxError.
           tokens.find do |token|
             token.type != :dsc || !token.value.valid_encoding? ||
-              token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
+              token.value.strip.match?(/\A(?:(?:EndComments|EOF|Trailer)\z|BeginDocument:)/)
           end
         end
 
@@ -336,18 +336,7 @@ module Eikogram
             apply_header_comment(token.value.strip)
           else
             apply_body_comment(token.value, collected)
-            apply_trailer_value(token.value.strip)
           end
-        end
-
-        # A trailer value overrides a header field declared as (atend).
-        def apply_trailer_value(text)
-          keyword, _, value = text.partition(":")
-          keyword = keyword.strip
-          return unless @atend.include?(keyword) && text.match?(TRAILER_VALUE)
-
-          apply_dsc_header(text, keyword, value.strip)
-          @atend.delete(keyword)
         end
 
         def apply_header_comment(text)
@@ -379,7 +368,7 @@ module Eikogram
         def body_marker_class(keyword)
           case keyword
           when "Page" then Model::Program::Page
-          when *Model::Program::Section::KEYWORDS, /\A(?:Begin|End)/
+          when *Model::Program::Section::KEYWORDS, Model::Program::Section::BOUNDARY
             Model::Program::Section
           else Model::Program::DSCMarker
           end
@@ -428,29 +417,20 @@ module Eikogram
         end
 
         def apply_dsc_header(text, keyword, value)
+          if (fields = DeferredDsc.numeric_fields(text))
+            @header = @header.with(**fields)
+            return
+          end
+
           case text
-          when /\ABoundingBox:\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\z/
-            @header = @header.with(bounding_box: [
-                                     ::Regexp.last_match(1).to_f, ::Regexp.last_match(2).to_f,
-                                     ::Regexp.last_match(3).to_f, ::Regexp.last_match(4).to_f
-                                   ])
-          when /\AHiResBoundingBox:\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\z/
-            @header = @header.with(hires_bounding_box: [
-                                     ::Regexp.last_match(1).to_f, ::Regexp.last_match(2).to_f,
-                                     ::Regexp.last_match(3).to_f, ::Regexp.last_match(4).to_f
-                                   ])
           when /\A(?:Title|Creator|CreationDate):/
             @dsc_target = Model::Program::Header::TEXT_FIELDS.fetch(keyword)
             @header = @header.with(@dsc_target => value)
-          when /\APages:\s*(\d+)(?:\s+(\d+))?\z/
-            @header = @header.with(page_count: ::Regexp.last_match(1).to_i,
-                                   pages: ::Regexp.last_match(2)&.to_i)
           when /\ALanguageLevel:\s*(\d+)\z/
             @header = @header.with(language_level: ::Regexp.last_match(1).to_i)
           when ATEND_HEADER
             # Deferred to the trailer, whose value then sets the field. The
             # comment stays so the serializer can write the (atend) form back.
-            @atend << keyword
             @header = @header.with(comments: @header.comments + [[keyword, value]])
           else
             @dsc_target = @header.comments.length unless value.nil?

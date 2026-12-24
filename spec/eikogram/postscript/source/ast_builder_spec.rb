@@ -139,6 +139,57 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     expect(program.header.custom).to be_empty
   end
 
+  context "with deferred fields and nested documents" do
+    let(:source) do
+      <<~PS
+        %%BoundingBox: (atend)
+        %%HiResBoundingBox: (atend)
+        %%Pages: (atend)
+        %%EndComments
+        %%BeginDocument: inset.eps
+        %%BoundingBox: 0 0 20 20
+        %%BeginDocument: nested.eps
+        %%Trailer
+        %%Pages: 8
+        %%EndDocument
+        %%Trailer
+        %%HiResBoundingBox: 0 0 19.5 20
+        %%EOF
+        %%EndDocument
+        %%PageTrailer
+        %%Pages: 9
+        showpage
+      PS
+    end
+
+    it "resolves deferred fields only after the outer document's Trailer" do
+      program = parse(source + <<~PS)
+        %%Trailer
+        %%BoundingBox: 0 0 100 200
+        %%HiResBoundingBox: 0 0 99.5 200
+        %%Pages: 2 1
+        %%EOF
+      PS
+
+      expect(program.header.to_h).to include(
+        bounding_box: [0, 0, 100, 200], hires_bounding_box: [0, 0, 99.5, 200],
+        page_count: 2, pages: 1
+      )
+    end
+
+    it "ignores body values when the outer trailer is missing" do
+      expect(parse(source).header.to_h).to include(
+        bounding_box: nil, hires_bounding_box: nil, page_count: nil,
+      )
+    end
+
+    it "keeps embedded values out of a header without EndComments" do
+      program = parse(source.sub("%%EndComments\n", ""))
+      expect(program.header.bounding_box).to be_nil
+      expect(program.header.page_count).to be_nil
+    end
+  end
+
   it "captures HiResBoundingBox when present" do
     program = parse("%%HiResBoundingBox: 0.0 0.0 99.5 99.5\n")
     expect(program.header.hires_bounding_box).to eq([0.0, 0.0, 99.5, 99.5])

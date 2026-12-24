@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "deferred_dsc"
+
 module Eikogram
   module Postscript
     # Model::Program -> PostScript source text. Walks the program's
@@ -68,7 +70,7 @@ module Eikogram
         emit_dsc_text(buffer, "Creator", header_creator)
         %w[BoundingBox HiResBoundingBox].each do |keyword|
           value = typed_dsc_value(keyword)
-          buffer << "%%#{keyword}: #{value}\n" if value && !deferred_to_trailer?(keyword)
+          buffer << "%%#{keyword}: #{value}\n" if value
         end
         Model::Program::Header::TEXT_FIELDS.each do |keyword, field|
           next if field == :creator
@@ -77,7 +79,7 @@ module Eikogram
           emit_dsc_text(buffer, keyword, value) if value
         end
         pages = typed_dsc_value("Pages")
-        buffer << "%%Pages: #{pages}\n" if pages && !deferred_to_trailer?("Pages")
+        buffer << "%%Pages: #{pages}\n" if pages
         buffer << "%%LanguageLevel: #{program.header.language_level || DEFAULT_LANGUAGE_LEVEL}\n"
         emit_header_comments(buffer)
         buffer << "%%EndComments\n"
@@ -158,8 +160,10 @@ module Eikogram
       end
       private :resolved_dsc_value?
 
-      # The typed header value as the serializer writes it, or nil.
+      # Only format values that will be written in the header.
       def typed_dsc_value(keyword)
+        return if deferred_to_trailer?(keyword)
+
         header = program.header
         case keyword
         when "Pages"
@@ -171,16 +175,11 @@ module Eikogram
       end
       private :typed_dsc_value
 
-      # The header declared "(atend)" and a body marker (the trailer) still
-      # carries the typed value, so the header keeps the deferred form.
+      # Compare the parsed numbers before FormatNumber rounds or normalizes them.
       def deferred_to_trailer?(keyword)
-        return false unless program.header.comments.include?([keyword, "(atend)"])
-
-        value = typed_dsc_value(keyword)
-        !value.nil? && program.body.any? do |node|
-          node.is_a?(Model::Program::DSCMarker) && node.keyword == keyword &&
-            node.value&.split&.join(" ") == value
-        end
+        @trailer_values ||= DeferredDsc.resolve(program.header.comments, program.body)
+        fields = @trailer_values[keyword]
+        fields&.all? { |field, value| program.header.public_send(field) == value }
       end
       private :deferred_to_trailer?
 
