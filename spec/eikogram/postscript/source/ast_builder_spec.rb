@@ -298,6 +298,14 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     expect(op.y).to eq(20)
   end
 
+  it "reports an overflowing real used as an index as a syntax error" do
+    expect { parse("1e999 index") }.to raise_error(Eikogram::Postscript::SyntaxError)
+  end
+
+  it "reports an integer outside the operand float range inside a procedure" do
+    expect { parse("{ #{'9' * 400} 1 roll }") }.to raise_error(Eikogram::Postscript::SyntaxError)
+  end
+
   it "builds Setrgbcolor from operands" do
     program = parse("1 0 0 setrgbcolor\n")
     op = program.body.last
