@@ -122,6 +122,24 @@ Status labels used below:
 |Implemented
 
 |Locale independence
-|Output is identical under `LC_ALL=de_DE.UTF-8` and `LC_ALL=C`.
+|Output is identical under `LC_ALL=de_DE.UTF-8` and `LC_ALL=C`, and does not
+ change with `Encoding.default_external` / `Encoding.default_internal`.
+|Implemented
+
+|Line endings
+|`\n` only, one statement per line; no time, locale or environment input.
 |Implemented
 |===
+
+== Golden bytes and fuzzing
+
+`spec/eikogram/postscript/canonical_bytes_spec.rb` serializes each `.ps`/`.eps`
+fixture under `spec/fixtures/fonts` and `spec/fixtures/eps2svg` (creator
+`Canonical`) and compares the SHA-256 with the golden file in
+`spec/fixtures/canonical/`. After an intended format change, regenerate them
+with `UPDATE_CANONICAL=1 bundle exec rspec
+spec/eikogram/postscript/canonical_bytes_spec.rb` and review the diff.
+
+`spec/eikogram/postscript/fuzz/round_trip_fuzz_spec.rb` checks the idempotence
+rule on generated programs (`PS_FUZZ_COUNT` sets the count), and the `fuzz`
+workflow runs it when the serializer or `FormatNumber` change.
