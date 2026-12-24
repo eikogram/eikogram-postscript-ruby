@@ -415,6 +415,108 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(encoding.glyph_names("ABC")).to eq(%w[Alpha .notdef .notdef])
   end
 
+  it "shares puts through aliases but keeps copied arrays independent" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /Alias Local def
+      /Separate Alias 256 array copy def
+      Local 65 /Alpha put
+      Alias 66 /Beta put
+      /A << /Encoding Alias >> definefont pop
+      /B << /Encoding Local >> definefont pop
+      /C << /Encoding Separate >> definefont pop
+    PS
+    encodings = inventory(source).map { |entry| entry[:encoding] }
+    expect(encodings.map { |encoding| encoding.glyph_names("AB") })
+      .to eq([%w[Alpha Beta], %w[Alpha Beta], %w[A B]])
+  end
+
+  it "keeps a font dictionary's array when its original name is rebound" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /F << /Encoding Local >> def
+      /Alias Local def
+      /Local ISOLatin1Encoding def
+      Alias 65 /Alpha put
+      /A F definefont pop
+      /B << /Encoding Local >> definefont pop
+    PS
+    custom = standard.with_overrides(65 => "Alpha")
+    expect(inventory(source)).to eq([font("A", :embedded, encoding: custom),
+                                     font("B", :embedded, encoding: latin1)])
+  end
+
+  it "updates a registered font when an alias is written later" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /A << /Encoding Local >> definefont pop
+      /Alias Local def
+      Alias 65 /Alpha put
+    PS
+    encoding = inventory(source).first.fetch(:encoding)
+    expect(encoding.glyph_names("A")).to eq(["Alpha"])
+    expect(encoding).to be_frozen
+  end
+
+  ["64 1 add /Alpha", "32 dup add /Alpha", "65 (Alpha) cvn",
+   "65 [/Alpha] 0 get"].each do |args|
+    it "invalidates the target and its aliases for a computed put (#{args})" do
+      source = <<~PS
+        /Encoding StandardEncoding 256 array copy def
+        /Alias Encoding def
+        /Other Encoding 256 array copy def
+        Encoding #{args} put
+        /A << /Encoding Encoding >> definefont pop
+        /B << /Encoding Alias >> definefont pop
+        /C << /Encoding Other >> definefont pop
+      PS
+      expected = [font("A", :embedded), font("B", :embedded),
+                  font("C", :embedded, encoding: standard)]
+      expect(inventory(source)).to eq(expected)
+    end
+  end
+
+  it "does not invalidate the source of a computed write to a copy" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /Copy Local 256 array copy dup 65 (Alpha) cvn put def
+      /A << /Encoding Copy >> definefont pop
+      /B << /Encoding Local >> definefont pop
+    PS
+    expected = [font("A", :embedded), font("B", :embedded, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "carries named encodings from the prolog across DSC font boundaries" do
+    source = <<~PS
+      /MyEncoding ISOLatin1Encoding def
+      %%BeginResource: font A
+      /FontType 1 def /Encoding MyEncoding def
+      %%EndResource
+      %%BeginFont: B
+      10 dict begin /Encoding MyEncoding def currentdict end
+      %%EndFont
+    PS
+    expected = [font("A", :embedded, font_type: 1, encoding: latin1),
+                font("B", :embedded, encoding: latin1)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps resource fields and local definitions out of later resources" do
+    source = <<~PS
+      %%BeginResource: font A
+      /FontType 1 def /Encoding StandardEncoding def
+      10 dict begin /Local ISOLatin1Encoding def end
+      %%EndResource
+      %%BeginResource: font B
+      %%EndResource
+      /C << /Encoding Local >> definefont pop
+    PS
+    expected = [font("A", :embedded, font_type: 1, encoding: standard),
+                font("B", :embedded), font("C", :embedded)]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "leaves computed, malformed and out-of-range encodings unresolved" do
     source = <<~PS
       /A << /Encoding makeEncoding >> definefont pop
