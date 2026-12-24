@@ -78,6 +78,21 @@ RSpec.describe Eikogram::Postscript::Model::Program, "#dsc_comments" do # ruboco
       )
     end
 
+    it "counts only keywords that start immediately after %%" do
+      program = Eikogram::Postscript::Source.parse(<<~PS)
+        %!PS-Adobe-3.0
+        %% x y w h highlight
+        %% ------
+        %%Foo:bar
+        %%EndComments
+        %% hello world
+        %%\tTabbed: comment
+        showpage
+      PS
+
+      expect(program.unknown_dsc_keywords).to eq("Foo" => 1)
+    end
+
     it "excludes continuations without a space in the header and body" do
       source = "%%Title: t\n%%+more\n%%EndComments\n" \
                "%%Orientation: Portrait\n%%+font\nshowpage\n"

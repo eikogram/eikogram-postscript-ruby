@@ -59,12 +59,12 @@ module Eikogram
           counts
         end
 
-        # Count unrecognised keywords without "%%" or ":". Continuations
-        # belong to their preceding comment and are not counted separately.
+        # A DSC keyword starts immediately after "%%". Continuations belong
+        # to their preceding comment and are not counted separately.
         def unknown_dsc_keywords
           counts = Hash.new(0)
           dsc_comments.each do |comment|
-            keyword = comment.text.delete_prefix("%%").strip[/\A[^:\s]+/]
+            keyword = comment.text[/\A%%([^:\s]+)/, 1]
             next if keyword.nil? || keyword.start_with?("+")
             next if RECOGNISED_DSC_KEYWORDS.include?(keyword)
             next if Section::BOUNDARY.match?(keyword)
