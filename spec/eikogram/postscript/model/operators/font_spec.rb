@@ -60,6 +60,15 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Font do
   end
 
   describe "::Composefont" do
+    it "retains independent names around executable array elements" do
+      program = Eikogram::Postscript.parse(<<~PS)
+        /Composite /Map [ /First boundChild /Second exch pop ] composefont
+      PS
+      op = program.body.last
+
+      expect(op.direct_cid_fonts.map(&:value)).to eq(%w[First Second])
+    end
+
     it "keeps the composite name, CMap and ordered CIDFont list" do
       children = %w[First Second]
       stack.push("Composite").push("Identity-H").push(children)

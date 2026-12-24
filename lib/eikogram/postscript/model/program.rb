@@ -48,8 +48,8 @@ module Eikogram
         # of first use or definition. Procedure bodies are inspected as stored.
         def font_resources
           resources = []
-          each_stored_node do |node|
-            font_operands(node) do |operand, category|
+          each_stored_node do |node, siblings, index|
+            font_operands(node, siblings, index) do |operand, category|
               name = resource_name(operand)
               next unless name
 
@@ -74,11 +74,16 @@ module Eikogram
         private
 
         def each_stored_node
-          pending = body.reverse
+          pending = [[body, 0]]
           until pending.empty?
-            node = pending.pop
-            yield node
-            stored_children(node).reverse_each { |child| pending << child }
+            siblings, index = pending.pop
+            next if index == siblings.length
+
+            node = siblings[index]
+            yield node, siblings, index
+            pending << [siblings, index + 1]
+            children = stored_children(node)
+            pending << [children, 0] unless children.empty?
           end
         end
 
@@ -99,11 +104,25 @@ module Eikogram
           end
         end
 
-        def font_operands(node)
+        # A dictionary referenced by a bare name pushes no parse-time value.
+        # exch replaces both operands with Computed. In either spelling the
+        # registration name is explicit in the same sequence as definefont.
+        def font_name(node, siblings, index)
+          return node.name unless node.is_a?(Operators::Font::Definefont)
+          return node.name if index < 2
+
+          case siblings[index - 1]
+          when UnknownOperator, Operators::Stack::Exch
+            siblings[index - 2]
+          else node.name
+          end
+        end
+
+        def font_operands(node, siblings, index)
           case node
           when Operators::Font::Findfont, Operators::Font::Selectfont,
                Operators::Font::Definefont
-            yield node.name, "Font"
+            yield font_name(node, siblings, index), "Font"
           when Operators::Font::Findresource, Operators::Font::Defineresource
             category = resource_name(node.category)
             return unless %w[Font CIDFont CMap].include?(category)

@@ -101,6 +101,47 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(program.unknown_operators).to be_empty
       end
 
+      it "uses the registration name with a bound font dictionary" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /F << /FontType 3 >> def
+          /Unrelated /Registered F definefont pop pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Registered", category: "Font" }],
+        )
+      end
+
+      it "keeps an explicit name exchanged with a font dictionary" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /setup { << /FontType 42 >> /Inline exch definefont pop } def
+          10 dict begin /FontType 3 def currentdict end
+          /Built exch definefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Inline", category: "Font" },
+           { name: "Built", category: "Font" }],
+        )
+      end
+
+      it "keeps direct CIDFonts alongside computed descendants and lookups" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /Composite /Map [
+            /First /Discard pop /Binding load /Child /CIDFont findresource
+            /Last dup pop
+          ] composefont
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to contain_exactly(
+          { name: "Composite", category: "Font" },
+          { name: "Map", category: "CMap" },
+          { name: "First", category: "CIDFont" },
+          { name: "Child", category: "CIDFont" },
+          { name: "Last", category: "CIDFont" },
+        )
+      end
+
       it "keeps non-font resource operators out of the font list" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Other /ProcSet findresource pop

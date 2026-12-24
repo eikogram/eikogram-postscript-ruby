@@ -120,8 +120,9 @@ module Eikogram
               new(name: stack.pop, cmap: cmap, cid_fonts: cid_fonts)
             end
 
-            # Resource lookups and direct names can share one array. Exclude
-            # the exact operands of each lookup, including the /CIDFont token.
+            # An array can mix direct names, lookups and computed descendants.
+            # Keep placeholders for computed results so later operators consume
+            # the right entries without evaluating the PostScript.
             def direct_cid_fonts
               case cid_fonts
               when Array, Literals::ArrayLiteral
@@ -133,16 +134,24 @@ module Eikogram
             private
 
             def unconsumed_names
-              names = {}.compare_by_identity
+              values = []
               cid_fonts.each do |item|
                 case item
-                when Findresource, Defineresource
-                  item.operand_values.each { |operand| names.delete(operand) }
-                when Operator then return []
-                else names[item] = true
+                when Stack::Dup then values << values.last
+                when Stack::Exch then values.concat(values.pop(2).reverse)
+                when Operator then apply_stack_effect(values, item)
+                else values << item
                 end
               end
-              names.keys
+              values.compact
+            end
+
+            def apply_stack_effect(values, operator)
+              # A bare dictionary name can supply a descendant at runtime.
+              return values << nil if operator.is_a?(UnknownOperator)
+
+              values.pop(operator.class.consumes.to_i)
+              operator.class.produces.to_i.times { values << nil }
             end
           end
 
