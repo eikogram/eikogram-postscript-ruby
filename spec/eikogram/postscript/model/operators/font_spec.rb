@@ -66,9 +66,14 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Font do
                                   ury: 6, w1x: 7, w1y: 8, vx: 9, vy: 10)
   end
 
-  it "reads the encoding index" do
-    op = Eikogram::Postscript.parse("2 findencoding").body.last
-    expect(op.index).to eq(2)
+  { "/StandardEncoding" => "StandardEncoding",
+    "/ISOLatin1Encoding" => "ISOLatin1Encoding",
+    "(x)" => "x" }.each do |operand, key|
+    it "preserves the findencoding key for #{operand}" do
+      op = Eikogram::Postscript.parse("#{operand} findencoding").body.last
+      expect(op).to be_a(described_class::Findencoding)
+      expect(op.key.value).to eq(key)
+    end
   end
 
   describe "::Findfont" do

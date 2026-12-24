@@ -82,15 +82,15 @@ module Eikogram
 
           class Findencoding < Operator
             register_as "findencoding", consumes: 1, produces: 1
-            attr_reader :index
+            attr_reader :key
 
-            def initialize(index:)
-              @index = index
+            def initialize(key:)
+              @key = key
               freeze
             end
 
             def self.from_operands(stack)
-              new(index: stack.pop_number.to_i)
+              new(key: stack.pop)
             end
           end
 
