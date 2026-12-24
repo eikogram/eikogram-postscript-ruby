@@ -5,6 +5,8 @@ module Eikogram
     # Model::Program -> PostScript source text. Walks the program's
     # header (DSC comments) and body (Model records), emitting each as
     # PS source. Used by the SVG -> PS direction and by tests.
+    # Canonical dictionary order is source (insertion) order for both
+    # statement-level and inline dictionaries.
     #
     # OCP: adding serialization for a new operator class means adding
     # one +emit_<keyword>+ method (or falling through to the default
@@ -31,7 +33,7 @@ module Eikogram
       end
 
       def call
-        buffer = String.new(capacity: 4096)
+        buffer = String.new(capacity: 4096, encoding: Encoding::BINARY)
         emit_header(buffer)
         eof = closing_eof
         showpage = !body_has_showpage?
@@ -40,7 +42,8 @@ module Eikogram
           buffer << "showpage\n" if showpage
           buffer << "%%EOF\n"
         end
-        buffer
+        # Appending a non-ASCII DSC field can give the buffer its encoding.
+        buffer.force_encoding(Encoding::BINARY)
       end
 
       def closing_eof
