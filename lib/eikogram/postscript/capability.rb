@@ -8,13 +8,18 @@ module Eikogram
     # or by feature name, from capability/ledger.yml. Same shape as
     # Emf::Capability in emf-ruby.
     #
-    #   Eikogram::Postscript::Capability.lookup(:operators, "eofill", :svg)
+    #   Eikogram::Postscript::Capability.lookup(:eofill, :svg)
     #   # => {"status" => "approximate", "reason" => "...", "source" => "..."}
-    #   Eikogram::Postscript::Capability.lookup(:features, "multiple_pages",
-    #                                           :raster)
+    #   Eikogram::Postscript::Capability.lookup(:multiple_pages, :raster,
+    #                                           group: :features)
     #
     # A name the ledger does not list looks up as nil. Loading validates the
-    # whole ledger and raises ArgumentError on the first bad entry.
+    # whole ledger and raises ArgumentError on the first bad entry, or when
+    # a vocabulary keyword (Model::Vocabulary.keywords) has no operators
+    # entry.
+    #
+    # GLOBAL READ-ONLY: the loaded ledger is deep-frozen with
+    # Ractor.make_shareable, so every Ractor can read it.
     class Capability
       PATH = File.expand_path("capability/ledger.yml", __dir__).freeze
       GROUPS = %w[operators features].freeze
@@ -28,18 +33,25 @@ module Eikogram
       # Psych 3.3.0.
       def self.load(path = PATH)
         source = File.read(path, encoding: "bom|utf-8")
-        new(YAML.safe_load(source, permitted_classes: [], aliases: false))
+        data = YAML.safe_load(source, permitted_classes: [], aliases: false)
+        new(data).tap(&:validate_vocabulary)
       rescue Psych::Exception => e
         raise ArgumentError, "invalid capability ledger: #{e.message}"
       end
 
-      # The shipped ledger, loaded once.
+      # The shipped ledger, loaded once and shared. Only the main Ractor can
+      # set a class ivar, so a worker Ractor that arrives first loads its
+      # own, equally frozen copy.
       def self.default
-        @default ||= load
+        ledger = @default
+        return ledger if ledger
+        return load unless Ractor.main?
+
+        @default = load
       end
 
-      def self.lookup(group, name, target)
-        default.lookup(group, name, target)
+      def self.lookup(name, target, group: :operators)
+        default.lookup(name, target, group: group)
       end
 
       def initialize(data)
@@ -50,13 +62,22 @@ module Eikogram
         end
 
         @entries.each { |group, entries| validate_group(group, entries) }
-        @entries.freeze
-        freeze
+        Ractor.make_shareable(self)
       end
       private_class_method :new
 
-      def lookup(group, name, target)
+      def lookup(name, target, group: :operators)
         @entries.fetch(group.to_s).dig(name.to_s, target.to_s)
+      end
+
+      # Raises ArgumentError naming the vocabulary keywords that have no
+      # operators entry.
+      def validate_vocabulary(keywords = Model::Vocabulary.keywords)
+        missing = keywords - @entries.fetch("operators").keys
+        return if missing.empty?
+
+        raise ArgumentError, "operators: no svg and raster entries for " \
+                             "#{missing.join(', ')}"
       end
 
       # Listed names of +group+, sorted.
@@ -74,7 +95,6 @@ module Eikogram
         entries.each do |name, entry|
           validate_entry("#{group}.#{name}", name, entry)
         end
-        entries.freeze
       end
 
       def validate_entry(label, name, entry)
@@ -84,10 +104,8 @@ module Eikogram
 
         entry.each do |target, result|
           validate_result("#{label}.#{target}", result)
-          result.each_value(&:freeze).freeze
         end
         validate_raster(label, entry.fetch("svg"), entry.fetch("raster"))
-        entry.freeze
       end
 
       def validate_result(label, result)
