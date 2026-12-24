@@ -52,7 +52,7 @@ module Eikogram
           def table
             table = @table
             return table if table
-            return context_table unless Ractor.main?
+            return context_table unless Eikogram::Postscript.main_ractor?
 
             @table = build_table
           end

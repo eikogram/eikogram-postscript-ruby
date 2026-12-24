@@ -4,6 +4,17 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+* The main-Ractor check no longer calls `Ractor.main?`, which only exists from
+  Ruby 3.4, so `validate` and the rest of the library run on Ruby 3.3 again.
+
+### Changed
+
+* `Serializer` now writes a top-level unknown operator as its keyword instead
+  of the comment `% unhandled operator: <name>`, so parse→serialize no longer
+  drops unmodeled operators and round-trips are stable (output change).
+
 ### Added
 
 * `Eikogram::Postscript::Model::Program#unknown_operators` — operators outside the

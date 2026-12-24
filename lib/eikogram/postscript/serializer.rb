@@ -11,7 +11,7 @@ module Eikogram
     # keyword+operands emitter). No switch edits.
     class Serializer
       DEFAULT_LANGUAGE_LEVEL = 3
-      DEFAULT_CREATOR = "Eikogram::Postscript #{::Eikogram::Postscript::VERSION}".freeze
+      DEFAULT_CREATOR = "Eikogram::Postscript"
 
       def self.call(program, eps: false, creator: DEFAULT_CREATOR, **_options)
         new(program, eps: eps, creator: creator).call
@@ -112,7 +112,7 @@ module Eikogram
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
-          buffer << "% unhandled operator: #{statement.keyword}\n"
+          buffer << statement.keyword << "\n"
         when Model::InvokeProcedure
           buffer << statement.name << "\n"
         end

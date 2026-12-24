@@ -48,6 +48,8 @@ RSpec.describe "PostScript canonical serialization" do
       "a(b)c" => "(a\\(b\\)c)",
       "back\\slash" => "(back\\\\slash)",
       "l1\nl2\r\tend" => "(l1\\nl2\\r\\tend)",
+      "caf\xE9".b => "(caf\\351)",
+      "\x00\x7F" => "(\\000\\177)",
     }.each do |input, bytes|
       it "escapes #{input.inspect}" do
         expect(serializer.escape_string(input)).to eq(bytes)
@@ -82,11 +84,38 @@ RSpec.describe "PostScript canonical serialization" do
       )
     end
 
-    it "uses the gem name and version as the default creator" do
+    it "uses the gem name, without a version, as the default creator" do
       out = Eikogram::Postscript.serialize(Eikogram::Postscript.parse(""))
-      expect(out.lines[1]).to eq(
-        "%%Creator: Eikogram::Postscript #{Eikogram::Postscript::VERSION}\n",
-      )
+      expect(out.lines[1]).to eq("%%Creator: Eikogram::Postscript\n")
+    end
+
+    it "is byte-identical whatever VERSION is" do
+      program = Eikogram::Postscript.parse("1 2 moveto\n")
+      before = Eikogram::Postscript.serialize(program)
+      stub_const("Eikogram::Postscript::VERSION", "9.9.9")
+      expect(Eikogram::Postscript.serialize(program)).to eq(before)
+    end
+
+    it "keeps an unknown operator at statement level and inline" do
+      out = serialize("1 2 foo\n[ 1 bar ] pop\n")
+      expect(out).to include("\n1\n2\nfoo\n")
+      expect(out).to include("[ 1 bar ]\n")
+      expect(out).not_to include("unhandled")
+    end
+
+    it "writes byte 0xE9 as an octal escape and re-parses to the same bytes" do
+      source = "(caf\xE9) pop\n".b
+      out = serialize(source)
+      expect(out).to include("(caf\\351)\n")
+      expect(Eikogram::Postscript.parse(out).body.first.value.b)
+        .to eq("caf\xE9".b)
+    end
+
+    it "writes a multi-line title on one line" do
+      header = Eikogram::Postscript::Model::Program::Header.new(title: "A\nB")
+      program = Eikogram::Postscript::Model::Program.new(header: header)
+      expect(Eikogram::Postscript.serialize(program, creator: "Test"))
+        .to include("%%Title: A B\n")
     end
 
     it "does not duplicate an existing showpage" do
@@ -126,12 +155,6 @@ RSpec.describe "PostScript canonical serialization" do
           skip "#{name} does not parse"
         end
         once = Eikogram::Postscript.serialize(program, creator: "Test")
-        # "Unknown operators" is a Target rule: the comment line it
-        # writes does not re-parse, so it is left out of this check.
-        if once.match?(/^% unhandled operator: /)
-          skip "#{name} has unknown operators (Target rule)"
-        end
-
         twice = serialize(once)
         expect(twice).to eq(once)
       end

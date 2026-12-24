@@ -29,16 +29,35 @@ RSpec.describe Eikogram::Postscript::Capability do
       Eikogram::Postscript::Model::Operators.keywords
     end
 
+    let(:vocabulary) { Eikogram::Postscript::Model::Vocabulary.keywords }
+
     it "loads and validates the shipped ledger" do
       expect(default).to be_frozen
+    end
+
+    it "is deep-frozen and shareable across Ractors" do
+      expect(Ractor.shareable?(default)).to be(true)
+    end
+
+    it "gives every vocabulary keyword svg and raster entries" do
+      missing = vocabulary.reject do |keyword|
+        default.lookup(keyword, :svg) && default.lookup(keyword, :raster)
+      end
+
+      expect(missing).to be_empty
     end
 
     it "lists every registered operator" do
       expect(registered - default.names(:operators)).to be_empty
     end
 
-    it "lists only registered operators" do
-      expect(default.names(:operators) - registered).to be_empty
+    it "lists only vocabulary keywords" do
+      expect(default.names(:operators) - vocabulary).to be_empty
+    end
+
+    it "keeps << and >> as operators, not YAML merge keys" do
+      expect(default.names(:operators)).to include("<<", ">>")
+      expect(default.names(:operators)).not_to include("svg", "raster")
     end
 
     it "lists the unknown_operator feature the report falls back to" do
@@ -51,44 +70,91 @@ RSpec.describe Eikogram::Postscript::Capability do
   end
 
   describe ".lookup" do
+    it "returns a status hash for an operator and target" do
+      expect(described_class.lookup(:rectfill, :svg))
+        .to match("status" => "dropped", "reason" => a_kind_of(String),
+                  "source" => a_kind_of(String))
+    end
+
     it "returns the result for an operator and target" do
-      expect(described_class.lookup(:operators, "eofill", :svg)).to include(
+      expect(described_class.lookup("eofill", :svg)).to include(
         "status" => "approximate",
         "source" => "lib/postsvg/visitors/ps_visitor/painting.rb",
       )
     end
 
-    it "accepts string group, name and target" do
-      expect(described_class.lookup("operators", "lineto", "raster"))
+    it "accepts string name, target and group" do
+      expect(described_class.lookup("lineto", "raster", group: "operators"))
         .to include("status" => "full")
     end
 
     it "returns a feature result" do
-      expect(described_class.lookup(:features, :multiple_pages, :svg))
+      expect(described_class.lookup(:multiple_pages, :svg, group: :features))
         .to include("status" => "approximate")
     end
 
     it "returns nil for an unlisted name" do
-      expect(described_class.lookup(:operators, "zork", :svg)).to be_nil
+      expect(described_class.lookup("zork", :svg)).to be_nil
     end
 
     it "returns nil for an unknown target" do
-      expect(described_class.lookup(:operators, "fill", :pdf)).to be_nil
+      expect(described_class.lookup("fill", :pdf)).to be_nil
     end
 
     it "raises for an unknown group" do
-      expect { described_class.lookup(:records, "fill", :svg) }
+      expect { described_class.lookup("fill", :svg, group: :records) }
         .to raise_error(KeyError)
     end
 
     it "returns frozen results" do
-      expect(described_class.lookup(:operators, "fill", :svg)).to be_frozen
+      expect(described_class.lookup("fill", :svg)).to be_frozen
+    end
+  end
+
+  describe "gem packaging" do
+    it "includes the ledger" do
+      path = File.expand_path("../../../eikogram-postscript.gemspec", __dir__)
+
+      expect(Gem::Specification.load(path).files)
+        .to include("lib/eikogram/postscript/capability/ledger.yml")
     end
   end
 
   describe "validation" do
+    let(:partial_ledger) do
+      <<~YAML
+        entries:
+          operators:
+            fill:
+              svg: {status: full, reason: Kept.}
+              raster: {status: full, reason: Kept.}
+          features:
+            unknown_operator:
+              svg: {status: dropped, reason: Dropped.}
+              raster: {status: dropped, reason: Dropped.}
+      YAML
+    end
+
     it "accepts a minimal ledger" do
-      expect(build(ledger).lookup(:operators, "fill", :svg)).to eq(result)
+      expect(build(ledger).lookup("fill", :svg)).to eq(result)
+    end
+
+    it "rejects a ledger missing a vocabulary keyword" do
+      expect { build(ledger).validate_vocabulary(%w[fill moveto lineto]) }
+        .to raise_error(ArgumentError,
+                        "operators: no svg and raster entries for " \
+                        "moveto, lineto")
+    end
+
+    it "checks the vocabulary when loading a ledger file" do
+      path = File.expand_path("../../../tmp/capability_partial.yml", __dir__)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, partial_ledger)
+
+      expect { described_class.load(path) }
+        .to raise_error(ArgumentError, /no svg and raster entries for .*moveto/)
+    ensure
+      FileUtils.rm_f(path)
     end
 
     it "rejects a ledger without entries" do
@@ -167,7 +233,7 @@ RSpec.describe Eikogram::Postscript::Capability do
 
       capability = build(ledger(operators: { "fill" => entry }))
 
-      expect(capability.lookup(:operators, "fill", :raster)).to eq(raster)
+      expect(capability.lookup("fill", :raster)).to eq(raster)
     end
 
     it "reports invalid YAML as ArgumentError" do
@@ -208,11 +274,30 @@ RSpec.describe Eikogram::Postscript::Capability do
                          ])
     end
 
+    it "lists the program's lossy operators" do
+      lossy = report.entries.reject { |e| e.status == "full" }
+
+      expect(lossy.map { |e| [e.keyword, e.status] })
+        .to eq([%w[eofill approximate], %w[zork dropped]])
+    end
+
+    it "takes a vocabulary keyword the model does not register from the " \
+       "ledger" do
+      entry = described_class.call(Eikogram::Postscript.parse("0 0 1 1 arcto"),
+                                   target: :svg)
+        .entries.find { |e| e.keyword == "arcto" }
+
+      expect(entry.to_h.slice(:status, :reason)).to eq(
+        Eikogram::Postscript::Capability.lookup(:arcto, :svg)
+          .slice("status", "reason").transform_keys(&:to_sym),
+      )
+    end
+
     it "gives unknown operators the unknown_operator feature result" do
       zork = report.entries.find { |e| e.keyword == "zork" }
 
       feature = Eikogram::Postscript::Capability
-        .lookup(:features, :unknown_operator, :svg)
+        .lookup(:unknown_operator, :svg, group: :features)
 
       expect(zork.to_h).to eq(
         feature.transform_keys(&:to_sym).merge(keyword: "zork", count: 2),
