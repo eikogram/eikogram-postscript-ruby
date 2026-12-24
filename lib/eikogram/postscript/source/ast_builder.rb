@@ -12,8 +12,18 @@ module Eikogram
 
         MAX_PROC_DEPTH = 64
 
-        def initialize(tokens, depth: 0)
+        ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
+        # Trailer forms that resolve an (atend) header field; anything else
+        # stays a plain body marker.
+        TRAILER_VALUE = /\A(?:(?:HiRes)?BoundingBox:\s*(?:-?[\d.eE+-]+\s+){3}-?[\d.eE+-]+|
+                           Pages:\s*\d+(?:\s+\d+)?)\z/x
+
+        def initialize(tokens, in_body: false, depth: 0)
           @tokens = tokens
+          @header_boundary = header_boundary unless in_body
+          @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
+          @last_document_token = tokens.last unless in_body
+          @atend = []
           @stack = OperandStack.new
           @body = []
           @dsc_comments = []
@@ -49,6 +59,7 @@ module Eikogram
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
         def consume_token(token, collected)
+          @dsc_target = nil unless token.type == :dsc
           case token.type
           when :number
             node = build_number(token)
@@ -78,7 +89,7 @@ module Eikogram
           when :dict_open
             consume_dict(after: token_position(token), collected: collected)
           when :dsc
-            apply_dsc(token)
+            apply_dsc(token, collected)
             1
           when :operator
             consume_operator(token, collected)
@@ -137,7 +148,8 @@ module Eikogram
           start_index = find_index(after)
           body_tokens, end_index = match_until(start_index + 1, :array_close,
                                                :array_open)
-          array = Model::Literals::ArrayLiteral.new(sub_build(body_tokens))
+          elements = sub_build(body_tokens, collected: collected)
+          array = Model::Literals::ArrayLiteral.new(elements)
           @stack.push(array)
           append_statement(array, collected)
           end_index - start_index + 1
@@ -152,7 +164,7 @@ module Eikogram
                                                :dict_open)
           entries = {}
           pending_key = nil
-          sub_nodes = sub_build(body_tokens)
+          sub_nodes = sub_build(body_tokens, collected: collected)
           sub_nodes.each do |node|
             if pending_key
               entries[pending_key] = node
@@ -167,17 +179,28 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        def sub_build(sub_tokens)
-          # Count all composites, including empty ones, before descending.
+        def sub_build(sub_tokens, collected: nil)
+          # Build a temporary AstBuilder over a sub-token-stream and
+          # harvest its body. The temp builder shares no state with the
+          # outer one. Count all composites, including empty ones, before
+          # descending.
           if recursion_depth >= MAX_PROC_DEPTH
             raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
           end
           return [] if sub_tokens.empty?
 
-          program = AstBuilder.new(sub_tokens, depth: recursion_depth + 1).build
+          program = AstBuilder.new(sub_tokens, in_body: true,
+                                               depth: recursion_depth + 1).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
-          program.body
+          return program.body unless collected
+
+          # Keep DSC metadata next to the literal without passing it as an operand.
+          markers, values = program.body.partition do |node|
+            node.is_a?(Model::Program::DSCMarker)
+          end
+          markers.each { |marker| append_statement(marker, collected) }
+          values
         end
 
         def find_index(line_col)
@@ -277,20 +300,134 @@ module Eikogram
           nil
         end
 
+        def header_boundary
+          # Stop at invalid encoding; apply_dsc reports it as a SyntaxError.
+          tokens.find do |token|
+            token.type != :dsc || !token.value.valid_encoding? ||
+              token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
+          end
+        end
+
+        def document_delimiter?(token)
+          # The serializer supplies the canonical document terminator.
+          (token.equal?(@last_document_token) && token.value == "EOF") ||
+            (token.equal?(@header_boundary) && token.value.strip == "EndComments")
+        end
+
         def append_dsc(text)
           @dsc_comments << Model::Program::DscComment.new(
             text: text, body_index: @body.size,
           )
         end
 
-        def apply_dsc(token)
+        def apply_dsc(token, collected)
           unless token.value.valid_encoding?
             raise Eikogram::Postscript::SyntaxError.new("invalid encoding in DSC comment",
-                                              source_position: token_position(token))
+                                                        source_position: token_position(token))
           end
 
           append_dsc("%%#{token.value}")
-          text = token.value.strip
+          return @dsc_target = nil if document_delimiter?(token)
+
+          @dsc_target = nil unless @dsc_line && token.line == @dsc_line + 1
+          @dsc_line = token.line
+
+          if token.line < @header_end
+            apply_header_comment(token.value.strip)
+          else
+            apply_body_comment(token.value, collected)
+            apply_trailer_value(token.value.strip)
+          end
+        end
+
+        # A trailer value overrides a header field declared as (atend).
+        def apply_trailer_value(text)
+          keyword, _, value = text.partition(":")
+          keyword = keyword.strip
+          return unless @atend.include?(keyword) && text.match?(TRAILER_VALUE)
+
+          apply_dsc_header(text, keyword, value.strip)
+          @atend.delete(keyword)
+        end
+
+        def apply_header_comment(text)
+          return apply_dsc_continuation(text) if text.start_with?("+")
+
+          @dsc_target = nil
+          keyword, separator, value = text.partition(":")
+          keyword = keyword.strip
+          value = separator.empty? ? nil : value.strip
+          if (field = Model::Program::Header::RESOURCE_FIELDS[keyword])
+            @dsc_target = field
+            @header = @header.with(field => dsc_items(field, value.to_s))
+          else
+            apply_dsc_header(text, keyword, value)
+          end
+        end
+
+        def apply_body_comment(raw, collected)
+          text = raw.strip
+          if text.start_with?("+") && @dsc_target.is_a?(Model::Program::DSCMarker)
+            @dsc_target = @dsc_target.class.new("#{@dsc_target.text}\n%%#{raw}")
+            @body[-1] = collected[-1] = @dsc_target
+          else
+            @dsc_target = body_marker_class(text.partition(":").first.rstrip).new(raw)
+            append_statement(@dsc_target, collected)
+          end
+        end
+
+        def body_marker_class(keyword)
+          case keyword
+          when "Page" then Model::Program::Page
+          when *Model::Program::Section::KEYWORDS, /\A(?:Begin|End)/
+            Model::Program::Section
+          else Model::Program::DSCMarker
+          end
+        end
+
+        # Keep parenthesized DSC names (for example custom colors) as one item,
+        # including their quoting, so joining the list remains lossless.
+        def dsc_list(value)
+          value.scan(/\((?:\\.|[^()\n]|\g<0>)*\)|[^\s()]+/)
+        end
+
+        def dsc_items(field, value)
+          items = dsc_list(value)
+          return items unless field == :document_needed_resources
+
+          type, *names = items
+          return [] unless type
+          return [[type]] if names.empty?
+
+          names.each_slice(type == "procset" ? 3 : 1).map do |parts|
+            [type, *parts]
+          end
+        end
+
+        def apply_dsc_continuation(text)
+          value = text.delete_prefix("+").strip
+          case @dsc_target
+          when Symbol
+            previous = @header.public_send(@dsc_target)
+            continued = if previous.is_a?(Array)
+                          previous + dsc_items(@dsc_target, value)
+                        else
+                          "#{previous}\n#{value}"
+                        end
+            @header = @header.with(@dsc_target => continued)
+          when Integer
+            comments = @header.comments.dup
+            keyword, previous = comments[@dsc_target]
+            comments[@dsc_target] = [keyword, "#{previous}\n#{value}"]
+            @header = @header.with(comments: comments,
+                                   custom: @header.custom.merge(text => true))
+          else
+            @header = @header.with(comments: @header.comments + [["+", value]],
+                                   custom: @header.custom.merge(text => true))
+          end
+        end
+
+        def apply_dsc_header(text, keyword, value)
           case text
           when /\ABoundingBox:\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\z/
             @header = @header.with(bounding_box: [
@@ -302,26 +439,23 @@ module Eikogram
                                      ::Regexp.last_match(1).to_f, ::Regexp.last_match(2).to_f,
                                      ::Regexp.last_match(3).to_f, ::Regexp.last_match(4).to_f
                                    ])
-          when /\ATitle:\s*(.+)\z/
-            @header = @header.with(title: ::Regexp.last_match(1))
-          when /\ACreator:\s*(.+)\z/
-            @header = @header.with(creator: ::Regexp.last_match(1))
-          when /\ACreationDate:\s*(.+)\z/
-            @header = @header.with(creation_date: ::Regexp.last_match(1))
-          when /\APages:\s*(\d+)\s+(\d+)\z/
+          when /\A(?:Title|Creator|CreationDate):/
+            @dsc_target = Model::Program::Header::TEXT_FIELDS.fetch(keyword)
+            @header = @header.with(@dsc_target => value)
+          when /\APages:\s*(\d+)(?:\s+(\d+))?\z/
             @header = @header.with(page_count: ::Regexp.last_match(1).to_i,
-                                   pages: ::Regexp.last_match(2).to_i)
-          when /\APages:\s*(\d+)\z/
-            @header = @header.with(page_count: ::Regexp.last_match(1).to_i)
+                                   pages: ::Regexp.last_match(2)&.to_i)
           when /\ALanguageLevel:\s*(\d+)\z/
             @header = @header.with(language_level: ::Regexp.last_match(1).to_i)
-          when /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
-            # Deferred to the trailer, whose value then sets the field.
-            nil
-          when /\AEOF/, /\AEndComments/
-            nil
+          when ATEND_HEADER
+            # Deferred to the trailer, whose value then sets the field. The
+            # comment stays so the serializer can write the (atend) form back.
+            @atend << keyword
+            @header = @header.with(comments: @header.comments + [[keyword, value]])
           else
-            @header = @header.with(custom: @header.custom.merge(text => true))
+            @dsc_target = @header.comments.length unless value.nil?
+            @header = @header.with(comments: @header.comments + [[keyword, value]],
+                                   custom: @header.custom.merge(text => true))
           end
         end
       end

@@ -11,7 +11,7 @@ module Eikogram
     # keyword+operands emitter). No switch edits.
     class Serializer
       DEFAULT_LANGUAGE_LEVEL = 3
-      DEFAULT_CREATOR = "Eikogram::Postscript #{::Eikogram::Postscript::VERSION}".freeze
+      DEFAULT_CREATOR = "Eikogram::Postscript"
 
       def self.call(program, eps: false, creator: DEFAULT_CREATOR, **_options)
         new(program, eps: eps, creator: creator).call
@@ -33,11 +33,23 @@ module Eikogram
       def call
         buffer = String.new(capacity: 4096)
         emit_header(buffer)
-        emit_body(buffer)
-        buffer << "showpage\n" unless body_has_showpage?
-        buffer << "%%EOF\n"
+        eof = closing_eof
+        showpage = !body_has_showpage?
+        emit_body(buffer, showpage_before: showpage ? eof : nil)
+        unless eof
+          buffer << "showpage\n" if showpage
+          buffer << "%%EOF\n"
+        end
         buffer
       end
+
+      def closing_eof
+        last = program.body.last
+        return unless last.is_a?(Model::Program::DSCMarker)
+
+        last if last.keyword == "EOF" && last.value.nil?
+      end
+      private :closing_eof
 
       # Returns true if the program body already contains a +showpage+
       # operator, so the serializer doesn't append a duplicate.
@@ -52,35 +64,137 @@ module Eikogram
         buffer << "%!PS-Adobe-#{DEFAULT_LANGUAGE_LEVEL}.0"
         buffer << " EPSF-3.0" if eps
         buffer << "\n"
-        buffer << "%%Creator: #{creator}\n"
-        bbox = program.header.bounding_box
-        if bbox && !bbox.empty?
-          buffer << "%%BoundingBox: " << bbox.map { |v|
-            FormatNumber.call(v)
-          }.join(" ") << "\n"
+        header_creator = creator == DEFAULT_CREATOR ? program.header.creator || creator : creator
+        emit_dsc_text(buffer, "Creator", header_creator)
+        %w[BoundingBox HiResBoundingBox].each do |keyword|
+          value = typed_dsc_value(keyword)
+          buffer << "%%#{keyword}: #{value}\n" if value && !deferred_to_trailer?(keyword)
         end
-        hires = program.header.hires_bounding_box
-        if hires && !hires.empty?
-          buffer << "%%HiResBoundingBox: " << hires.map { |v|
-            FormatNumber.call(v)
-          }.join(" ") << "\n"
+        Model::Program::Header::TEXT_FIELDS.each do |keyword, field|
+          next if field == :creator
+
+          value = program.header.public_send(field)
+          emit_dsc_text(buffer, keyword, value) if value
         end
-        if program.header.title
-          title = program.header.title.to_s.gsub(/[\r\n]+/, " ")
-          buffer << "%%Title: #{title}\n"
-        end
-        buffer << "%%LanguageLevel: #{DEFAULT_LANGUAGE_LEVEL}\n"
+        pages = typed_dsc_value("Pages")
+        buffer << "%%Pages: #{pages}\n" if pages && !deferred_to_trailer?("Pages")
+        buffer << "%%LanguageLevel: #{program.header.language_level || DEFAULT_LANGUAGE_LEVEL}\n"
+        emit_header_comments(buffer)
         buffer << "%%EndComments\n"
       end
 
-      def emit_body(buffer)
+      def emit_header_comments(buffer)
+        Model::Program::Header::RESOURCE_FIELDS.each do |keyword, field|
+          items = program.header.public_send(field)
+          next if items.empty?
+
+          if field == :document_needed_resources
+            emit_needed_resources(buffer, keyword, items)
+          else
+            emit_dsc_list(buffer, "%%#{keyword}:", items)
+          end
+        end
+        orphan_safe = false
+        program.header.comments.each do |keyword, value|
+          next if value == "(atend)" && resolved_dsc_value?(keyword) && !deferred_to_trailer?(keyword)
+
+          if keyword == "+"
+            # A colon-less comment or another orphan cannot absorb this line.
+            buffer << "\n" unless orphan_safe
+            buffer << "%%+ #{value}\n"
+          elsif value.nil?
+            buffer << "%%#{keyword}\n"
+          else
+            emit_dsc_text(buffer, keyword, value)
+          end
+          orphan_safe = keyword == "+" || value.nil?
+        end
+      end
+
+      def emit_dsc_text(buffer, keyword, value)
+        # Each line break becomes a %%+ continuation, so no raw CR or LF
+        # can end the comment early.
+        first, *continuations = value.to_s.split(/\r\n|[\r\n]/, -1)
+        buffer << "%%#{keyword}: #{first}\n"
+        continuations.each { |line| buffer << "%%+ #{line}\n" }
+      end
+      private :emit_dsc_text
+
+      def emit_needed_resources(buffer, keyword, resources)
+        prefix = "%%#{keyword}:"
+        # Older callers may still supply the tokens of a single resource line.
+        resources = [resources] unless resources.first.is_a?(Array)
+        resources.chunk(&:first).each do |type, entries|
+          items = entries.filter_map { |entry| entry.drop(1).join(" ") if entry.length > 1 }
+          emit_dsc_list(buffer, prefix, items, type: type)
+          prefix = "%%+"
+        end
+      end
+      private :emit_needed_resources
+
+      def emit_dsc_list(buffer, prefix, items, type: nil)
+        continuation = ["%%+", type].compact.join(" ")
+        initial = [prefix, type].compact.join(" ")
+        line = initial.dup
+        items.each do |item|
+          if line != continuation && line.bytesize + 1 + item.bytesize > 255
+            buffer << (line == initial ? prefix : line) << "\n"
+            line = continuation.dup
+          end
+          line << " " << item
+        end
+        buffer << line << "\n"
+      end
+      private :emit_dsc_list
+
+      def resolved_dsc_value?(keyword)
+        case keyword
+        when "Pages" then !program.header.page_count.nil?
+        when "BoundingBox" then !Array(program.header.bounding_box).empty?
+        when "HiResBoundingBox"
+          !Array(program.header.hires_bounding_box).empty?
+        else false
+        end
+      end
+      private :resolved_dsc_value?
+
+      # The typed header value as the serializer writes it, or nil.
+      def typed_dsc_value(keyword)
+        header = program.header
+        case keyword
+        when "Pages"
+          [header.page_count, header.pages].compact.join(" ") if header.page_count
+        when "BoundingBox", "HiResBoundingBox"
+          box = keyword == "BoundingBox" ? header.bounding_box : header.hires_bounding_box
+          box.map { |v| FormatNumber.call(v) }.join(" ") if box && !box.empty?
+        end
+      end
+      private :typed_dsc_value
+
+      # The header declared "(atend)" and a body marker (the trailer) still
+      # carries the typed value, so the header keeps the deferred form.
+      def deferred_to_trailer?(keyword)
+        return false unless program.header.comments.include?([keyword, "(atend)"])
+
+        value = typed_dsc_value(keyword)
+        !value.nil? && program.body.any? do |node|
+          node.is_a?(Model::Program::DSCMarker) && node.keyword == keyword &&
+            node.value&.split&.join(" ") == value
+        end
+      end
+      private :deferred_to_trailer?
+
+      def emit_body(buffer, showpage_before: nil)
         program.body.each do |statement|
+          buffer << "showpage\n" if statement.equal?(showpage_before)
           emit_statement(statement, buffer)
         end
       end
 
       def emit_statement(statement, buffer)
         case statement
+        when Model::Program::DSCMarker
+          emit_body_marker(statement, buffer)
         when Model::Literals::Number
           buffer << FormatNumber.call(statement.value) << "\n"
         when Model::Literals::Name
@@ -91,12 +205,8 @@ module Eikogram
         when Model::Literals::HexLiteral
           buffer << "<" << statement.value << ">\n"
         when Model::Literals::ArrayLiteral
-          buffer << "[ "
-          statement.elements.each do |e|
-            emit_inline(e, buffer)
-            buffer << " "
-          end
-          buffer << "]\n"
+          emit_inline_composite(statement, buffer)
+          buffer << "\n"
         when Model::Literals::Procedure
           buffer << "{\n"
           statement.body.each { |s| emit_statement(s, buffer) }
@@ -112,11 +222,18 @@ module Eikogram
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
-          buffer << "% unhandled operator: #{statement.keyword}\n"
+          buffer << statement.keyword << "\n"
         when Model::InvokeProcedure
           buffer << statement.name << "\n"
         end
       end
+
+      def emit_body_marker(statement, buffer)
+        # Keep an orphan continuation detached after whitespace is normalized.
+        buffer << "\n" if statement.text.lstrip.start_with?("+")
+        buffer << "%%" << statement.text << "\n"
+      end
+      private :emit_body_marker
 
       # Inline form for nodes nested inside an array, dictionary or
       # procedure: composites recurse, operators and name references
@@ -124,6 +241,9 @@ module Eikogram
       # in a composite, so round-trips lose nothing.
       def emit_inline(statement, buffer)
         case statement
+        when Model::Program::DSCMarker
+          buffer << "\n"
+          emit_body_marker(statement, buffer)
         when Model::Literals::Number
           buffer << FormatNumber.call(statement.value)
         when Model::Literals::Name

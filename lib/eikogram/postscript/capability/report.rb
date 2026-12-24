@@ -110,7 +110,7 @@ module Eikogram
 
         def user_name?((name, unknown), bound, ledger)
           unknown && bound.key?(name) &&
-            !ledger.lookup(:operators, name, target)
+            !ledger.lookup(name, target)
         end
 
         BINDERS = [Model::Operators::Dictionary::Def,
@@ -171,9 +171,10 @@ module Eikogram
         end
 
         def entry(ledger, keyword, unknown, count)
-          result = ledger.lookup(:operators, keyword, target)
+          result = ledger.lookup(keyword, target)
           if unknown
-            result ||= ledger.lookup(:features, UNKNOWN_OPERATOR, target)
+            result ||= ledger.lookup(UNKNOWN_OPERATOR, target,
+                                     group: :features)
           end
           result ||= { "status" => UNKNOWN, "reason" => UNLISTED }
           Entry.new(keyword: -keyword, count: count, status: result["status"],

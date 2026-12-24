@@ -48,7 +48,7 @@ module Eikogram
           # in the main Ractor. Only the main Ractor can publish, since a
           # worker cannot write class ivars.
           def register(keyword, klass)
-            unless Ractor.main?
+            unless Eikogram::Postscript.main_ractor?
               raise Error, "registering the #{keyword.inspect} operator " \
                            "publishes the catalogue every Ractor shares, so " \
                            "it belongs in the main Ractor"

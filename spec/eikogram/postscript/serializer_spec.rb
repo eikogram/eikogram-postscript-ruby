@@ -23,6 +23,18 @@ RSpec.describe Eikogram::Postscript::Serializer do
     end
   end
 
+  it "keeps an unmodeled top-level operator through parse, serialize, parse" do
+    program = Eikogram::Postscript.parse("0 0 moveto\nustroke\nshowpage\n")
+    serialized = serialize(program)
+    reparsed = Eikogram::Postscript.parse(serialized)
+
+    expect(serialized).to match(/^ustroke$/)
+    expect(serialized).not_to include("unhandled operator")
+    expect(program.unknown_operators).to include("ustroke")
+    expect(reparsed.unknown_operators).to eq(program.unknown_operators)
+    expect(serialize(reparsed)).to eq(serialized)
+  end
+
   it "emits a header with EPSF-3.0 marker when eps: true" do
     program = Eikogram::Postscript::Model::Program.new(
       header: Eikogram::Postscript::Model::Program::Header.new(
@@ -49,12 +61,15 @@ RSpec.describe Eikogram::Postscript::Serializer do
     expect(reparsed.body.first.value.b).to eq(bytes)
   end
 
-  it "keeps a multi-line title on one header line" do
+  it "keeps a multi-line title inside one DSC comment" do
     program = Eikogram::Postscript::Model::Program.new(
-      header: Eikogram::Postscript::Model::Program::Header.new(title: "a\nb"),
+      header: Eikogram::Postscript::Model::Program::Header.new(
+        title: "a\nb\r\nc\rd",
+      ),
       body: [],
     )
-    expect(serialize(program)).to include("%%Title: a b\n")
+    expect(serialize(program))
+      .to include("%%Title: a\n%%+ b\n%%+ c\n%%+ d\n%%LanguageLevel:")
   end
 
   it "emits moveto with operands" do

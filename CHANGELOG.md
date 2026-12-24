@@ -4,6 +4,17 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+* The main-Ractor check no longer calls `Ractor.main?`, which only exists from
+  Ruby 3.4, so `validate` and the rest of the library run on Ruby 3.3 again.
+
+### Changed
+
+* `Serializer` now writes a top-level unknown operator as its keyword instead
+  of the comment `% unhandled operator: <name>`, so parse→serialize no longer
+  drops unmodeled operators and round-trips are stable (output change).
+
 ### Added
 
 * `Eikogram::Postscript::Model::Program#unknown_operators` — operators outside the
@@ -18,6 +29,15 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 * `data/coverage.yml` — machine-readable operator coverage counters per gem
   version, checked for staleness in the specs
   (`rake vocabulary:coverage`).
+* Typed Level 2 rect painting operators `rectfill`, `rectstroke` and
+  `rectclip` (#64).
+* `DeviceN` attributes (NChannel) in `ColorSpace` with a conversion-policy
+  classification (#71).
+* Canonical serialization rules (`docs/`) and byte-stability specs (#72).
+* Typed Level 2/3 graphics-state and path operators: `clipsave`,
+  `cliprestore`, `setstrokeadjust`, `setoverprint`, `setsmoothness`,
+  `gstate`, `setgstate`, `currentgstate`, `arct`, `setbbox`, `uappend`,
+  `upath` and `ucache`. Modeled operators rise from 127 to 140.
 * Context architecture for Ractor safety: the operator catalogue, the
   vocabulary table and the packaged data constants are GLOBAL READ-ONLY
   (deep-frozen, shared with every Ractor), and per-Ractor state lives in

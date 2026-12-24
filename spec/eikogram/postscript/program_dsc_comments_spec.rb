@@ -21,9 +21,11 @@ RSpec.describe Eikogram::Postscript::Model::Program, "#dsc_comments" do # ruboco
                              ["%%DocumentNeededResources: font Helvetica", 0],
                              ["%%+ font Times-Roman", 0],
                              ["%%BeginResource: font EmbeddedFace", 0],
-                             ["%%EndResource", program.body.size],
+                             ["%%EndResource", 3],
                            ])
-    expect(program.body.size).to eq(3)
+    # Body comments index their own marker node in the body.
+    expect(program.body[3].text).to eq("EndResource")
+    expect(program.body.size).to eq(4)
   end
 
   describe "#unknown_dsc_keywords" do

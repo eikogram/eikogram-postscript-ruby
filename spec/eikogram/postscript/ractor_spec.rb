@@ -42,6 +42,13 @@ RSpec.describe "Eikogram::Postscript context architecture" do
     it "starts with no native engine artifact" do
       expect(Eikogram::Postscript::Context.new.native_engine_artifact).to be_nil
     end
+
+    it "answers main_ractor? for the main and a worker Ractor" do
+      worker = Ractor.new { Eikogram::Postscript.main_ractor? }
+
+      expect(Eikogram::Postscript.main_ractor?).to be(true)
+      expect(ractor_value(worker)).to be(false)
+    end
   end
 
   describe "operator catalogue (GLOBAL READ-ONLY)" do
