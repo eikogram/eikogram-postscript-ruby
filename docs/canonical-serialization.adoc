@@ -95,8 +95,9 @@ Status labels used below:
  `%%Creator:` (the `creator:` option, default `Eikogram::Postscript`, with no version, so output does not change
  between releases),
  `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
- `%%Title:` only when present, written on one line (line breaks become a
- space), `%%LanguageLevel: 3`, `%%EndComments`.
+ `%%Title:` only when present, with one `%%+` continuation line for each
+ additional title line (LF, CRLF and CR all count as line breaks),
+ `%%LanguageLevel: 3`, `%%EndComments`.
 |Implemented
 
 |Header fields not listed above
