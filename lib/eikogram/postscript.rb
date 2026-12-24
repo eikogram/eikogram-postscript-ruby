@@ -64,6 +64,12 @@ module Eikogram
         store[:eikogram_postscript_context] ||= Context.new
       end
 
+      # Whether the caller runs in the main Ractor. Ractor.main? arrived in
+      # Ruby 3.4; the comparison works on every supported Ruby.
+      def main_ractor?
+        Ractor.current == Ractor.main
+      end
+
       # One-shot: PS source string -> +Model::Program+.
       #
       # Example:
