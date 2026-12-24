@@ -360,6 +360,17 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(Eikogram::Postscript.serialize(program)).to eq(before)
   end
 
+  it "leaves a dictionary's partially parsed encoding expression unresolved" do
+    source = <<~PS
+      /A << /FontType 1 /Encoding StandardEncoding 256 array copy
+            dup 65 /Alpha put >> definefont pop
+      /B << /FontType 1 /Encoding StandardEncoding >> definefont pop
+    PS
+    expected = [font("A", :embedded, font_type: 1),
+                font("B", :embedded, font_type: 1, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "keeps a resource's encoding even when the font type is unknown" do
     source = <<~PS
       %%BeginResource: font First
@@ -456,6 +467,97 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     encoding = inventory(source).first.fetch(:encoding)
     expect(encoding.glyph_names("A")).to eq(["Alpha"])
     expect(encoding).to be_frozen
+  end
+
+  it "applies putinterval to the bound array and its aliases" do
+    source = <<~PS
+      /MyE StandardEncoding 256 array copy def
+      /Alias MyE def
+      MyE 65 [/Alpha /Beta] putinterval
+      /A << /FontType 1 /Encoding MyE >> definefont pop
+      /B << /Encoding Alias >> definefont pop
+    PS
+    custom = standard.with_overrides(65 => "Alpha", 66 => "Beta")
+    expected = [font("A", :embedded, font_type: 1, encoding: custom),
+                font("B", :embedded, encoding: custom)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  ["65 [/Alpha makeGlyph]", "255 [/Alpha /Beta]", "64 1 add [/Alpha]"]
+    .each do |args|
+    it "invalidates a vector after unresolved #{args} putinterval" do
+      source = <<~PS
+        /MyE StandardEncoding 256 array copy def
+        MyE #{args} putinterval
+        /A << /Encoding MyE >> definefont pop
+      PS
+      expect(inventory(source)).to eq([font("A", :embedded)])
+    end
+  end
+
+  ["/fix { MyE 65 /Alpha put } def fix", "{ MyE 65 /Alpha put } exec"]
+    .each do |call|
+    it "invalidates a named array written by #{call}" do
+      source = <<~PS
+        /MyE StandardEncoding 256 array copy def
+        /Other MyE 256 array copy def
+        /unused { Other 65 /Gamma put } def
+        #{call}
+        /A << /FontType 1 /Encoding MyE >> definefont pop
+        /B << /Encoding Other >> definefont pop
+      PS
+      expected = [font("A", :embedded, font_type: 1),
+                  font("B", :embedded, encoding: standard)]
+      expect(inventory(source)).to eq(expected)
+    end
+  end
+
+  it "tracks writes through a registered font's Encoding array" do
+    source = <<~PS
+      /MyE StandardEncoding 256 array copy def
+      /A << /FontType 1 /Encoding MyE >> definefont pop
+      /A findfont /Encoding get 65 /Alpha put
+      /B << /Encoding MyE >> definefont pop
+    PS
+    custom = standard.with_overrides(65 => "Alpha")
+    expected = [font("A", :embedded, font_type: 1, encoding: custom),
+                font("B", :embedded, encoding: custom)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "rebinds the nearest encoding with store without changing aliases" do
+    source = <<~PS
+      /MyE StandardEncoding def
+      /Old MyE def
+      5 dict begin /MyE ISOLatin1Encoding store end
+      /A << /Encoding MyE >> definefont pop
+      /B << /Encoding Old >> definefont pop
+    PS
+    expected = [font("A", :embedded, encoding: latin1),
+                font("B", :embedded, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "clears only the rebound name when store has a computed value" do
+    source = <<~PS
+      /MyE StandardEncoding def
+      /Old MyE def
+      /MyE [ISOLatin1Encoding] 0 get store
+      /A << /Encoding MyE >> definefont pop
+      /B << /Encoding Old >> definefont pop
+    PS
+    expected = [font("A", :embedded), font("B", :embedded, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "applies overlapping inline interval and single writes in source order" do
+    source = <<~PS
+      /MyE StandardEncoding 256 array copy
+        dup 65 [/Alpha /Beta] putinterval dup 66 /Gamma put def
+      /A << /Encoding MyE >> definefont pop
+    PS
+    encoding = inventory(source).first.fetch(:encoding)
+    expect(encoding.glyph_names("ABC")).to eq(%w[Alpha Gamma C])
   end
 
   it "writes through a duplicated alias to the shared array" do
