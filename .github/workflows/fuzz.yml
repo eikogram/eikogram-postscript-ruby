@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'lib/eikogram/postscript/source/**'
+      - 'lib/eikogram/postscript/serializer.rb'
+      - 'lib/eikogram/postscript/format_number.rb'
       - 'spec/eikogram/postscript/fuzz/**'
       - 'spec/support/ps_fuzz.rb'
       - '.github/workflows/fuzz.yml'
