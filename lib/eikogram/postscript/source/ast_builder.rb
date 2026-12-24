@@ -143,6 +143,8 @@ module Eikogram
                                                :array_open)
           elements = sub_build(body_tokens, collected: collected)
           array = Model::Literals::ArrayLiteral.new(elements)
+          # The array's sub-builder cannot consume the enclosing operand.
+          @stack.pop if array.exchanges_top?
           @stack.push(array)
           append_statement(array, collected)
           end_index - start_index + 1

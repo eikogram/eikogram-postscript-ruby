@@ -124,14 +124,44 @@ module Eikogram
             # Keep placeholders for computed results so later operators consume
             # the right entries without evaluating the PostScript.
             def direct_cid_fonts
+              descendant_values.grep_v(Operator)
+            end
+
+            # A single [exch] wraps the preceding literal or resource lookup.
+            def exchanged_descendant?
+              cid_fonts.is_a?(Literals::ArrayLiteral) &&
+                cid_fonts.exchanges_top?
+            end
+
+            def cid_font_operands(previous)
+              values = exchanged_descendant? ? [previous] : descendant_values
+              values.filter_map do |value|
+                case value
+                when Findresource, Defineresource
+                  value.name if cid_category?(value.category)
+                else value
+                end
+              end
+            end
+
+            private
+
+            def cid_category?(category)
+              case category
+              when Literals::Name
+                category.literal? && category.value == "CIDFont"
+              when Literals::StringLiteral then category.value == "CIDFont"
+              else category == "CIDFont"
+              end
+            end
+
+            def descendant_values
               case cid_fonts
               when Array, Literals::ArrayLiteral
                 cid_fonts.any?(Operator) ? unconsumed_names : cid_fonts
               else []
               end
             end
-
-            private
 
             def unconsumed_names
               values = []
@@ -151,7 +181,10 @@ module Eikogram
               return values << nil if operator.is_a?(UnknownOperator)
 
               values.pop(operator.class.consumes.to_i)
-              operator.class.produces.to_i.times { values << nil }
+              case operator
+              when Findresource, Defineresource then values << operator
+              else operator.class.produces.to_i.times { values << nil }
+              end
             end
           end
 

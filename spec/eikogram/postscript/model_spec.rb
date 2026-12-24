@@ -125,6 +125,43 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the registration name across a re-encoding dictionary" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /NewFont /Helvetica findfont dup length dict begin
+            { 1 index /FID ne {def} {pop pop} ifelse } forall
+            /Encoding ISOLatin1Encoding def
+          currentdict end definefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" },
+           { name: "NewFont", category: "Font" }],
+        )
+      end
+
+      it "keeps the registration name of a direct dictionary copy" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /F1 /Helvetica findfont dup length dict copy definefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" },
+           { name: "F1", category: "Font" }],
+        )
+      end
+
+      it "lists the composite, CMap and CIDFont exchanged into the array" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /Comp /Identity-H /CIDA /CIDFont findresource [exch] composefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" },
+           { name: "Identity-H", category: "CMap" },
+           { name: "CIDA", category: "CIDFont" }],
+        )
+      end
+
       it "keeps direct CIDFonts alongside computed descendants and lookups" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Composite /Map [

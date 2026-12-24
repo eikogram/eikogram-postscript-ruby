@@ -48,15 +48,13 @@ module Eikogram
         # of first use or definition. Procedure bodies are inspected as stored.
         def font_resources
           resources = []
-          each_stored_node do |node, siblings, index|
-            font_operands(node, siblings, index) do |operand, category|
-              name = resource_name(operand)
-              next unless name
+          each_font_operand do |operand, category|
+            name = resource_name(operand)
+            next unless name
 
-              resources << FontResource.new(
-                name: name.dup.freeze, category: category.dup.freeze,
-              ).freeze
-            end
+            resources << FontResource.new(
+              name: name.dup.freeze, category: category.dup.freeze,
+            ).freeze
           end
           resources.uniq.freeze
         end
@@ -104,35 +102,39 @@ module Eikogram
           end
         end
 
-        # A dictionary referenced by a bare name pushes no parse-time value.
-        # exch replaces both operands with Computed. In either spelling the
-        # registration name is explicit in the same sequence as definefont.
-        def font_name(node, siblings, index)
-          return node.name unless node.is_a?(Operators::Font::Definefont)
-          return node.name if index < 2
-
-          case siblings[index - 1]
-          when UnknownOperator, Operators::Stack::Exch
-            siblings[index - 2]
-          else node.name
+        def each_font_operand(&block)
+          definitions = FontDefinitions.by_sequence
+          each_stored_node do |node, siblings, index|
+            case node
+            when Operators::Font::Definefont
+              yield definitions[siblings].at(index).name, "Font"
+            when Operators::Font::Findfont, Operators::Font::Selectfont
+              yield node.name, "Font"
+            when Operators::Font::Findresource, Operators::Font::Defineresource
+              named_resource(node, siblings[index + 2], &block)
+            when Operators::Font::Composefont
+              composite_operands(node, siblings, index, &block)
+            end
           end
         end
 
-        def font_operands(node, siblings, index)
-          case node
-          when Operators::Font::Findfont, Operators::Font::Selectfont,
-               Operators::Font::Definefont
-            yield font_name(node, siblings, index), "Font"
-          when Operators::Font::Findresource, Operators::Font::Defineresource
-            category = resource_name(node.category)
-            return unless %w[Font CIDFont CMap].include?(category)
+        def named_resource(node, following)
+          category = resource_name(node.category)
+          return unless %w[Font CIDFont CMap].include?(category)
 
-            yield node.name, category
-          when Operators::Font::Composefont
-            yield node.name, "Font"
-            yield node.cmap, "CMap"
-            node.direct_cid_fonts.each { |name| yield name, "CIDFont" }
-          end
+          # Emit an exchanged lookup with its composite in operand order.
+          return if category == "CIDFont" &&
+            following.is_a?(Operators::Font::Composefont) &&
+            following.exchanged_descendant?
+
+          yield node.name, category
+        end
+
+        def composite_operands(node, siblings, index)
+          previous = siblings[index - 2] if index >= 2
+          yield node.name, "Font"
+          yield node.cmap, "CMap"
+          node.cid_font_operands(previous).each { |name| yield name, "CIDFont" }
         end
 
         # Body DSC markers retain their source spelling, including spacing.

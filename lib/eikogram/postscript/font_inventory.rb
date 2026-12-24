@@ -176,12 +176,11 @@ module Eikogram
       # Track only statically bound dictionaries within this sequence. A
       # procedure or array gets its own scopes so its defs cannot leak out.
       class Dictionaries
-        Scope = Struct.new(:bindings, :start, :copied)
         attr_reader :scopes, :closed
 
         def initialize(nodes)
           @nodes = nodes
-          @scopes = [Scope.new({})]
+          @scopes = [{}]
         end
 
         def visit(node, index)
@@ -193,49 +192,36 @@ module Eikogram
             return if scopes.one?
 
             @closed = scopes.pop
-            yield closed.bindings
+            yield closed
           when Model::Operators::Dictionary::Def
             bind(node)
           end
         end
 
+        def definition_at(index)
+          @definitions ||= FontDefinitions.new(@nodes)
+          @definitions.at(index)
+        end
+
         def lookup(node)
           return unless node.is_a?(Model::UnknownOperator)
 
-          scope = scopes.reverse_each.find { |s| s.bindings.key?(node.keyword) }
-          value = scope&.bindings&.fetch(node.keyword)
+          scope = scopes.reverse_each.find { |s| s.key?(node.keyword) }
+          value = scope&.fetch(node.keyword)
           value if value.is_a?(Hash)
-        end
-
-        # The name precedes either a fresh dictionary or the source findfont.
-        # A fresh dictionary can survive begin via dup or currentdict.
-        def retained_name
-          return unless closed
-
-          dict = dictionary_index(closed.start)
-          return unless dict
-
-          start = closed.copied ? source_font_index(dict - 1) : dict
-          @nodes[start - 2] if start >= 2
         end
 
         private
 
-        def dictionary_index(index)
-          index -= 1
-          index -= 1 if %w[dup copy].include?(keyword_at(index))
-          index if keyword_at(index) == "dict"
-        end
-
         def open_scope(index)
           entries = lookup(@nodes[index - 1]) if index.positive?
-          scopes << Scope.new(entries || {}, index, copied_font?(index))
+          scopes << (entries || {})
         end
 
         def bind(node)
           return unless node.key.is_a?(Model::Literals::Name)
 
-          scopes.last.bindings[node.key.value] = binding_value(node.value)
+          scopes.last[node.key.value] = binding_value(node.value)
         end
 
         def binding_value(value)
@@ -244,35 +230,6 @@ module Eikogram
           when Model::Computed then {} if value.operator_keyword == "dict"
           else value
           end
-        end
-
-        def copied_font?(index)
-          # Either copy the dictionary before begin or populate it with forall.
-          copy = keyword_at(index - 1) == "copy"
-          forall = @nodes[index + 1].is_a?(Model::Literals::Procedure) &&
-            keyword_at(index + 2) == "forall"
-          return false unless copy || forall
-
-          dict = index - (copy ? 2 : 1)
-          keyword_at(dict) == "dict" && source_font_index(dict - 1)
-        end
-
-        def source_font_index(index)
-          # The destination may reserve extra slots with length N add.
-          if keyword_at(index) == "add" &&
-              @nodes[index - 1].is_a?(Model::Literals::Number)
-            index -= 2
-          end
-          return unless keyword_at(index) == "length" &&
-            keyword_at(index - 1) == "dup" &&
-            keyword_at(index - 2) == "findfont"
-
-          index - 2
-        end
-
-        def keyword_at(index)
-          node = @nodes[index] if index >= 0
-          node.keyword if node.respond_to?(:keyword)
         end
       end
       private_constant :Dictionaries
@@ -294,7 +251,7 @@ module Eikogram
 
       def scan_open_scopes(dictionaries, resource)
         dictionaries.scopes.each do |scope|
-          scan_font_dictionary(scope.bindings, resource: resource)
+          scan_font_dictionary(scope, resource: resource)
         end
       end
 
@@ -335,20 +292,21 @@ module Eikogram
         when Model::UnknownOperator
           scan_unknown_operator(node.keyword, nodes, index, resource)
         when Model::Operators::Font::Definefont
-          register_font(nodes, index, dictionaries) if index >= 2
+          register_font(index, dictionaries) if index >= 2
         else
-          scan_font_operator(node, index) if index >= 2
+          scan_font_operator(nodes, index) if index >= 2
         end
       end
 
-      def scan_font_operator(node, index)
+      def scan_font_operator(nodes, index)
+        node = nodes[index]
         case node
         when Model::Operators::Font::Selectfont
           record(literal_name(node.name)) if font_scale?(node.scale)
         when Model::Operators::Font::Findresource
           record_resource(node.name, node.category)
         when Model::Operators::Font::Composefont
-          record_composite(node) if index >= 3
+          record_composite(node, nodes[index - 2]) if index >= 3
         end
       end
 
@@ -376,22 +334,18 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(node)
+      def record_composite(node, previous)
         name = literal_name(node.name)
         return unless name
 
         cmap = literal_name(node.cmap)
         record(cmap, kind: :cmap)
-        descendants = descendant_names(node.cid_fonts)
+        descendants = node.cid_font_operands(previous).filter_map do |operand|
+          literal_name(operand)
+        end
         descendants.each { |child| record(child, kind: :cidfont) }
         record(name, embedded: true, font_type: 0, cmap: cmap,
                      descendants: descendants)
-      end
-
-      def descendant_names(node)
-        return [] unless node.is_a?(Model::Literals::ArrayLiteral)
-
-        node.elements.filter_map { |element| literal_name(element) }
       end
 
       # FontSetInit: /Name length StartData, followed by CFF data.
@@ -399,42 +353,22 @@ module Eikogram
         record(literal_name(name), embedded: true, font_type: 2)
       end
 
-      def definition_operands(nodes, index)
-        node = nodes[index]
-        return node.operand_values if node.font.is_a?(Model::Literals::Dictionary)
+      def register_font(index, dictionaries)
+        definition = dictionaries.definition_at(index)
+        name = literal_name(definition.name)
+        return unless name
+        return record(name) if definition.copied?
 
-        # Named dictionaries, end and exch need the source sequence because
-        # the parse stack cannot resolve their runtime values.
-        [nodes[index - 2], nodes[index - 1]]
-      end
-
-      def register_font(nodes, index, dictionaries)
-        key, operand = definition_operands(nodes, index)
-        case operand
-        when Model::Operators::Dictionary::End
-          key = dictionaries.retained_name
-        when Model::Operators::Stack::Exch
-          return if index < 3
-
-          operand = nodes[index - 3]
-        end
-        name = literal_name(key)
-        defined_font(name, operand, dictionaries) if name
-      end
-
-      def defined_font(name, operand, dictionaries)
-        case operand
-        when Model::Literals::Dictionary
-          entries = operand.entries
-        when Model::Operators::Dictionary::End
-          scope = dictionaries.closed
-          return record(name) if scope&.copied
-
-          entries = scope&.bindings
-        else
-          entries = dictionaries.lookup(operand)
-        end
+        entries = font_entries(definition.operand, dictionaries)
         scan_font_dictionary(entries, name: name) if entries
+      end
+
+      def font_entries(operand, dictionaries)
+        case operand
+        when Model::Literals::Dictionary then operand.entries
+        when Model::Operators::Dictionary::End then dictionaries.closed
+        else dictionaries.lookup(operand)
+        end
       end
 
       def font_scale?(node)
