@@ -205,7 +205,8 @@ module Eikogram
               module ClassMethods
                 def from_operands(stack)
                   matrix = stack.pop if matrix_allowed? &&
-                    UserPathOperands.matrix_on_top?(stack)
+                    UserPathOperands.matrix_on_top?(stack) &&
+                    probe_below_path?(stack)
                   userpath = stack.pop
                   if UserPathOperands.sequence?(stack.peek)
                     return new(userpath: userpath, probe: stack.pop,
@@ -218,6 +219,12 @@ module Eikogram
                 end
 
                 private
+
+                # A six-number array can itself be the second path. Taking
+                # it as a matrix must leave a probe path or both coordinates.
+                def probe_below_path?(stack)
+                  UserPathOperands.sequence?(stack.peek(2)) || stack.length >= 4
+                end
 
                 def matrix_allowed? = false
               end

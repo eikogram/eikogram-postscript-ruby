@@ -285,6 +285,17 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
       end
     end
 
+    it "keeps a six-number second path in the two-path form of inustroke" do
+      source = "[0 0 10 10] [1 2 3 4 5 6] inustroke"
+      program = Eikogram::Postscript.parse(source)
+      probe, userpath, op = program.body
+      expect(op.operand_values).to eq([probe, userpath])
+      expect(op.probe).to be(probe)
+      expect(op.userpath).to be(userpath)
+      expect(op.point).to be_nil
+      expect(op.matrix).to be_nil
+    end
+
     it "keeps point coordinates below a path and calculated matrix" do
       source = "3 4 false upath [1 0 0 1 2 3 add 0] inustroke"
       op = Eikogram::Postscript.parse(source).body.last
