@@ -59,12 +59,16 @@ module Eikogram
 
       private
 
-      def record(name, embedded: false, kind: nil, encoding: nil, **attributes)
+      def record(name, embedded: false, kind: nil, **attributes)
         return if name.to_s.empty?
 
         entry = @fonts[name] ||= new_entry(name)
         entry.classification = :embedded if embedded
-        entry.encoding = encoding if encoding
+        # A definition can replace a known encoding with nil. References
+        # omit the keyword and leave the current definition intact.
+        if attributes.key?(:encoding)
+          entry.encoding = attributes.delete(:encoding)
+        end
         update_entry(entry, kind, **attributes)
       end
 
@@ -207,6 +211,12 @@ module Eikogram
         EMPTY = FontEncoding.new([])
         WRITES = [Model::Operators::Container::Put,
                   Model::Operators::Container::Putinterval].freeze
+        PROCEDURE_OPERATORS = [
+          Model::Operators::ControlFlow::For,
+          Model::Operators::ControlFlow::Loop,
+          Model::Operators::ControlFlow::Stopped,
+          Model::Operators::Container::Forall,
+        ].freeze
         BUILT_INS = {
           "StandardEncoding" => FontEncoding::STANDARD,
           "ISOLatin1Encoding" => FontEncoding::ISO_LATIN1,
@@ -218,13 +228,13 @@ module Eikogram
           @fonts = fonts
         end
 
-        def visit(node, index)
+        def visit(node, index, invalidate: false)
           case node
-          when *WRITES then put(index)
-          when Model::Operators::Dictionary::Store then store(node, index)
-          when Model::InvokeProcedure then invalidate_writes(node.procedure)
-          when Model::Operators::ControlFlow::Exec
-            invalidate_writes(node.operand)
+          when *WRITES then put(index, invalidate: invalidate)
+          when Model::Operators::Dictionary::Store
+            store(node, index) unless invalidate
+          else
+            scan_calls(node, index)
           end
         end
 
@@ -300,6 +310,37 @@ module Eikogram
           scope || @scopes.last
         end
 
+        def scan_calls(node, index)
+          case node
+          when Model::InvokeProcedure then invalidate_writes(node.procedure)
+          when Model::Operators::ControlFlow::Exec
+            invalidate_writes(node.operand)
+          when Model::Operators::ControlFlow::Repeat
+            invalidate_writes(node.body) unless zero_repetitions?(index)
+          when *PROCEDURE_OPERATORS
+            invalidate_writes(node.body)
+          else
+            scan_branches(node, index)
+          end
+        end
+
+        # The parser also reports zero for a computed count. Only skip
+        # the body when the source actually contains a literal zero.
+        def zero_repetitions?(index)
+          index >= 2 && number(@nodes[index - 2])&.zero?
+        end
+
+        def scan_branches(node, index)
+          case node
+          when Model::Operators::ControlFlow::If
+            invalidate_writes(node.body) unless keyword(index - 2) == "false"
+          when Model::Operators::ControlFlow::Ifelse
+            condition = keyword(index - 3)
+            invalidate_writes(node.if_body) unless condition == "false"
+            invalidate_writes(node.else_body) unless condition == "true"
+          end
+        end
+
         # Procedures are inspected in isolation. Only a visible invocation
         # can affect the caller's arrays. Do not execute the procedure or
         # assume a particular control flow or result for its writes.
@@ -308,7 +349,7 @@ module Eikogram
 
           scanner = self.class.new(procedure.body, @scopes, @fonts)
           procedure.body.each_with_index do |node, index|
-            scanner.put(index, invalidate: true) if WRITES.include?(node.class)
+            scanner.visit(node, index, invalidate: true)
           end
         end
 
@@ -316,23 +357,44 @@ module Eikogram
         # effects. An unmodeled operator (e.g. cvn) may take more operands,
         # so keep looking for a bound array up to the preceding statement.
         def put_target(index)
+          each_target_position(index) do |position, uncertain|
+            encoding = put_array(position)
+            return [position, encoding] if encoding
+            return unless uncertain
+          end
+          nil
+        end
+
+        def each_target_position(index)
           needed = 2
           uncertain = false
           (index - 1).downto(0) do |position|
             node = @nodes[position]
-            if needed <= 0
-              encoding = put_array(position)
-              return [position, encoding] if encoding
-              return unless uncertain
+            case node
+            when Model::Operators::Stack::Roll, Model::Operators::Stack::Exch
+              needed = depth_before_rotation(node, needed)
+            else
+              yield position, uncertain if needed <= 0
+              effect = operand_effect(node, needed)
+              return if effect == :boundary
+
+              uncertain |= effect.nil?
+              needed -= effect || 1
             end
-
-            effect = operand_effect(node, needed)
-            return if effect == :boundary
-
-            uncertain |= effect.nil?
-            needed -= effect || 1
           end
-          nil
+        end
+
+        # Trace the target's depth from the top back through a stack rotation.
+        # roll also consumes its two numeric operands, which we walk past next.
+        def depth_before_rotation(node, depth)
+          if node.is_a?(Model::Operators::Stack::Exch)
+            return (0..1).cover?(depth) ? 1 - depth : depth
+          end
+
+          if depth >= 0 && depth < node.count
+            depth = (depth + node.positions) % node.count
+          end
+          depth + 2
         end
 
         # A dup duplicates the array reference, leaving it on the stack for
@@ -344,6 +406,9 @@ module Eikogram
             position -= 1
           end
           return font_array(position) if keyword(position) == "get"
+          if position.positive? && keyword(position) == "load"
+            return named(glyph(@nodes[position - 1]))
+          end
 
           named(keyword(position))
         end

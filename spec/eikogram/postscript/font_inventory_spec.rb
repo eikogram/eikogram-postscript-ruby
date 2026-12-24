@@ -525,6 +525,89 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq(expected)
   end
 
+  [
+    "0 1 255 { MyEnc exch /space put } for",
+    "true { MyEnc 65 /Alpha put } if",
+    "true { MyEnc 65 /Alpha put } {} ifelse",
+    "false {} { MyEnc 65 /Alpha put } ifelse",
+    "2 { MyEnc 65 /Alpha put } repeat",
+    "{ MyEnc 65 /Alpha put exit } loop",
+    "[65 66] { MyEnc exch /space put } forall",
+    "true { 2 { MyEnc 65 [/Alpha /Beta] putinterval } repeat } if",
+  ].each do |statement|
+    it "invalidates the shared vector for #{statement}" do
+      source = <<~PS
+        /MyEnc StandardEncoding 256 array copy def
+        /Alias MyEnc def
+        /Other MyEnc 256 array copy def
+        #{statement}
+        /F << /FontType 1 /Encoding MyEnc >> definefont pop
+        /G << /Encoding Alias >> definefont pop
+        /H << /Encoding Other >> definefont pop
+      PS
+      expected = [font("F", :embedded, font_type: 1), font("G", :embedded),
+                  font("H", :embedded, encoding: standard)]
+      expect(inventory(source)).to eq(expected)
+    end
+  end
+
+  it "preserves a vector when literal control operands skip the writes" do
+    source = <<~PS
+      /MyEnc StandardEncoding 256 array copy def
+      false { MyEnc 65 /Alpha put } if
+      true {} { MyEnc 65 /Alpha put } ifelse
+      false { MyEnc 65 /Alpha put } {} ifelse
+      0 { MyEnc 65 /Alpha put } repeat
+      /F << /Encoding MyEnc >> definefont pop
+    PS
+    expect(inventory(source)).to eq([font("F", :embedded, encoding: standard)])
+  end
+
+  it "updates the shared array fetched by load" do
+    source = <<~PS
+      /MyEnc StandardEncoding 256 array copy def
+      /MyEnc load 65 /Alpha put
+      /F << /FontType 1 /Encoding MyEnc >> definefont pop
+    PS
+    encoding = inventory(source).first.fetch(:encoding)
+    expect(encoding.glyph_names("AB")).to eq(%w[Alpha B])
+  end
+
+  it "invalidates only the vector rolled under computed put operands" do
+    source = <<~PS
+      /MyEnc StandardEncoding 256 array copy def
+      /Other MyEnc 256 array copy def
+      [65 /Alpha 66 /Beta] aload pop
+      MyEnc 3 1 roll put MyEnc 3 1 roll put
+      /F << /FontType 1 /Encoding MyEnc >> definefont pop
+      /G << /Encoding Other >> definefont pop
+    PS
+    expected = [font("F", :embedded, font_type: 1),
+                font("G", :embedded, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "traces a loaded array through a negative roll" do
+    source = <<~PS
+      /MyEnc StandardEncoding 256 array copy def
+      /Alpha /MyEnc load 65 3 -1 roll put
+      /F << /Encoding MyEnc >> definefont pop
+    PS
+    expect(inventory(source)).to eq([font("F", :embedded)])
+  end
+
+  it "clears an unresolved replacement encoding and preserves references" do
+    source = <<~PS
+      /F << /FontType 1 /Encoding StandardEncoding >> definefont pop
+      /G << /FontType 1 /Encoding ISOLatin1Encoding >> definefont pop
+      /F << /FontType 1 /Encoding unknownthing >> definefont pop
+      /G findfont pop
+    PS
+    expected = [font("F", :embedded, font_type: 1),
+                font("G", :embedded, font_type: 1, encoding: latin1)]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "rebinds the nearest encoding with store without changing aliases" do
     source = <<~PS
       /MyE StandardEncoding def
