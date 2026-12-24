@@ -15,7 +15,7 @@ module Eikogram
 
       attr_reader :literal, :family, :components, :alternate, :tint_transform,
                   :colorants, :base, :parameters, :high_value, :lookup,
-                  :attributes
+                  :attributes, :process
 
       alias hival high_value
 
@@ -34,6 +34,23 @@ module Eikogram
         @colorants = [].freeze
         read_family(values)
         freeze
+      end
+
+      # The DeviceN attributes Subtype name (e.g. "NChannel"), or nil.
+      def subtype
+        value = attributes && attributes["Subtype"]
+        value.is_a?(Model::Literals::Name) ? value.value : nil
+      end
+
+      # Separation /All: marks every colorant, so conversion policy must
+      # not treat it as an ordinary spot colorant.
+      def all?
+        family == "Separation" && colorants == ["All"]
+      end
+
+      # Separation /None: produces no marks on any device.
+      def none?
+        family == "Separation" && colorants == ["None"]
       end
 
       # Conversion-policy classification: :device, :cie, :icc, :special
@@ -120,10 +137,20 @@ module Eikogram
         @colorants = read_colorants(values[1])
         @components = colorants.length
         @alternate = self.class.from_literal(values[2])
-        @tint_transform = values[3]
-        return if tint_transform.is_a?(Model::Literals::Procedure)
+        @tint_transform = procedure(values[3])
+        read_process
+      end
+
+      def procedure(value)
+        return value if value.is_a?(Model::Literals::Procedure)
 
         raise ArgumentError, "tint transform must be a Procedure"
+      end
+
+      # The NChannel /Process /ColorSpace, parsed as a ColorSpace.
+      def read_process
+        space_literal = attribute_dictionary("Process")&.[]("ColorSpace")
+        @process = self.class.from_literal(space_literal) if space_literal
       end
 
       def read_tint_length(values)
