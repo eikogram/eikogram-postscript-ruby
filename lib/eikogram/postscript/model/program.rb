@@ -65,7 +65,7 @@ module Eikogram
           counts = Hash.new(0)
           dsc_comments.each do |comment|
             keyword = comment.text.delete_prefix("%%").strip[/\A[^:\s]+/]
-            next if keyword.nil? || keyword == "+"
+            next if keyword.nil? || keyword.start_with?("+")
             next if RECOGNISED_DSC_KEYWORDS.include?(keyword)
             next if Section::BOUNDARY.match?(keyword)
 

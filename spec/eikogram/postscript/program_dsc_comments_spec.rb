@@ -78,6 +78,16 @@ RSpec.describe Eikogram::Postscript::Model::Program, "#dsc_comments" do # ruboco
       )
     end
 
+    it "excludes continuations without a space in the header and body" do
+      source = "%%Title: t\n%%+more\n%%EndComments\n" \
+               "%%Orientation: Portrait\n%%+font\nshowpage\n"
+      program = Eikogram::Postscript::Source.parse(source)
+
+      expect(program.header.title).to eq("t\nmore")
+      expect(program.body.first.text).to eq("Orientation: Portrait\n%%+font")
+      expect(program.unknown_dsc_keywords).to eq("Orientation" => 1)
+    end
+
     it "is empty when every keyword is recognised" do
       program = Eikogram::Postscript::Source.parse("%%Title: x\n%%EOF\n")
       expect(program.unknown_dsc_keywords).to eq({})

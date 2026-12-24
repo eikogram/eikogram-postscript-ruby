@@ -300,12 +300,34 @@ module Eikogram
           nil
         end
 
+        # Section markers are a fallback when the outer header omits EndComments.
         def header_boundary
-          # Stop at invalid encoding; apply_dsc reports it as a SyntaxError.
-          tokens.find do |token|
-            token.type != :dsc || !token.value.valid_encoding? ||
-              token.value.strip.match?(/\A(?:(?:EndComments|EOF|Trailer)\z|BeginDocument:)/)
+          inferred = nil
+          depth = 0
+          boundary = each_leading_dsc do |token, text|
+            case text
+            when "EndComments" then return token if depth.zero?
+            when "Trailer" then inferred ||= token
+            when /\ABeginDocument:/
+              inferred ||= token
+              depth += 1
+            when "EndDocument" then depth = [depth - 1, 0].max
+            end
           end
+          inferred || boundary
+        end
+
+        # Return the token that ends the initial run of comments, if any.
+        def each_leading_dsc
+          tokens.each do |token|
+            return token unless token.type == :dsc && token.value.valid_encoding?
+
+            text = token.value.strip
+            return token if text == "EOF"
+
+            yield token, text
+          end
+          nil
         end
 
         def document_delimiter?(token)

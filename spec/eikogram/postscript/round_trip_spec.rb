@@ -264,6 +264,30 @@ RSpec.describe "postscript round-trip property" do
       .to eq(output)
   end
 
+  ["%%BeginDocument: x.eps\n%%EndDocument", "%%Trailer"].each do |section|
+    it "honours EndComments after #{section.lines.first.chomp}",
+       :aggregate_failures do
+      source = "%%Title: t\n#{section}\n%%BoundingBox: 0 0 10 10\n" \
+               "%%EndComments\nshowpage\n"
+      program = Eikogram::Postscript.parse(source)
+      output = Eikogram::Postscript.serialize(program)
+
+      expect(program.header.bounding_box).to eq([0.0, 0.0, 10.0, 10.0])
+      expect(output.lines.count("%%EndComments\n")).to eq(1)
+      expect(output).to include("#{section}\n%%EndComments\nshowpage\n")
+    end
+  end
+
+  it "keeps an embedded EndComments out of an unterminated outer header" do
+    body = "%%BeginDocument: x.eps\n%%Title: inner\n%%EndComments\n" \
+           "%%EndDocument\nshowpage\n"
+    program = Eikogram::Postscript.parse("%%Title: outer\n#{body}")
+
+    expect(program.header.title).to eq("outer")
+    expect(Eikogram::Postscript.serialize(program))
+      .to end_with("%%EndComments\n#{body}%%EOF\n")
+  end
+
   it "keeps body continuations out of the header without EndComments" do
     header = "%%DocumentFonts: Helvetica\n%%+ Courier\n%%BeginSetup\n"
     body = "0\npop\n\n%%+ orphan\n%%+ another\n" \
