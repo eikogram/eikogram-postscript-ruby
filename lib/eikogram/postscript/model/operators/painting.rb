@@ -53,9 +53,15 @@ module Eikogram
             SEQUENCE = [Literals::ArrayLiteral, Literals::StringLiteral,
                         Literals::HexLiteral, Literals::Procedure].freeze
 
-            def self.sequence?(value) = SEQUENCE.any? { |k| value.is_a?(k) }
+            def self.sequence?(value)
+              return value.operator_keyword == "upath" if value.is_a?(Computed)
+
+              SEQUENCE.any? { |k| value.is_a?(k) }
+            end
 
             def self.matrix?(value)
+              return value.operator_keyword == "matrix" if value.is_a?(Computed)
+
               value.is_a?(Literals::ArrayLiteral) && value.length == 6 &&
                 value.all? { |e| NUMERIC.any? { |k| e.is_a?(k) } }
             end

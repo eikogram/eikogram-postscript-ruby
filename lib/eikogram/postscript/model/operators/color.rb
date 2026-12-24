@@ -132,7 +132,7 @@ module Eikogram
             def self.from_operands(stack)
               ncomp = stack.pop_number.to_i
               multi = boolean(stack.pop)
-              sources = pop_sources(stack, multi == true ? ncomp : 1)
+              sources = pop_sources(stack, multi, ncomp)
               matrix = stack.pop
               bits = stack.pop_number.to_i
               height = stack.pop_number.to_i
@@ -154,9 +154,12 @@ module Eikogram
             end
             private_class_method :boolean
 
-            # Pops +count+ data sources (at least one), in source order.
-            def self.pop_sources(stack, count)
-              Array.new([count, 1].max) { stack.pop }.reverse
+            # Only RGB and CMYK need extra sources. For unsupported counts,
+            # keep the single-source shape and leave earlier operands alone.
+            def self.pop_sources(stack, multi, ncomp)
+              return [stack.pop] unless multi == true && [3, 4].include?(ncomp)
+
+              Array.new(ncomp) { stack.pop }.reverse
             end
             private_class_method :pop_sources
           end

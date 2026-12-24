@@ -247,6 +247,30 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Color do
       expect(stack).to be_empty
     end
 
+    it "reads all four sources for CMYK" do
+      push_header
+      sources = [proc_a, proc_b, proc_c, lit::Procedure.new]
+      sources.each { |source| stack.push(source) }
+      stack.push(computed("true")).push(lit::Number.new(4))
+      op = described_class::Colorimage.from_operands(stack)
+
+      expect(op.sources).to eq(sources)
+      expect(stack).to be_empty
+    end
+
+    [0, 2, 5, 10**30].each do |count|
+      it "limits unsupported count #{count} to one source" do
+        stack.push(42)
+        push_header
+        stack.push(proc_a).push(computed("true")).push(lit::Number.new(count))
+        op = described_class::Colorimage.from_operands(stack)
+
+        expect(op.sources).to eq([proc_a])
+        expect(op.width).to eq(8)
+        expect(stack.to_a).to eq([42])
+      end
+    end
+
     it "keeps an unresolved multi flag and reads one source" do
       push_header
       stack.push(proc_a).push(computed("load"))

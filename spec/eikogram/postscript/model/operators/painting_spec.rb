@@ -180,6 +180,21 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
     end
 
     %w[ustroke ustrokepath].each do |keyword|
+      it "keeps the computed path below a literal matrix for #{keyword}" do
+        op = Eikogram::Postscript.parse(
+          "false upath [1 0 0 1 0 0] #{keyword}",
+        ).body.last
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(op.matrix).to be_a(lit::ArrayLiteral)
+      end
+
+      it "keeps the matrix operator result for #{keyword}" do
+        source = "[0 0 /moveto] matrix #{keyword}"
+        op = Eikogram::Postscript.parse(source).body.last
+        expect(op.userpath).to be_a(lit::ArrayLiteral)
+        expect(op.matrix.operator_keyword).to eq("matrix")
+      end
+
       it "pops a user path for #{keyword}" do
         stack.push(userpath)
         op = operators[keyword].from_operands(stack)
@@ -198,6 +213,15 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
     end
 
     %w[infill ineofill instroke].each do |keyword|
+      it "uses upath as the sole operand of #{keyword}" do
+        source = "42 false upath #{keyword} pop setgray"
+        program = Eikogram::Postscript.parse(source)
+        op = program.body.grep(operators[keyword]).first
+        expect(op).not_to be_point_form
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(program.body.last.gray).to eq(42)
+      end
+
       it "reads the x y form of #{keyword}" do
         push_numbers(3, 4)
         op = operators[keyword].from_operands(stack)
@@ -218,6 +242,16 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
     end
 
     %w[inufill inueofill inustroke].each do |keyword|
+      it "preserves the operand below a computed probe for #{keyword}" do
+        source = "42 false upath true upath #{keyword} pop setgray"
+        program = Eikogram::Postscript.parse(source)
+        op = program.body.grep(operators[keyword]).first
+        expect(op).not_to be_point_form
+        expect(op.probe.operator_keyword).to eq("upath")
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(program.body.last.gray).to eq(42)
+      end
+
       it "reads x y userpath for #{keyword}" do
         push_numbers(3, 4)
         stack.push(userpath)
@@ -239,6 +273,14 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Painting do
         expect(op.operand_values).to eq([other_path, userpath])
         expect(stack).to be_empty
       end
+    end
+
+    it "recognizes a computed path and matrix after point coordinates" do
+      source = "3 4 false upath matrix inustroke"
+      op = Eikogram::Postscript.parse(source).body.last
+      expect(op.point).to eq([3, 4])
+      expect(op.userpath.operator_keyword).to eq("upath")
+      expect(op.matrix.operator_keyword).to eq("matrix")
     end
 
     it "reads the optional matrix of inustroke in both forms" do
