@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../deferred_dsc"
+
 module Eikogram
   module Postscript
     module Source
@@ -11,6 +13,8 @@ module Eikogram
         attr_reader :tokens, :stack, :body, :header, :dict_stack, :recursion_depth
 
         MAX_PROC_DEPTH = 64
+
+        ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
         def initialize(tokens, in_body: false, depth: 0)
           @tokens = tokens
@@ -32,6 +36,9 @@ module Eikogram
         def build
           Model::Operators.load_all!
           consume_until(tokens.length)
+          DeferredDsc.resolve(@header.comments, @body).each_value do |fields|
+            @header = @header.with(**fields)
+          end
           Model::Program.new(header: @header, body: @body,
                              dsc_comments: @dsc_comments)
         end
@@ -293,12 +300,34 @@ module Eikogram
           nil
         end
 
+        # Section markers are a fallback when the outer header omits EndComments.
         def header_boundary
-          # Stop at invalid encoding; apply_dsc reports it as a SyntaxError.
-          tokens.find do |token|
-            token.type != :dsc || !token.value.valid_encoding? ||
-              token.value.strip.match?(/\A(?:EndComments|EOF)\z/)
+          inferred = nil
+          depth = 0
+          boundary = each_leading_dsc do |token, text|
+            case text
+            when "EndComments" then return token if depth.zero?
+            when "Trailer" then inferred ||= token
+            when /\ABeginDocument:/
+              inferred ||= token
+              depth += 1
+            when "EndDocument" then depth = [depth - 1, 0].max
+            end
           end
+          inferred || boundary
+        end
+
+        # Return the token that ends the initial run of comments, if any.
+        def each_leading_dsc
+          tokens.each do |token|
+            return token unless token.type == :dsc && token.value.valid_encoding?
+
+            text = token.value.strip
+            return token if text == "EOF"
+
+            yield token, text
+          end
+          nil
         end
 
         def document_delimiter?(token)
@@ -361,7 +390,7 @@ module Eikogram
         def body_marker_class(keyword)
           case keyword
           when "Page" then Model::Program::Page
-          when *Model::Program::Section::KEYWORDS, /\A(?:Begin|End)/
+          when *Model::Program::Section::KEYWORDS, Model::Program::Section::BOUNDARY
             Model::Program::Section
           else Model::Program::DSCMarker
           end
@@ -410,25 +439,21 @@ module Eikogram
         end
 
         def apply_dsc_header(text, keyword, value)
+          if (fields = DeferredDsc.numeric_fields(text))
+            @header = @header.with(**fields)
+            return
+          end
+
           case text
-          when /\ABoundingBox:\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\z/
-            @header = @header.with(bounding_box: [
-                                     ::Regexp.last_match(1).to_f, ::Regexp.last_match(2).to_f,
-                                     ::Regexp.last_match(3).to_f, ::Regexp.last_match(4).to_f
-                                   ])
-          when /\AHiResBoundingBox:\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\z/
-            @header = @header.with(hires_bounding_box: [
-                                     ::Regexp.last_match(1).to_f, ::Regexp.last_match(2).to_f,
-                                     ::Regexp.last_match(3).to_f, ::Regexp.last_match(4).to_f
-                                   ])
           when /\A(?:Title|Creator|CreationDate):/
             @dsc_target = Model::Program::Header::TEXT_FIELDS.fetch(keyword)
             @header = @header.with(@dsc_target => value)
-          when /\APages:\s*(\d+)(?:\s+(\d+))?\z/
-            @header = @header.with(page_count: ::Regexp.last_match(1).to_i,
-                                   pages: ::Regexp.last_match(2)&.to_i)
           when /\ALanguageLevel:\s*(\d+)\z/
             @header = @header.with(language_level: ::Regexp.last_match(1).to_i)
+          when ATEND_HEADER
+            # Deferred to the trailer, whose value then sets the field. The
+            # comment stays so the serializer can write the (atend) form back.
+            @header = @header.with(comments: @header.comments + [[keyword, value]])
           else
             @dsc_target = @header.comments.length unless value.nil?
             @header = @header.with(comments: @header.comments + [[keyword, value]],
