@@ -313,6 +313,17 @@ module Eikogram
         case node
         when Model::Operators::Font::Findfont
           record(literal_name(node.name))
+        when Model::Operators::Font::Selectfont
+          record(literal_name(node.name)) if font_scale?(node.size)
+        when Model::Operators::Resource::Findresource
+          record_resource(node.key, node.category)
+        else
+          scan_composite_node(node, resource, internal)
+        end
+      end
+
+      def scan_composite_node(node, resource, internal)
+        case node
         when Model::Literals::Procedure
           scan_sequence(node.body, internal: internal)
         when Model::Literals::ArrayLiteral
@@ -342,21 +353,8 @@ module Eikogram
 
       def scan_font_operator(keyword, nodes, index, dictionaries)
         case keyword
-        when "selectfont"
-          if font_scale?(nodes[index - 1])
-            record(literal_name(nodes[index - 2]))
-          end
         when "definefont"
           register_font(nodes, index, dictionaries)
-        else
-          scan_resource_operator(keyword, nodes, index)
-        end
-      end
-
-      def scan_resource_operator(keyword, nodes, index)
-        case keyword
-        when "findresource"
-          record_resource(nodes[index - 2], nodes[index - 1])
         when "composefont"
           record_composite(nodes, index) if index >= 3
         when "StartData"
