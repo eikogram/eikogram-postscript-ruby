@@ -95,9 +95,9 @@ Status labels used below:
  `%%Creator:` (the `creator:` option, default `Eikogram::Postscript`, with no version, so output does not change
  between releases),
  `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
- `%%Title:` only when present, with one `%%+` continuation line for each
- additional title line (LF, CRLF and CR all count as line breaks),
- `%%LanguageLevel: 3`, `%%EndComments`.
+ `%%Title:` only when present, `%%LanguageLevel: 3`, `%%EndComments`.
+ For each CR, LF or CRLF in a DSC text value, `Serializer#emit_dsc_text`
+ starts a new continuation line with `%%+` followed by a space.
 |Implemented
 
 |Header fields not listed above

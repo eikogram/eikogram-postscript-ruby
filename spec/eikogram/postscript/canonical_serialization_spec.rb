@@ -111,7 +111,7 @@ RSpec.describe "PostScript canonical serialization" do
         .to eq("caf\xE9".b)
     end
 
-    it "writes a multi-line title as %%+ continuation lines" do
+    it "writes a multi-line title with a %%+ continuation" do
       header = Eikogram::Postscript::Model::Program::Header.new(title: "A\nB")
       program = Eikogram::Postscript::Model::Program.new(header: header)
       expect(Eikogram::Postscript.serialize(program, creator: "Test"))
