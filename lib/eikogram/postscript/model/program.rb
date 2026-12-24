@@ -42,31 +42,77 @@ module Eikogram
           end
         end
 
+        FontResource = Struct.new(:name, :category, keyword_init: true)
+
+        # Each statically named resource appears once per category, in order
+        # of first use or definition. Procedure bodies are inspected as stored.
+        def font_resources
+          resources = []
+          each_stored_node do |node|
+            font_operands(node) do |operand, category|
+              name = resource_name(operand)
+              next unless name
+
+              resources << FontResource.new(
+                name: name.dup.freeze, category: category.dup.freeze,
+              ).freeze
+            end
+          end
+          resources.uniq.freeze
+        end
+
         # Counts stored unknown-operator nodes, including literal containers.
         # Procedure calls do not count their referenced body again.
         def unknown_operators
           counts = Hash.new(0)
-          pending = body.dup
-          until pending.empty?
-            node = pending.pop
-            case node
-            when UnknownOperator
-              counts[node.keyword] += 1
-            else
-              pending.concat(unknown_operator_children(node))
-            end
+          each_stored_node do |node|
+            counts[node.keyword] += 1 if node.is_a?(UnknownOperator)
           end
           counts
         end
 
         private
 
-        def unknown_operator_children(node)
+        def each_stored_node
+          pending = body.reverse
+          until pending.empty?
+            node = pending.pop
+            yield node
+            stored_children(node).reverse_each { |child| pending << child }
+          end
+        end
+
+        def stored_children(node)
           case node
           when Literals::Procedure then node.body
           when Literals::ArrayLiteral then node.elements
           when Literals::Dictionary then node.entries.to_a.flatten(1)
           else []
+          end
+        end
+
+        def resource_name(node)
+          case node
+          when Literals::Name then node.value if node.literal?
+          when Literals::StringLiteral then node.value
+          when String then node
+          end
+        end
+
+        def font_operands(node)
+          case node
+          when Operators::Font::Findfont, Operators::Font::Selectfont,
+               Operators::Font::Definefont
+            yield node.name, "Font"
+          when Operators::Font::Findresource, Operators::Font::Defineresource
+            category = resource_name(node.category)
+            return unless %w[Font CIDFont CMap].include?(category)
+
+            yield node.name, category
+          when Operators::Font::Composefont
+            yield node.name, "Font"
+            yield node.cmap, "CMap"
+            node.direct_cid_fonts.each { |name| yield name, "CIDFont" }
           end
         end
 

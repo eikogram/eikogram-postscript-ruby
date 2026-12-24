@@ -53,7 +53,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+clipsave+` |graphics-state |3 |override |`Eikogram::Postscript::Model::Operators::GraphicsState::Clipsave`
 |`+closepath+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Closepath`
 |`+colorimage+` |painting |2 |override |`UnknownOperator`
-|`+composefont+` |font-text |3 |override |`UnknownOperator`
+|`+composefont+` |font-text |3 |override |`Eikogram::Postscript::Model::Operators::Font::Composefont`
 |`+concat+` |transformations |1 |guide |`Eikogram::Postscript::Model::Operators::Transformations::Concat`
 |`+concatmatrix+` |transformations |1 |guide |`UnknownOperator`
 |`+copy+` |stack-manipulation |1 |guide |`UnknownOperator`
@@ -107,8 +107,8 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+cvx+` |array-string, control-flow |1 |guide |`UnknownOperator`
 |`+def+` |dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Dictionary::Def`
 |`+defaultmatrix+` |transformations |1 |guide |`UnknownOperator`
-|`+definefont+` |font-text |1 |override |`UnknownOperator`
-|`+defineresource+` |resource |2 |override |`UnknownOperator`
+|`+definefont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Definefont`
+|`+defineresource+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Font::Defineresource`
 |`+defineuserobject+` |virtual-memory |2 |override |`UnknownOperator`
 |`+deletefile+` |file-io |2 |override |`UnknownOperator`
 |`+dict+` |dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Dictionary::Dict`
@@ -144,7 +144,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+findcolorrendering+` |resource |3 |override |`UnknownOperator`
 |`+findencoding+` |font-text |2 |override |`UnknownOperator`
 |`+findfont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Findfont`
-|`+findresource+` |resource |2 |override |`UnknownOperator`
+|`+findresource+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Font::Findresource`
 |`+floor+` |arithmetic-math |1 |guide |`Eikogram::Postscript::Model::Operators::Arithmetic::Floor`
 |`+for+` |control-flow |1 |guide |`Eikogram::Postscript::Model::Operators::ControlFlow::For`
 |`+forall+` |array-string, control-flow, dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Forall`
@@ -231,7 +231,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+scalefont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Scalefont`
 |`+scheck+` |virtual-memory |2 |override |`UnknownOperator`
 |`+search+` |array-string |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Search`
-|`+selectfont+` |font-text |2 |override |`UnknownOperator`
+|`+selectfont+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Selectfont`
 |`+serialnumber+` |miscellaneous |2 |override |`UnknownOperator`
 |`+setbbox+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Setbbox`
 |`+setblackgeneration+` |color |2 |override |`UnknownOperator`
@@ -323,4 +323,4 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 
 Coverage is grouped by introduction level, not cumulative interpreter support; modeled/total counts registered gem classes against vocabulary entries. The Level 2/3 vocabulary includes the operators listed in https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM 3rd edition, Appendix A.1 and A.2], including compatibility aliases and Level 3 ProcSet operators (which require their respective resource).
 
-313 operators; 140 with a gem class; 173 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 18/113, level 3: 4/39.
+313 operators; 145 with a gem class; 168 represented as UnknownOperator. By introduction level (modeled/total): level 1: 119/161, level 2: 21/113, level 3: 5/39.
