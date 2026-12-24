@@ -346,33 +346,13 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(read_fixture("fonts/type0_cmap.ps"))).to eq(expected)
   end
 
-  [
-    "/CIDA /CIDFont findresource [exch]",
-    "[/CIDA /CIDFont findresource]",
-  ].each do |array|
-    it "links the CIDFont in #{array} to the Type 0 font" do
-      source = "/Comp /Identity-H #{array} composefont pop"
-      expected = [
-        cidfont("CIDA", :referenced),
-        font("Comp", :embedded, font_type: 0, cmap: "Identity-H",
-                                descendants: ["CIDA"]),
-        cmap("Identity-H", :referenced),
-      ]
-      expect(inventory(source)).to eq(expected)
-    end
-  end
-
-  it "links an exchanged CIDFont across an intervening DSC comment" do
-    source = <<~PS
-      /Comp /Map /CIDA
-      %%Foo: bar
-      [exch] composefont pop
-    PS
+  it "links the CIDFont in [/CIDA /CIDFont findresource] to the Type 0 font" do
+    source = "/Comp /Identity-H [/CIDA /CIDFont findresource] composefont pop"
     expected = [
       cidfont("CIDA", :referenced),
-      font("Comp", :embedded, font_type: 0, cmap: "Map",
+      font("Comp", :embedded, font_type: 0, cmap: "Identity-H",
                               descendants: ["CIDA"]),
-      cmap("Map", :referenced),
+      cmap("Identity-H", :referenced),
     ]
     expect(inventory(source)).to eq(expected)
   end

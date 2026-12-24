@@ -235,8 +235,6 @@ module Eikogram
       private_constant :Dictionaries
 
       def scan_sequence(nodes, resource = nil, internal: false)
-        # Resource boundaries have already been applied using body indices.
-        nodes = nodes.grep_v(Model::Program::DSCMarker)
         dictionaries = Dictionaries.new(nodes)
         components = font_components(nodes)
         nodes.each_with_index do |node, index|
@@ -296,19 +294,18 @@ module Eikogram
         when Model::Operators::Font::Definefont
           register_font(index, dictionaries) if index >= 2
         else
-          scan_font_operator(nodes, index) if index >= 2
+          scan_font_operator(node, index) if index >= 2
         end
       end
 
-      def scan_font_operator(nodes, index)
-        node = nodes[index]
+      def scan_font_operator(node, index)
         case node
         when Model::Operators::Font::Selectfont
           record(literal_name(node.name)) if font_scale?(node.scale)
         when Model::Operators::Font::Findresource
           record_resource(node.name, node.category)
         when Model::Operators::Font::Composefont
-          record_composite(node, nodes[index - 2]) if index >= 3
+          record_composite(node) if index >= 3
         end
       end
 
@@ -336,13 +333,13 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(node, previous)
+      def record_composite(node)
         name = literal_name(node.name)
         return unless name
 
         cmap = literal_name(node.cmap)
         record(cmap, kind: :cmap)
-        descendants = node.cid_font_operands(previous).filter_map do |operand|
+        descendants = node.cid_font_operands.filter_map do |operand|
           literal_name(operand)
         end
         descendants.each { |child| record(child, kind: :cidfont) }

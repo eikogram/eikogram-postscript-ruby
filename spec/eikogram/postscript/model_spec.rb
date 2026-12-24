@@ -150,47 +150,6 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
-      it "lists the composite, CMap and CIDFont exchanged into the array" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /Comp /Identity-H /CIDA /CIDFont findresource [exch] composefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "Identity-H", category: "CMap" },
-           { name: "CIDA", category: "CIDFont" }],
-        )
-      end
-
-      it "keeps the exchanged CIDFont across a DSC comment" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /Comp /Map /CIDA
-          %%Foo: bar
-          [exch] composefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "Map", category: "CMap" },
-           { name: "CIDA", category: "CIDFont" }],
-        )
-        expect(Eikogram::Postscript.serialize(program)).to include("%%Foo: bar")
-      end
-
-      it "keeps lookup order with DSC comments around [exch] in a procedure" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          {
-            /Comp /Map /CIDA /CIDFont findresource
-            %%Before
-            [exch]
-            %%After
-            composefont pop
-          }
-        PS
-
-        expect(program.font_resources.map(&:name)).to eq(%w[Comp Map CIDA])
-      end
-
       it "keeps direct CIDFonts alongside computed descendants and lookups" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Composite /Map [

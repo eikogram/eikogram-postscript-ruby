@@ -71,9 +71,8 @@ module Eikogram
 
         private
 
-        # DSC markers stay in the stored program but occupy no operand slots.
         def each_stored_node
-          pending = [[body.grep_v(DSCMarker), 0]]
+          pending = [[body, 0]]
           until pending.empty?
             siblings, index = pending.pop
             next if index == siblings.length
@@ -82,7 +81,7 @@ module Eikogram
             yield node, siblings, index
             pending << [siblings, index + 1]
             children = stored_children(node)
-            pending << [children.grep_v(DSCMarker), 0] unless children.empty?
+            pending << [children, 0] unless children.empty?
           end
         end
 
@@ -112,30 +111,24 @@ module Eikogram
             when Operators::Font::Findfont, Operators::Font::Selectfont
               yield node.name, "Font"
             when Operators::Font::Findresource, Operators::Font::Defineresource
-              named_resource(node, siblings[index + 2], &block)
+              named_resource(node, &block)
             when Operators::Font::Composefont
-              composite_operands(node, siblings, index, &block)
+              composite_operands(node, &block)
             end
           end
         end
 
-        def named_resource(node, following)
+        def named_resource(node)
           category = resource_name(node.category)
           return unless %w[Font CIDFont CMap].include?(category)
-
-          # Emit an exchanged lookup with its composite in operand order.
-          return if category == "CIDFont" &&
-            following.is_a?(Operators::Font::Composefont) &&
-            following.exchanged_descendant?
 
           yield node.name, category
         end
 
-        def composite_operands(node, siblings, index)
-          previous = siblings[index - 2] if index >= 2
+        def composite_operands(node)
           yield node.name, "Font"
           yield node.cmap, "CMap"
-          node.cid_font_operands(previous).each { |name| yield name, "CIDFont" }
+          node.cid_font_operands.each { |name| yield name, "CIDFont" }
         end
 
         # Body DSC markers retain their source spelling, including spacing.

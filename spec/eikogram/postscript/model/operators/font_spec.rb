@@ -60,19 +60,6 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Font do
   end
 
   describe "::Composefont" do
-    it "takes the exchanged descendant off the stack before the CMap" do
-      program = Eikogram::Postscript.parse(<<~PS)
-        /Outer /Comp /Identity-H /CIDA /CIDFont findresource [exch] composefont
-        pop findfont
-      PS
-      op = program.body[-3]
-
-      expect(op.name.value).to eq("Comp")
-      expect(op.cmap.value).to eq("Identity-H")
-      expect(op.cid_fonts.elements.map(&:keyword)).to eq(["exch"])
-      expect(program.body.last.name.value).to eq("Outer")
-    end
-
     it "retains independent names around executable array elements" do
       program = Eikogram::Postscript.parse(<<~PS)
         /Composite /Map [ /First boundChild /Second exch pop ] composefont

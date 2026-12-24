@@ -24,11 +24,6 @@ module Eikogram
           def empty? = @elements.empty?
           def [](idx) = @elements[idx]
 
-          # In [exch] the value below the opening mark becomes the sole item.
-          def exchanges_top?
-            length == 1 && elements.first.is_a?(Operators::Stack::Exch)
-          end
-
           def accept(visitor, ctx)
             visitor.visit_array(self, ctx)
           end

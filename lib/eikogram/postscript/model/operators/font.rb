@@ -127,15 +127,8 @@ module Eikogram
               descendant_values.grep_v(Operator)
             end
 
-            # A single [exch] wraps the preceding literal or resource lookup.
-            def exchanged_descendant?
-              cid_fonts.is_a?(Literals::ArrayLiteral) &&
-                cid_fonts.exchanges_top?
-            end
-
-            def cid_font_operands(previous)
-              values = exchanged_descendant? ? [previous] : descendant_values
-              values.filter_map do |value|
+            def cid_font_operands
+              descendant_values.filter_map do |value|
                 case value
                 when Findresource, Defineresource
                   value.name if cid_category?(value.category)
