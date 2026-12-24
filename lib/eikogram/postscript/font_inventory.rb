@@ -249,6 +249,11 @@ module Eikogram
           target, encoding = put_target(index)
           return unless encoding
 
+          if keyword(target) == "dup"
+            @retained_array = encoding
+            @retained_at = index + 1
+          end
+
           if target == index - 3
             code, glyph_name = assignment(index)
             encoding.override(code => glyph_name)
@@ -268,7 +273,7 @@ module Eikogram
           (index - 1).downto(0) do |position|
             node = @nodes[position]
             if needed <= 0
-              encoding = named(keyword(position))
+              encoding = put_array(position)
               return [position, encoding] if encoding
               return unless uncertain
             end
@@ -282,10 +287,19 @@ module Eikogram
           nil
         end
 
+        # A dup duplicates the array reference, leaving it on the stack for
+        # another adjacent dup/put. A fresh array or copy has no bound name.
+        def put_array(position)
+          return named(keyword(position)) unless keyword(position) == "dup"
+          return @retained_array if position == @retained_at
+
+          named(keyword(position - 1))
+        end
+
         def operand_effect(node, needed)
           return 1 unless node.is_a?(Model::Operator)
-          # A dup supplying the array belongs to the inline def idiom.
-          return :boundary if needed <= 0 && node.is_a?(Model::Operators::Stack::Dup)
+          # Do not scan through an unresolved dup into a copy's source.
+          return :boundary if needed <= 0 && node.keyword == "dup"
           return if node.class.consumes.nil?
           return :boundary if node.class.produces.zero?
 

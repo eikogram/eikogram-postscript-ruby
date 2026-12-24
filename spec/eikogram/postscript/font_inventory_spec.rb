@@ -458,6 +458,48 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(encoding).to be_frozen
   end
 
+  it "writes through a duplicated alias to the shared array" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /Alias Local def
+      Alias dup 65 /Alpha put pop
+      /A << /Encoding Local >> definefont pop
+      /B << /Encoding Alias >> definefont pop
+    PS
+    custom = standard.with_overrides(65 => "Alpha")
+    expected = [font("A", :embedded, encoding: custom),
+                font("B", :embedded, encoding: custom)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "tracks successive puts on the array retained by dup" do
+    source = <<~PS
+      /Local StandardEncoding 256 array copy def
+      /Alias Local def
+      Alias dup 65 /Alpha put dup 66 /Beta put pop
+      /A << /Encoding Local >> definefont pop
+    PS
+    encoding = inventory(source).first.fetch(:encoding)
+    expect(encoding.glyph_names("ABC")).to eq(%w[Alpha Beta C])
+  end
+
+  ["64 1 add /Alpha", "65 (Alpha) cvn"].each do |args|
+    it "invalidates both names after Alias dup #{args} put pop" do
+      source = <<~PS
+        /Local StandardEncoding 256 array copy def
+        /Alias Local def
+        /Separate Alias 256 array copy def
+        Alias dup #{args} put pop
+        /A << /Encoding Local >> definefont pop
+        /B << /Encoding Alias >> definefont pop
+        /C << /Encoding Separate >> definefont pop
+      PS
+      expected = [font("A", :embedded), font("B", :embedded),
+                  font("C", :embedded, encoding: standard)]
+      expect(inventory(source)).to eq(expected)
+    end
+  end
+
   ["64 1 add /Alpha", "32 dup add /Alpha", "65 (Alpha) cvn",
    "65 [/Alpha] 0 get"].each do |args|
     it "invalidates the target and its aliases for a computed put (#{args})" do
