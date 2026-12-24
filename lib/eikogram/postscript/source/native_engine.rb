@@ -115,7 +115,7 @@ module Eikogram
           # Ractor may touch. Hence +available?+ is false in a worker Ractor,
           # where +engine: :auto+ falls back to the Ruby lexer.
           def artifact
-            unless Ractor.main?
+            unless Eikogram::Postscript.main_ractor?
               unavailable!("needs the main Ractor (parsanol's native loader " \
                            "keeps class-level state)")
             end
