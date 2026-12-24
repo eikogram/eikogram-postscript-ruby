@@ -3,16 +3,19 @@
 require "spec_helper"
 
 RSpec.describe Eikogram::Postscript::FontInventory do
+  let(:latin1) { Eikogram::Postscript::FontEncoding::ISO_LATIN1 }
+  let(:standard) { Eikogram::Postscript::FontEncoding::STANDARD }
+
   def inventory(source)
     described_class.call(Eikogram::Postscript.parse(source)).map(&:to_h)
   end
 
   def font(name, classification, font_type: nil, cid_font_type: nil,
-           kind: nil, cmap: nil, usecmap: nil, descendants: [])
+           kind: nil, cmap: nil, usecmap: nil, descendants: [], encoding: nil)
     kind ||= cid_font_type.nil? ? :font : :cidfont
     { name: name, kind: kind, classification: classification,
       font_type: font_type, cid_font_type: cid_font_type, cmap: cmap,
-      usecmap: usecmap, descendants: descendants }
+      usecmap: usecmap, descendants: descendants, encoding: encoding }
   end
 
   def cmap(name, classification, usecmap: nil)
@@ -258,7 +261,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         currentdict end definefont pop
       PS
       expected = [font("Helvetica", :'standard-14'),
-                  font("Helvetica-ISO", :referenced)]
+                  font("Helvetica-ISO", :referenced, encoding: latin1)]
       expect(inventory(source)).to eq(expected)
     end
 
@@ -268,7 +271,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         /Encoding ISOLatin1Encoding def
         currentdict end definefont pop
       PS
-      expected = [font("Times-ISO", :referenced),
+      expected = [font("Times-ISO", :referenced, encoding: latin1),
                   font("Times-Roman", :'standard-14')]
       expect(inventory(source)).to eq(expected)
     end
@@ -291,7 +294,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       /Helvetica-ISO exch definefont pop
     PS
     expected = [font("Helvetica", :'standard-14'),
-                font("Helvetica-ISO", :referenced)]
+                font("Helvetica-ISO", :referenced, encoding: latin1)]
     expect(inventory(source)).to eq(expected)
   end
 
@@ -303,7 +306,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       currentdict end /Helvetica-ISO exch definefont pop
     PS
     expected = [font("Helvetica", :'standard-14'),
-                font("Helvetica-ISO", :referenced)]
+                font("Helvetica-ISO", :referenced, encoding: latin1)]
     expect(inventory(source)).to eq(expected)
   end
 
@@ -314,8 +317,117 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       currentdict end /Helvetica-ISO exch definefont pop
     PS
     expected = [font("Helvetica", :'standard-14'),
-                font("Helvetica-ISO", :referenced)]
+                font("Helvetica-ISO", :referenced, encoding: latin1)]
     expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps literal overrides on the re-encoded font alone" do
+    source = <<~PS
+      /Helvetica findfont dup length dict begin
+      { 1 index /FID ne {def} {pop pop} ifelse } forall
+      /Encoding StandardEncoding 256 array copy
+        dup 65 /Alpha put dup 233 /eacute put readonly def
+      currentdict end /Custom exch definefont pop
+      /Custom findfont
+    PS
+    custom = standard.with_overrides(65 => "Alpha", 233 => "eacute")
+    expected = [font("Custom", :referenced, encoding: custom),
+                font("Helvetica", :'standard-14')]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "reads built-in and custom vectors in inline dictionaries" do
+    source = <<~PS
+      /A << /FontType 1 /Encoding StandardEncoding >> definefont pop
+      << /FontName /B /FontType 3 /Encoding [/.notdef /star] >>
+    PS
+    custom = Eikogram::Postscript::FontEncoding.new(%w[.notdef star])
+    expected = [font("A", :embedded, font_type: 1, encoding: standard),
+                font("B", :embedded, font_type: 3, encoding: custom)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "resolves a named literal array without changing the parsed program" do
+    source = <<~PS
+      /MyEncoding [/.notdef /star] readonly def
+      /Stars << /FontType 3 /Encoding MyEncoding >> definefont pop
+    PS
+    program = Eikogram::Postscript.parse(source)
+    before = Eikogram::Postscript.serialize(program)
+    entry = described_class.call(program).first
+    expect(entry.encoding.glyph_names([1, 0])).to eq(%w[star .notdef])
+    expect(entry.encoding).to be_frozen
+    expect(Eikogram::Postscript.serialize(program)).to eq(before)
+  end
+
+  it "keeps a resource's encoding even when the font type is unknown" do
+    source = <<~PS
+      %%BeginResource: font First
+      /Encoding StandardEncoding def
+      %%EndResource
+      %%BeginResource: font Second
+      /Encoding unknownVector def
+      %%EndResource
+    PS
+    expected = [font("First", :embedded, encoding: standard),
+                font("Second", :embedded)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "copies the source vector's length and leaves the source intact" do
+    source = <<~PS
+      /Local StandardEncoding dup length array copy def
+      Local 65 /Alpha put
+      /A << /Encoding Local >> definefont pop
+      /B << /Encoding StandardEncoding >> definefont pop
+    PS
+    custom = standard.with_overrides(65 => "Alpha")
+    expected = [font("A", :embedded, encoding: custom),
+                font("B", :embedded, encoding: standard)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "uses a named vector and applies literal puts to a private copy" do
+    source = <<~PS
+      /BaseEncoding ISOLatin1Encoding def
+      /A 10 dict dup begin
+        /FontType 3 def /Encoding BaseEncoding 256 array copy def
+        Encoding 65 /Alpha put
+      end definefont pop
+      /B 10 dict dup begin /Encoding BaseEncoding def end definefont pop
+    PS
+    custom = latin1.with_overrides(65 => "Alpha")
+    expected = [font("A", :embedded, font_type: 3, encoding: custom),
+                font("B", :embedded, encoding: latin1)]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "recognizes a Type 1 array initialized with .notdef and dup put" do
+    source = <<~PS
+      %%BeginResource: font Custom
+      /FontType 1 def
+      /Encoding 256 array
+      0 1 255 {1 index exch /.notdef put} for
+      dup 65 /A put dup 65 /Alpha put readonly def
+      %%EndResource
+    PS
+    encoding = inventory(source).first.fetch(:encoding)
+    expect(encoding.glyph_names("ABC")).to eq(%w[Alpha .notdef .notdef])
+  end
+
+  it "leaves computed, malformed and out-of-range encodings unresolved" do
+    source = <<~PS
+      /A << /Encoding makeEncoding >> definefont pop
+      /B << /Encoding [/foo computeGlyph] >> definefont pop
+      /C 10 dict dup begin
+        /Encoding StandardEncoding 256 array copy dup -1 /oops put def
+      end definefont pop
+      /D 10 dict dup begin
+        /Encoding StandardEncoding 256 array copy def
+        Encoding 65 computeGlyph put
+      end definefont pop
+    PS
+    expect(inventory(source)).to eq(%w[A B C D].map { |n| font(n, :embedded) })
   end
 
   it "lists needed CIDFont resources including continuations" do
