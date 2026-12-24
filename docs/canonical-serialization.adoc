@@ -67,14 +67,14 @@ Status labels used below:
 
 |String escaping
 |Strings are written `(...)`. `(`, `)` and `\` are escaped with a backslash;
- newline, carriage return and tab are written `\n`, `\r`, `\t`. Other bytes are
- written as is.
+ newline, carriage return and tab are written `\n`, `\r`, `\t`.
 |Implemented
 
 |Non-ASCII and control characters in strings
-|Bytes other than the above are written raw today. Canonical form is octal
- `\ddd` escapes for anything outside printable ASCII.
-|Target
+|Strings are escaped byte by byte: every byte outside printable ASCII
+ (0x20-0x7E) that has no short escape is written as a three-digit octal
+ `\ddd` escape, so byte 0xE9 is `\351`.
+|Implemented
 
 |Hex strings
 |Written `<digits>` with the digits exactly as stored (case is not
@@ -92,9 +92,11 @@ Status labels used below:
 
 |Header lines
 |In order: `%!PS-Adobe-3.0` (plus ` EPSF-3.0` when `eps: true`),
- `%%Creator:` (the `creator:` option, default `Eikogram::Postscript <version>`),
+ `%%Creator:` (the `creator:` option, default `Eikogram::Postscript`, with no version, so output does not change
+ between releases),
  `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
- `%%Title:` only when present, `%%LanguageLevel: 3`, `%%EndComments`.
+ `%%Title:` only when present, written on one line (line breaks become a
+ space), `%%LanguageLevel: 3`, `%%EndComments`.
 |Implemented
 
 |Header fields not listed above
@@ -108,16 +110,15 @@ Status labels used below:
 |Implemented
 
 |Unknown operators
-|Written as the comment line `% unhandled operator: <keyword>`, which does not
- re-parse to the same statement. Canonical form writes the keyword.
-|Target
+|Written as their keyword, on its own line at statement level and bare inside
+ arrays, dictionaries and procedures, so they re-parse to the same statement.
+|Implemented
 
 |Idempotence
 |`serialize(parse(serialize(p))) == serialize(p)` for every program the parser
  accepts. The spec asserts it for every fixture under `spec/fixtures` that
  parses, and for small negatives that round to zero (body, array and
- `%%HiResBoundingBox`). It skips fixtures that contain unknown operators, because that rule
- is still Target (see above).
+ `%%HiResBoundingBox`).
 |Implemented
 
 |Locale independence
