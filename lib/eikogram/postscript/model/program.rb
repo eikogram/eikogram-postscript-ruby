@@ -59,7 +59,20 @@ module Eikogram
           counts
         end
 
-        private
+        # A DSC keyword starts immediately after "%%". Continuations belong
+        # to their preceding comment and are not counted separately.
+        def unknown_dsc_keywords
+          counts = Hash.new(0)
+          dsc_comments.each do |comment|
+            keyword = comment.text[/\A%%([^:\s]+)/, 1]
+            next if keyword.nil? || keyword.start_with?("+")
+            next if RECOGNISED_DSC_KEYWORDS.include?(keyword)
+            next if Section::BOUNDARY.match?(keyword)
+
+            counts[keyword] += 1
+          end
+          counts
+        end
 
         def unknown_operator_children(node)
           case node
@@ -69,6 +82,7 @@ module Eikogram
           else []
           end
         end
+        private :unknown_operator_children
 
         # Body DSC markers retain their source spelling, including spacing.
         class DSCMarker
@@ -98,8 +112,10 @@ module Eikogram
           KEYWORDS = %w[
             BeginProlog EndProlog BeginSetup EndSetup
             BeginPageSetup EndPageSetup PageTrailer Trailer
-            BeginResource EndResource
+            BeginResource EndResource BeginFont EndFont
+            BeginDocument EndDocument
           ].freeze
+          BOUNDARY = /\A(?:Begin|End)/
         end
 
         # DSC header: structured document structuring comments.
@@ -187,6 +203,14 @@ module Eikogram
             }
           end
         end
+
+        # Named fields and structural markers. The builder also recognises
+        # arbitrary Begin*/End* pairs as section boundaries.
+        RECOGNISED_DSC_KEYWORDS = [
+          "BoundingBox", "HiResBoundingBox", "Pages", "LanguageLevel",
+          "EndComments", "EOF", "Page",
+          *Header::TEXT_FIELDS.keys, *Header::RESOURCE_FIELDS.keys, *Section::KEYWORDS
+        ].freeze
       end
     end
   end

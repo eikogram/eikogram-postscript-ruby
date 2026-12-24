@@ -111,11 +111,14 @@ RSpec.describe "PostScript canonical serialization" do
         .to eq("caf\xE9".b)
     end
 
-    it "writes a multi-line title on one line" do
+    it "writes a multi-line title as DSC continuation lines" do
       header = Eikogram::Postscript::Model::Program::Header.new(title: "A\nB")
       program = Eikogram::Postscript::Model::Program.new(header: header)
+      # A line break inside a DSC comment value becomes a `%%+` continuation
+      # line (DSC convention) so no raw CR or LF can end the comment early;
+      # the parser joins continuation lines back into the value.
       expect(Eikogram::Postscript.serialize(program, creator: "Test"))
-        .to include("%%Title: A B\n")
+        .to include("%%Title: A\n%%+ B\n")
     end
 
     it "does not duplicate an existing showpage" do
