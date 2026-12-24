@@ -19,6 +19,32 @@ RSpec.describe Eikogram::Postscript::Source::Lexer do
     expect(tokens[0].value).to eq("100% off")
   end
 
+  describe "literal string values" do
+    it "are ASCII-8BIT for ASCII-only content" do
+      value = lex("(abc)")[0].value
+      expect(value.encoding).to eq(Encoding::BINARY)
+      expect(value).to eq("abc")
+    end
+
+    it "gives the octal escape's byte in ASCII-8BIT for '(caf\\351)'" do
+      value = lex('(caf\351)')[0].value
+      expect(value.encoding).to eq(Encoding::BINARY)
+      expect(value.bytes).to eq([0x63, 0x61, 0x66, 0xE9])
+    end
+
+    it "keeps UTF-8 source bytes as they are, in ASCII-8BIT" do
+      value = lex("(café)")[0].value
+      expect(value.encoding).to eq(Encoding::BINARY)
+      expect(value).to eq("café".b)
+    end
+
+    it "decodes escapes the same way from decode_string" do
+      value = described_class.decode_string('a\n\(\101\7')
+      expect(value).to eq("a\n(A\a".b)
+      expect(value.encoding).to eq(Encoding::BINARY)
+    end
+  end
+
   it "captures DSC comments" do
     tokens = lex("%!PS-Adobe-3.0\n%%BoundingBox: 0 0 100 100\n")
     dsc = tokens.select { |t| t.type == :dsc }

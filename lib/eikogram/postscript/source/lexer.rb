@@ -51,9 +51,10 @@ module Eikogram
 
         # The value of a literal string from the bytes between its outer
         # parentheses: escapes expanded, \ddd octal (1-3 digits) taken
-        # modulo 256.
+        # modulo 256. The value is always ASCII-8BIT: a PostScript string
+        # is a sequence of bytes, whatever they contain.
         def self.decode_string(raw)
-          value = +""
+          value = String.new(encoding: Encoding::BINARY)
           index = 0
           while index < raw.bytesize
             byte = raw.getbyte(index)

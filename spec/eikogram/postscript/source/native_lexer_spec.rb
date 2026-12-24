@@ -99,6 +99,15 @@ RSpec.describe Eikogram::Postscript::Source::NativeLexer do
     it "keeps byte positions and values for non-UTF-8 sources" do
       expect_parity("(caf\xE9) /n\xE9 %%T\xE9\n\xE9".b)
     end
+
+    it "gives '(caf\\351)' the same bytes and encoding as Lexer" do
+      source = '(caf\351) (abc)'
+      expect_parity(source)
+
+      values = described_class.tokenize(source).map(&:value)
+      expect(values.map(&:encoding)).to all(eq(Encoding::BINARY))
+      expect(values.map(&:bytes)).to eq([[0x63, 0x61, 0x66, 0xE9], "abc".bytes])
+    end
   end
 
   describe "sources the grammar rejects" do
