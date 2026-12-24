@@ -4,6 +4,12 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+* `Serializer` now writes a top-level unknown operator as its keyword instead
+  of the comment `% unhandled operator: <name>`, so parse→serialize no longer
+  drops unmodeled operators and round-trips are stable (output change).
+
 ### Added
 
 * `Eikogram::Postscript::Model::Program#unknown_operators` — operators outside the
