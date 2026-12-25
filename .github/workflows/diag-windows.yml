@@ -1,6 +1,8 @@
 # Diagnostic: which example hangs the Windows / Ruby 4.0 rake suite.
 name: diag-windows
 on:
+  push:
+    branches: [ "diag/**" ]
   workflow_dispatch:
 jobs:
   rake:
