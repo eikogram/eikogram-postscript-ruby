@@ -62,7 +62,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+count+` |stack-manipulation |1 |guide |`Eikogram::Postscript::Model::Operators::Stack::Count`
 |`+countdictstack+` |dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Dictionary::Countdictstack`
 |`+counttomark+` |stack-manipulation |1 |guide |`UnknownOperator`
-|`+cshow+` |font-text |2 |guide |`UnknownOperator`
+|`+cshow+` |font-text |2 |guide |`Eikogram::Postscript::Model::Operators::Font::Cshow`
 |`+currentblackgeneration+` |color |2 |override |`UnknownOperator`
 |`+currentcacheparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+currentcmykcolor+` |graphics-state |2 |guide |`UnknownOperator`
@@ -108,7 +108,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+def+` |dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Dictionary::Def`
 |`+defaultmatrix+` |transformations |1 |guide |`UnknownOperator`
 |`+definefont+` |font-text |1 |override |`UnknownOperator`
-|`+defineresource+` |resource |2 |override |`UnknownOperator`
+|`+defineresource+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Resource::Defineresource`
 |`+defineuserobject+` |virtual-memory |2 |override |`UnknownOperator`
 |`+deletefile+` |file-io |2 |override |`UnknownOperator`
 |`+dict+` |dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Dictionary::Dict`
@@ -142,9 +142,9 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+fill+` |painting |1 |guide |`Eikogram::Postscript::Model::Operators::Painting::Fill`
 |`+filter+` |file-io |2 |override |`UnknownOperator`
 |`+findcolorrendering+` |resource |3 |override |`UnknownOperator`
-|`+findencoding+` |font-text |2 |override |`UnknownOperator`
+|`+findencoding+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Findencoding`
 |`+findfont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Findfont`
-|`+findresource+` |resource |2 |override |`UnknownOperator`
+|`+findresource+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Resource::Findresource`
 |`+floor+` |arithmetic-math |1 |guide |`Eikogram::Postscript::Model::Operators::Arithmetic::Floor`
 |`+for+` |control-flow |1 |guide |`Eikogram::Postscript::Model::Operators::ControlFlow::For`
 |`+forall+` |array-string, control-flow, dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Forall`
@@ -153,7 +153,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+get+` |array-string, dictionary |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Get`
 |`+getinterval+` |array-string |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Getinterval`
 |`+globaldict+` |dictionary |2 |override |`UnknownOperator`
-|`+glyphshow+` |font-text |2 |override |`UnknownOperator`
+|`+glyphshow+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Glyphshow`
 |`+grestore+` |graphics-state, transformations |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Grestore`
 |`+grestoreall+` |graphics-state |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Grestoreall`
 |`+gsave+` |graphics-state, transformations |1 |guide |`Eikogram::Postscript::Model::Operators::GraphicsState::Gsave`
@@ -217,13 +217,13 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+removeglyphs+` |font-text |3 |override |`UnknownOperator`
 |`+renamefile+` |file-io |2 |override |`UnknownOperator`
 |`+repeat+` |control-flow |1 |guide |`Eikogram::Postscript::Model::Operators::ControlFlow::Repeat`
-|`+resourceforall+` |resource |2 |override |`UnknownOperator`
-|`+resourcestatus+` |resource |2 |override |`UnknownOperator`
+|`+resourceforall+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Resource::Resourceforall`
+|`+resourcestatus+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Resource::Resourcestatus`
 |`+revision+` |miscellaneous |2 |override |`UnknownOperator`
 |`+rlineto+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Rlineto`
 |`+rmoveto+` |path-construction |1 |guide |`Eikogram::Postscript::Model::Operators::Path::Rmoveto`
 |`+roll+` |stack-manipulation |1 |guide |`Eikogram::Postscript::Model::Operators::Stack::Roll`
-|`+rootfont+` |font-text |2 |override |`UnknownOperator`
+|`+rootfont+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Rootfont`
 |`+rotate+` |transformations |1 |guide |`Eikogram::Postscript::Model::Operators::Transformations::Rotate`
 |`+round+` |arithmetic-math |1 |guide |`Eikogram::Postscript::Model::Operators::Arithmetic::Round`
 |`+rrand+` |arithmetic-math |1 |guide |`UnknownOperator`
@@ -231,11 +231,11 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+scalefont+` |font-text |1 |override |`Eikogram::Postscript::Model::Operators::Font::Scalefont`
 |`+scheck+` |virtual-memory |2 |override |`UnknownOperator`
 |`+search+` |array-string |1 |guide |`Eikogram::Postscript::Model::Operators::Container::Search`
-|`+selectfont+` |font-text |2 |override |`UnknownOperator`
+|`+selectfont+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Selectfont`
 |`+serialnumber+` |miscellaneous |2 |override |`UnknownOperator`
 |`+setbbox+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Setbbox`
 |`+setblackgeneration+` |color |2 |override |`UnknownOperator`
-|`+setcachedevice2+` |font-text |2 |override |`UnknownOperator`
+|`+setcachedevice2+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Setcachedevice2`
 |`+setcacheparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+setcmykcolor+` |graphics-state |2 |guide |`Eikogram::Postscript::Model::Operators::Color::Setcmykcolor`
 |`+setcolor+` |color |2 |override |`Eikogram::Postscript::Model::Operators::Color::Setcolor`
@@ -302,7 +302,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+ufill+` |painting |2 |guide |`Eikogram::Postscript::Model::Operators::Painting::Ufill`
 |`+undef+` |dictionary |2 |guide |`UnknownOperator`
 |`+undefinefont+` |font-text |2 |guide |`UnknownOperator`
-|`+undefineresource+` |resource |2 |override |`UnknownOperator`
+|`+undefineresource+` |resource |2 |override |`Eikogram::Postscript::Model::Operators::Resource::Undefineresource`
 |`+undefineuserobject+` |virtual-memory |2 |override |`UnknownOperator`
 |`+upath+` |path-construction |2 |override |`Eikogram::Postscript::Model::Operators::Path::Upath`
 |`+usecmap+` |font-text |3 |override |`UnknownOperator`
@@ -316,11 +316,11 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+writeobject+` |file-io |2 |override |`UnknownOperator`
 |`+xcheck+` |array-string |1 |guide |`UnknownOperator`
 |`+xor+` |relational-boolean |1 |override |`Eikogram::Postscript::Model::Operators::Boolean::Xor`
-|`+xshow+` |font-text |2 |override |`UnknownOperator`
+|`+xshow+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Xshow`
 |`+xyshow+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Xyshow`
-|`+yshow+` |font-text |2 |override |`UnknownOperator`
+|`+yshow+` |font-text |2 |override |`Eikogram::Postscript::Model::Operators::Font::Yshow`
 |===
 
 Coverage is grouped by introduction level, not cumulative interpreter support; modeled/total counts registered gem classes against vocabulary entries. The Level 2/3 vocabulary includes the operators listed in https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM 3rd edition, Appendix A.1 and A.2], including compatibility aliases and Level 3 ProcSet operators (which require their respective resource).
 
-313 operators; 153 with a gem class; 160 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 31/113, level 3: 4/39.
+313 operators; 166 with a gem class; 147 represented as UnknownOperator. By introduction level (modeled/total): level 1: 118/161, level 2: 44/113, level 3: 4/39.

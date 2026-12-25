@@ -71,16 +71,16 @@ RSpec.describe OperatorInventory do
 
   it "reports stable modeled/total counts for each introduction level" do
     expect(described_class.totals_line).to eq(
-      "313 operators; 153 with a gem class; " \
-      "160 represented as UnknownOperator. " \
+      "313 operators; 166 with a gem class; " \
+      "147 represented as UnknownOperator. " \
       "By introduction level (modeled/total): " \
-      "level 1: 118/161, level 2: 31/113, level 3: 4/39.",
+      "level 1: 118/161, level 2: 44/113, level 3: 4/39.",
     )
   end
 
   it "counts registered classes within each level independently" do
     allow(Eikogram::Postscript::Model::Vocabulary).to receive(:keywords)
-      .and_return(%w[shfill xyshow moveto selectfont])
+      .and_return(%w[shfill xyshow moveto setcacheparams])
 
     expect(described_class.totals_line).to eq(
       "4 operators; 3 with a gem class; " \
