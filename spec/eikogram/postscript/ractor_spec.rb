@@ -19,7 +19,7 @@ require "rbconfig"
 # postsvg diagnostic runs showed the hang moving between worker examples).
 # The group still runs on Linux and macOS; on Windows it is skipped.
 RSpec.describe "Eikogram::Postscript context architecture",
-               skip: Gem.win_platform? && "in-process Ractor deadlock on Windows Ruby 4.0" do
+               skip: Gem.win_platform? && "Ractor deadlock on Windows Ruby 4.0" do
   let(:lib) { File.expand_path("../../../lib", __dir__) }
 
   # Ruby < 3.4 raises Ractor::UnsafeError when a worker Ractor autoloads a
