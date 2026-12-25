@@ -11,6 +11,8 @@ module Eikogram
     # classification is :embedded, :referenced or :"standard-14" (an unembedded
     # standard font). font_type and cid_font_type retain the declared numbers,
     # or nil when unknown. Embedding takes precedence over references.
+    # encoding is a FontEncoding for a statically known simple-font vector,
+    # or nil for unresolvable or absent encodings.
     #
     # Resource boundaries supply names for otherwise anonymous dictionaries.
     #
@@ -28,7 +30,7 @@ module Eikogram
 
       Entry = Struct.new(:name, :kind, :classification, :font_type,
                          :cid_font_type, :cmap, :usecmap, :descendants,
-                         keyword_init: true)
+                         :encoding, keyword_init: true)
 
       RESOURCE_KINDS = { "font" => :font, "CIDFont" => :cidfont,
                          "CMap" => :cmap }.freeze
@@ -49,7 +51,10 @@ module Eikogram
 
       def call
         scan_program
-        @fonts.values.sort_by(&:name).each(&:freeze).freeze
+        @fonts.values.sort_by(&:name).each do |entry|
+          entry.encoding = entry.encoding&.value
+          entry.freeze
+        end.freeze
       end
 
       private
@@ -59,6 +64,11 @@ module Eikogram
 
         entry = @fonts[name] ||= new_entry(name)
         entry.classification = :embedded if embedded
+        # A definition can replace a known encoding with nil. References
+        # omit the keyword and leave the current definition intact.
+        if attributes.key?(:encoding)
+          entry.encoding = attributes.delete(:encoding)
+        end
         update_entry(entry, kind, **attributes)
       end
 
@@ -84,13 +94,20 @@ module Eikogram
       # appear between an operator and its operands.
       def scan_program
         resources = []
+        bindings = {}
         start = 0
         each_resource_boundary do |position, text|
-          scan_sequence(@program.body[start...position], resources.last)
+          scan_sequence(@program.body[start...position], resources.last,
+                        bindings: bindings, fonts: @fonts)
+          # Keep named arrays, never the preceding font's own dictionary fields.
+          bindings.keep_if do |key, value|
+            key != "Encoding" && value.is_a?(EncodingArray)
+          end
           start = position
           update_resources(resources, text)
         end
-        scan_sequence(@program.body[start..], resources.last)
+        scan_sequence(@program.body[start..], resources.last,
+                      bindings: bindings, fonts: @fonts)
       end
 
       def each_resource_boundary
@@ -173,15 +190,376 @@ module Eikogram
         Source::Lexer.decode_string(raw)
       end
 
+      # A PostScript array has identity. Aliases (including dictionary entries)
+      # share this reference until the immutable inventory is published.
+      EncodingArray = Struct.new(:value) do
+        def override(overrides)
+          return if overrides.empty?
+
+          self.value = if overrides.key?(nil) || overrides.value?(nil)
+                         nil
+                       else
+                         value&.with_overrides(overrides)
+                       end
+        end
+      end
+      private_constant :EncodingArray
+
+      # Executable array names and copy are not operands on the parser's
+      # stack. Read the literal expression immediately before def instead.
+      class EncodingDefinitions
+        EMPTY = FontEncoding.new([])
+        WRITES = [Model::Operators::Container::Put,
+                  Model::Operators::Container::Putinterval].freeze
+        PROCEDURE_OPERATORS = [
+          Model::Operators::ControlFlow::For,
+          Model::Operators::ControlFlow::Loop,
+          Model::Operators::ControlFlow::Stopped,
+          Model::Operators::Container::Forall,
+        ].freeze
+        BUILT_INS = {
+          "StandardEncoding" => FontEncoding::STANDARD,
+          "ISOLatin1Encoding" => FontEncoding::ISO_LATIN1,
+        }.freeze
+
+        def initialize(nodes, scopes, fonts)
+          @nodes = nodes
+          @scopes = scopes
+          @fonts = fonts
+        end
+
+        def visit(node, index, invalidate: false)
+          case node
+          when *WRITES then put(index, invalidate: invalidate)
+          when Model::Operators::Dictionary::Store
+            store(node, index) unless invalidate
+          else
+            scan_calls(node, index)
+          end
+        end
+
+        def dictionary_encoding(entries)
+          # The parser pairs a dup/put's glyph name with the put operator,
+          # leaving only the source vector under Encoding. The expression
+          # cannot be reconstructed from those dictionary entries.
+          return if entries.values.any? { |node| WRITES.include?(node.class) }
+
+          resolve(entries["Encoding"])
+        end
+
+        def resolve(node)
+          case node
+          when Model::Literals::ArrayLiteral
+            return if node.elements.size > 256
+
+            names = node.elements.map { |element| glyph(element) }
+            EncodingArray.new(FontEncoding.new(names)) if names.all?
+          when Model::UnknownOperator
+            named(node.keyword)
+          end
+        end
+
+        def bind(index, store: false)
+          index -= 1
+          index -= 1 if keyword(index) == "readonly"
+          index, overrides = read_overrides(index)
+          start, encoding = base(index)
+          return unless start&.positive?
+
+          key = glyph(@nodes[start - 1])
+          return unless key
+
+          encoding&.override(overrides)
+          binding_scope(key, store).bindings[key] = encoding
+          true
+        end
+
+        # An already bound vector can also be modified by "Encoding n /g put".
+        def put(index, invalidate: false)
+          return if index < 3
+
+          target, encoding = put_target(index)
+          return unless encoding
+
+          if keyword(target) == "dup"
+            @retained_array = encoding
+            @retained_at = index + 1
+          end
+
+          if !invalidate && target == index - 3
+            encoding.override(assignments(index))
+          else
+            encoding.value = nil
+          end
+        end
+
+        private
+
+        def store(node, index)
+          return if bind(index, store: true)
+
+          # A computed replacement shadows this binding. Other references
+          # still point at the original array.
+          key = glyph(node.key)
+          bindings = scope_for(key)&.bindings
+          bindings[key] = nil if bindings&.[](key).is_a?(EncodingArray)
+        end
+
+        def binding_scope(key, store)
+          scope = scope_for(key) if store
+          scope || @scopes.last
+        end
+
+        def scan_calls(node, index)
+          case node
+          when Model::InvokeProcedure then invalidate_writes(node.procedure)
+          when Model::Operators::ControlFlow::Exec
+            invalidate_writes(node.operand)
+          when Model::Operators::ControlFlow::Repeat
+            invalidate_writes(node.body) unless zero_repetitions?(index)
+          when *PROCEDURE_OPERATORS
+            invalidate_writes(node.body)
+          else
+            scan_branches(node, index)
+          end
+        end
+
+        # The parser also reports zero for a computed count. Only skip
+        # the body when the source actually contains a literal zero.
+        def zero_repetitions?(index)
+          index >= 2 && number(@nodes[index - 2])&.zero?
+        end
+
+        def scan_branches(node, index)
+          case node
+          when Model::Operators::ControlFlow::If
+            invalidate_writes(node.body) unless keyword(index - 2) == "false"
+          when Model::Operators::ControlFlow::Ifelse
+            condition = keyword(index - 3)
+            invalidate_writes(node.if_body) unless condition == "false"
+            invalidate_writes(node.else_body) unless condition == "true"
+          end
+        end
+
+        # Procedures are inspected in isolation. Only a visible invocation
+        # can affect the caller's arrays. Do not execute the procedure or
+        # assume a particular control flow or result for its writes.
+        def invalidate_writes(procedure)
+          return unless procedure.is_a?(Model::Literals::Procedure)
+
+          scanner = self.class.new(procedure.body, @scopes, @fonts)
+          procedure.body.each_with_index do |node, index|
+            scanner.visit(node, index, invalidate: true)
+          end
+        end
+
+        # Skip the expressions for the key and value using the modeled stack
+        # effects. An unmodeled operator (e.g. cvn) may take more operands,
+        # so keep looking for a bound array up to the preceding statement.
+        def put_target(index)
+          each_target_position(index) do |position, uncertain|
+            encoding = put_array(position)
+            return [position, encoding] if encoding
+            return unless uncertain
+          end
+          nil
+        end
+
+        def each_target_position(index)
+          needed = 2
+          uncertain = false
+          (index - 1).downto(0) do |position|
+            node = @nodes[position]
+            case node
+            when Model::Operators::Stack::Roll, Model::Operators::Stack::Exch
+              needed = depth_before_rotation(node, needed)
+            else
+              yield position, uncertain if needed <= 0
+              effect = operand_effect(node, needed)
+              return if effect == :boundary
+
+              uncertain |= effect.nil?
+              needed -= effect || 1
+            end
+          end
+        end
+
+        # Trace the target's depth from the top back through a stack rotation.
+        # roll also consumes its two numeric operands, which we walk past next.
+        def depth_before_rotation(node, depth)
+          if node.is_a?(Model::Operators::Stack::Exch)
+            return (0..1).cover?(depth) ? 1 - depth : depth
+          end
+
+          if depth >= 0 && depth < node.count
+            depth = (depth + node.positions) % node.count
+          end
+          depth + 2
+        end
+
+        # A dup duplicates the array reference, leaving it on the stack for
+        # another adjacent dup/put. A fresh array or copy has no bound name.
+        def put_array(position)
+          if keyword(position) == "dup"
+            return @retained_array if position == @retained_at
+
+            position -= 1
+          end
+          return font_array(position) if keyword(position) == "get"
+          if position.positive? && keyword(position) == "load"
+            return named(glyph(@nodes[position - 1]))
+          end
+
+          named(keyword(position))
+        end
+
+        def font_array(position)
+          return if position < 3
+          return unless glyph(@nodes[position - 1]) == "Encoding"
+          return unless keyword(position - 2) == "findfont"
+
+          @fonts[glyph(@nodes[position - 3])]&.encoding
+        end
+
+        def operand_effect(node, needed)
+          return 1 unless node.is_a?(Model::Operator)
+          # Do not scan through an unresolved dup into a copy's source.
+          return :boundary if needed <= 0 && node.keyword == "dup"
+          return if node.class.consumes.nil?
+          return :boundary if node.class.produces.zero?
+
+          node.class.produces - node.class.consumes
+        end
+
+        def scope_for(name)
+          @scopes.reverse_each.find { |scope| scope.bindings.key?(name) }
+        end
+
+        def named(name)
+          scope = scope_for(name)
+          unless scope
+            return EncodingArray.new(BUILT_INS[name]) if BUILT_INS.key?(name)
+
+            return
+          end
+
+          value = scope.bindings[name]
+          value if value.is_a?(EncodingArray)
+        end
+
+        # Walk back over "dup code /glyph put" groups. The last write wins.
+        def read_overrides(index)
+          overrides = {}
+          while index >= 3 && WRITES.include?(@nodes[index].class) &&
+              keyword(index - 3) == "dup"
+            overrides.merge!(assignments(index)) do |_code, last, _earlier|
+              last
+            end
+            index -= 4
+          end
+          [index, overrides]
+        end
+
+        def assignments(index)
+          code = byte(@nodes[index - 2])
+          value = @nodes[index - 1]
+          return { code => glyph(value) } if keyword(index) == "put"
+
+          interval(code, value)
+        end
+
+        def interval(code, value)
+          return { code => nil } unless value.is_a?(Model::Literals::ArrayLiteral)
+          return { nil => nil } unless code
+          return { code => nil } if code + value.elements.size > 256
+
+          value.elements.each_with_index.to_h do |element, offset|
+            [code + offset, glyph(element)]
+          end
+        end
+
+        def base(index)
+          return [index - 6, EncodingArray.new(EMPTY)] if notdef_loop?(index)
+          return [index - 1, EncodingArray.new(EMPTY)] if array?(index)
+
+          resolve_base(index, copy_source(index))
+        end
+
+        def resolve_base(index, source)
+          node = @nodes[source] if source.positive?
+          return unless node.is_a?(Model::UnknownOperator) ||
+            node.is_a?(Model::Literals::ArrayLiteral)
+
+          encoding = resolve(node)
+          [source, source == index ? encoding : encoding&.dup]
+        end
+
+        def array?(index)
+          index.positive? && keyword(index) == "array" &&
+            number(@nodes[index - 1]) == 256
+        end
+
+        def copy_source(index)
+          return index unless keyword(index) == "copy"
+          return index - 3 if array?(index - 1)
+          return index - 4 if keyword(index - 1) == "array" &&
+            keyword(index - 2) == "length" && keyword(index - 3) == "dup"
+
+          index
+        end
+
+        # Recognize the conventional Type 1 initializer without running it.
+        def notdef_loop?(index)
+          return false unless keyword(index) == "for" && array?(index - 5)
+
+          bounds = @nodes[index - 4, 3].map { |node| number(node) }
+          return false unless bounds == [0, 1, 255]
+
+          procedure = @nodes[index - 1]
+          return false unless procedure.is_a?(Model::Literals::Procedure)
+
+          notdef_body?(procedure.body)
+        end
+
+        def notdef_body?(body)
+          body.size == 5 && number(body[0]) == 1 &&
+            body[1].is_a?(Model::Operators::Stack::Index) &&
+            body[2].is_a?(Model::Operators::Stack::Exch) &&
+            glyph(body[3]) == ".notdef" &&
+            body[4].is_a?(Model::Operators::Container::Put)
+        end
+
+        def byte(node)
+          value = number(node)
+          value if value&.between?(0, 255)
+        end
+
+        def glyph(node)
+          node.value if node.is_a?(Model::Literals::Name) && node.literal?
+        end
+
+        def number(node)
+          node.value if node.is_a?(Model::Literals::Number) &&
+            node.value.is_a?(Integer)
+        end
+
+        def keyword(index)
+          node = @nodes[index] if index >= 0
+          node.keyword if node.respond_to?(:keyword)
+        end
+      end
+      private_constant :EncodingDefinitions
+
       # Track only statically bound dictionaries within this sequence. A
       # procedure or array gets its own scopes so its defs cannot leak out.
       class Dictionaries
         Scope = Struct.new(:bindings, :start, :copied)
         attr_reader :scopes, :closed
 
-        def initialize(nodes)
+        def initialize(nodes, bindings, fonts)
           @nodes = nodes
-          @scopes = [Scope.new({})]
+          @scopes = [Scope.new(bindings)]
+          @encodings = EncodingDefinitions.new(nodes, scopes, fonts)
         end
 
         def visit(node, index)
@@ -195,8 +573,18 @@ module Eikogram
             @closed = scopes.pop
             yield closed.bindings
           when Model::Operators::Dictionary::Def
-            bind(node)
+            bind(node, index)
+          else
+            @encodings.visit(node, index)
           end
+        end
+
+        def entries_for(dictionary)
+          entries = dictionary.entries.dup
+          if entries.key?("Encoding")
+            entries["Encoding"] = @encodings.dictionary_encoding(entries)
+          end
+          entries
         end
 
         def lookup(node)
@@ -232,7 +620,8 @@ module Eikogram
           scopes << Scope.new(entries || {}, index, copied_font?(index))
         end
 
-        def bind(node)
+        def bind(node, index)
+          return if @encodings.bind(index)
           return unless node.key.is_a?(Model::Literals::Name)
 
           scopes.last.bindings[node.key.value] = binding_value(node.value)
@@ -240,7 +629,7 @@ module Eikogram
 
         def binding_value(value)
           case value
-          when Model::Literals::Dictionary then value.entries.dup
+          when Model::Literals::Dictionary then entries_for(value)
           when Model::Computed then {} if value.operator_keyword == "dict"
           else value
           end
@@ -277,15 +666,16 @@ module Eikogram
       end
       private_constant :Dictionaries
 
-      def scan_sequence(nodes, resource = nil, internal: false)
-        dictionaries = Dictionaries.new(nodes)
+      def scan_sequence(nodes, resource = nil, internal: false, bindings: {},
+                        fonts: {})
+        dictionaries = Dictionaries.new(nodes, bindings, fonts)
         components = font_components(nodes)
         nodes.each_with_index do |node, index|
           dictionaries.visit(node, index) do |entries|
             name = resource if dictionaries.scopes.one?
             scan_font_dictionary(entries, resource: name) unless internal
           end
-          scan_node(node, resource,
+          scan_node(node, dictionaries, resource,
                     internal: internal || components.key?(node))
           scan_operator(nodes, index, dictionaries, resource)
         end
@@ -309,7 +699,7 @@ module Eikogram
         components
       end
 
-      def scan_node(node, resource = nil, internal: false)
+      def scan_node(node, dictionaries, resource = nil, internal: false)
         case node
         when Model::Operators::Font::Findfont
           record(literal_name(node.name))
@@ -318,14 +708,17 @@ module Eikogram
         when Model::Literals::ArrayLiteral
           scan_sequence(node.elements, internal: internal)
         when Model::Literals::Dictionary
-          scan_font_dictionary(node.entries, resource: resource) unless internal
-          scan_dictionary_values(node.entries, internal)
+          unless internal
+            scan_font_dictionary(dictionaries.entries_for(node),
+                                 resource: resource)
+          end
+          scan_dictionary_values(node.entries, dictionaries, internal)
         end
       end
 
-      def scan_dictionary_values(entries, internal)
+      def scan_dictionary_values(entries, dictionaries, internal)
         entries.each do |key, value|
-          scan_node(value, internal: internal || key == "FDArray")
+          scan_node(value, dictionaries, internal: internal || key == "FDArray")
         end
       end
 
@@ -421,10 +814,12 @@ module Eikogram
       def defined_font(name, operand, dictionaries)
         case operand
         when Model::Literals::Dictionary
-          entries = operand.entries
+          entries = dictionaries.entries_for(operand)
         when Model::Operators::Dictionary::End
           scope = dictionaries.closed
-          return record(name) if scope&.copied
+          if scope&.copied
+            return record(name, encoding: font_encoding(scope.bindings))
+          end
 
           entries = scope&.bindings
         else
@@ -441,11 +836,28 @@ module Eikogram
       def scan_font_dictionary(entries, name: nil, resource: nil)
         font_type = number(entries["FontType"])
         cid_font_type = number(entries["CIDFontType"])
-        return if name.nil? && font_type.nil? && cid_font_type.nil?
+        if name.nil? && font_type.nil? && cid_font_type.nil?
+          return record_resource_encoding(resource, entries)
+        end
 
         name ||= dictionary_name(entries) || resource
         record(name, embedded: true, font_type: font_type,
-                     cid_font_type: cid_font_type)
+                     cid_font_type: cid_font_type,
+                     encoding: font_encoding(entries))
+      end
+
+      def record_resource_encoding(resource, entries)
+        return unless @fonts[resource]&.kind == :font
+
+        encoding = font_encoding(entries)
+        record(resource, encoding: encoding) if encoding
+      end
+
+      def font_encoding(entries)
+        return if number(entries["FontType"])&.zero? || entries["CIDFontType"]
+
+        encoding = entries["Encoding"]
+        encoding if encoding.is_a?(EncodingArray)
       end
 
       def dictionary_name(entries)
