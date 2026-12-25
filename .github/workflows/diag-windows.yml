@@ -1,0 +1,19 @@
+# Diagnostic: whether warming the validate path in the main Ractor ends the Windows / Ruby 4.0 hang.
+name: diag-windows
+on:
+  push:
+    branches: [ "diag/**" ]
+jobs:
+  rake:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+      - run: bundle install --jobs 4 --retry 3
+      - name: Run the suite
+        shell: bash
+        run: bundle exec rspec --format documentation --no-color

@@ -23,6 +23,9 @@ RSpec.describe "Eikogram::Postscript context architecture" do
   before(:all) do
     Eikogram::Postscript::Capability.default
     Eikogram::Postscript::Model::Vocabulary.keywords
+    # Warm the validate path (LensReport autoloads lens_core): a worker
+    # Ractor must not be the first to trigger that load.
+    Eikogram::Postscript.validate("0 0 moveto")
   end
 
   # Ruby 3.4 calls the result of a Ractor block +take+; Ruby 4.0 renamed it
