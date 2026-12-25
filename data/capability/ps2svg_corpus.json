@@ -1,0 +1,2660 @@
+{
+  "corpus": "eikogram/eikogram-postsvg@b699673d1a98235e38ad81f828ea2906ef3ada1c",
+  "files": [
+    {
+      "entries": [
+        {
+          "count": 3,
+          "keyword": "arc",
+          "reason": "A non-initial arc draws no line from the current point to its start.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 76,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 30,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "mul",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 30,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "restore",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "save",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 3,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 3,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 30,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/eps2svg/img.eps",
+      "totals": {
+        "approximate": 15,
+        "dropped": 2,
+        "full": 173,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 26,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 26,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 26,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 13,
+          "keyword": "setcmykcolor",
+          "reason": "CMYK is converted to RGB without a color profile.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 13,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 26,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/colors.ps",
+      "totals": {
+        "approximate": 43,
+        "dropped": 0,
+        "full": 91,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 8,
+          "keyword": "arc",
+          "reason": "A non-initial arc draws no line from the current point to its start.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 3,
+          "keyword": "begin",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 9,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "curveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 20,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "dict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "end",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 9,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 11,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 6,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 6,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "image",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 10,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "makepattern",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "matrix",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 11,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "neg",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 17,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 13,
+          "keyword": "rlineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rotate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "scale",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setcmykcolor",
+          "reason": "CMYK is converted to RGB without a color profile.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setdash",
+          "reason": "The dash array is kept; the dash offset is dropped.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "setpattern",
+          "reason": "The visitor has no handler for this operator.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 7,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "shfill",
+          "reason": "The visitor has no handler for this operator.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 7,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/example_full.ps",
+      "totals": {
+        "approximate": 15,
+        "dropped": 7,
+        "full": 148,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "begin",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 5,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "end",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 54,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 110,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "neg",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "rlineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 55,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 55,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/file.ps",
+      "totals": {
+        "approximate": 58,
+        "dropped": 0,
+        "full": 244,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 2,
+          "keyword": "CairoData",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "abs",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "add",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "aload",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 4,
+          "keyword": "array",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 4,
+          "keyword": "astore",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/container.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "begin",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 32,
+          "keyword": "bind",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "cairo_ascii85_file",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "clip",
+          "reason": "Only the innermost clip path is applied; nested clips are not intersected.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "concat",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "concatmatrix",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "copy",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "currentdict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "currentpagedevice",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "currentpoint",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "curveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 46,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "dup",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "end",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "eoclip",
+          "reason": "Clips with the nonzero rule; the even-odd rule is lost.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "eofill",
+          "reason": "Fills with the nonzero rule; the even-odd rule is lost.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "eq",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/boolean.rb",
+          "status": "full"
+        },
+        {
+          "count": 11,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "flushfile",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "forall",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/container.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "get",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/container.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gt",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/boolean.rb",
+          "status": "full"
+        },
+        {
+          "count": 5,
+          "keyword": "if",
+          "reason": "Executed by the visitor.",
+          "source": "lib/postsvg/visitors/ps_visitor/control_flow.rb",
+          "status": "full"
+        },
+        {
+          "count": 6,
+          "keyword": "ifelse",
+          "reason": "Executed by the visitor.",
+          "source": "lib/postsvg/visitors/ps_visitor/control_flow.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "image",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "imagemask",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "known",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "languagelevel",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "length",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/container.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "lt",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/boolean.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "mark",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "matrix",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "mul",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "neg",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "null",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "or",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/boolean.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "pdfmark",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 13,
+          "keyword": "pop",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "quit",
+          "reason": "Executed by the visitor.",
+          "source": "lib/postsvg/visitors/ps_visitor/control_flow.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rectclip",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "rlineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rmoveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 6,
+          "keyword": "roll",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "selectfont",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setcachedevice",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setdash",
+          "reason": "The dash array is kept; the dash offset is dropped.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinecap",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinejoin",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setmiterlimit",
+          "reason": "Stored in the graphics state but never emitted to SVG.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setpagedevice",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "status",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "sub",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "true",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/boolean.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "type",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 5,
+          "keyword": "where",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/img.ps",
+      "totals": {
+        "approximate": 12,
+        "dropped": 68,
+        "full": 149,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 4,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "curveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "eofill",
+          "reason": "Fills with the nonzero rule; the even-odd rule is lost.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "evenodd",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "ifelse",
+          "reason": "Executed by the visitor.",
+          "source": "lib/postsvg/visitors/ps_visitor/control_flow.rb",
+          "status": "full"
+        },
+        {
+          "count": 12,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 6,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/01_paths.ps",
+      "totals": {
+        "approximate": 6,
+        "dropped": 1,
+        "full": 37,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "concat",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 3,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rotate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "scale",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 3,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/02_transforms.ps",
+      "totals": {
+        "approximate": 5,
+        "dropped": 0,
+        "full": 27,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "add",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "clip",
+          "reason": "Only the innermost clip path is applied; nested clips are not intersected.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 4,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "curveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "eoclip",
+          "reason": "Clips with the nonzero rule; the even-odd rule is lost.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "for",
+          "reason": "Executed by the visitor.",
+          "source": "lib/postsvg/visitors/ps_visitor/control_flow.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 9,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 6,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "mul",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rectfill",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "sin",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/03_clipping.ps",
+      "totals": {
+        "approximate": 4,
+        "dropped": 1,
+        "full": 43,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "add",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dup",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 5,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "pop",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 4,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 5,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "stringwidth",
+          "reason": "Font metrics are unavailable; a zero advance is pushed.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/04_text_fonts.ps",
+      "totals": {
+        "approximate": 19,
+        "dropped": 0,
+        "full": 11,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "currentfile",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 4,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "filter",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "image",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/05_images.ps",
+      "totals": {
+        "approximate": 2,
+        "dropped": 5,
+        "full": 20,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rectclip",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "rectfill",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setcmykcolor",
+          "reason": "CMYK is converted to RGB without a color profile.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setcolorspace",
+          "reason": "The visitor has no handler for this operator.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/06_color_shading.ps",
+      "totals": {
+        "approximate": 3,
+        "dropped": 3,
+        "full": 15,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 2,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rectfill",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setpattern",
+          "reason": "The visitor has no handler for this operator.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/07_patterns.ps",
+      "totals": {
+        "approximate": 2,
+        "dropped": 2,
+        "full": 14,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "dup",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "mul",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "setdash",
+          "reason": "The dash array is kept; the dash offset is dropped.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinecap",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinejoin",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "settransfer",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/08_stroke_composite.ps",
+      "totals": {
+        "approximate": 4,
+        "dropped": 1,
+        "full": 13,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "initgraphics",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scale",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setpagedevice",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 3,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/09_page_device.ps",
+      "totals": {
+        "approximate": 4,
+        "dropped": 2,
+        "full": 5,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "=",
+          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "begin",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dup",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "end",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "mul",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/10_procedures_dicts.ps",
+      "totals": {
+        "approximate": 2,
+        "dropped": 1,
+        "full": 8,
+        "unknown": 0
+      }
+    },
+    {
+      "error": "Eikogram::Postscript::SyntaxError: unbalanced array_close",
+      "path": "spec/fixtures/ps2svg/new_tests/11_level2_level3.ps"
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "clip",
+          "reason": "Only the innermost clip path is applied; nested clips are not intersected.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "curveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 2,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 3,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "rectfill",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "rotate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scale",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setgray",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setpattern",
+          "reason": "The visitor has no handler for this operator.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 2,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "translate",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/12_full_feature_test.ps",
+      "totals": {
+        "approximate": 7,
+        "dropped": 2,
+        "full": 27,
+        "unknown": 0
+      }
+    },
+    {
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "begin",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "closepath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 5,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "dict",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "end",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "exch",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/stack.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "fill",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "findfont",
+          "reason": "Only the font name is kept; text is drawn with that SVG font-family.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "grestore",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "gsave",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 19,
+          "keyword": "lineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 40,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 2,
+          "keyword": "neg",
+          "reason": "Evaluated on the visitor's operand stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/arithmetic.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "newpath",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 4,
+          "keyword": "rlineto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "scalefont",
+          "reason": "The size is truncated to an integer and font matrices are ignored.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setfont",
+          "reason": "Font name and size are kept; the font program is not used.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "setlinewidth",
+          "reason": "Kept in the visitor's graphics state and emitted on paint.",
+          "source": "lib/postsvg/visitors/ps_visitor/graphics_state.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "setrgbcolor",
+          "reason": "Converted to an SVG color.",
+          "source": "lib/postsvg/visitors/ps_visitor/color.rb",
+          "status": "full"
+        },
+        {
+          "count": 20,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 20,
+          "keyword": "stroke",
+          "reason": "Emitted as an SVG path.",
+          "source": "lib/postsvg/visitors/ps_visitor/painting.rb",
+          "status": "full"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/prog.ps",
+      "totals": {
+        "approximate": 23,
+        "dropped": 0,
+        "full": 104,
+        "unknown": 0
+      }
+    }
+  ],
+  "target": "svg",
+  "totals": {
+    "approximate": 224,
+    "dropped": 95,
+    "full": 1129,
+    "unknown": 0
+  }
+}
