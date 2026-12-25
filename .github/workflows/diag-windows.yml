@@ -1,0 +1,18 @@
+# Diagnostic: which example hangs the Windows / Ruby 4.0 rake suite.
+name: diag-windows
+on:
+  workflow_dispatch:
+jobs:
+  rake:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+      - run: bundle install --jobs 4 --retry 3
+      - name: Run the suite with example names streamed
+        shell: bash
+        run: bundle exec rspec --format documentation --order defined --no-color
