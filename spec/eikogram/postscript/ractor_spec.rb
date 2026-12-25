@@ -13,7 +13,13 @@ require "rbconfig"
 # A Ractor.new block cannot reference the example context, so the gem's
 # constants are spelled out inside the blocks.
 # rubocop:disable-next RSpec/DescribeClass
-RSpec.describe "Eikogram::Postscript context architecture" do
+# Windows: in-process worker Ractors whose result the main Ractor waits on
+# deadlock intermittently on Windows Ruby 4.0 -- whichever worker example runs
+# first can hang the suite (the warm-up below fixed one ordering; the
+# postsvg diagnostic runs showed the hang moving between worker examples).
+# The group still runs on Linux and macOS; on Windows it is skipped.
+RSpec.describe "Eikogram::Postscript context architecture",
+               skip: Gem.win_platform? && "Ractor deadlock on Windows" do
   let(:lib) { File.expand_path("../../../lib", __dir__) }
 
   # Ruby < 3.4 raises Ractor::UnsafeError when a worker Ractor autoloads a
@@ -23,6 +29,10 @@ RSpec.describe "Eikogram::Postscript context architecture" do
   before(:all) do
     Eikogram::Postscript::Capability.default
     Eikogram::Postscript::Model::Vocabulary.keywords
+    # Warm the validate path too: its first call autoloads LensReport (and so
+    # requires lens_core), and a worker Ractor must never be the first to
+    # trigger that load.
+    Eikogram::Postscript.validate("0 0 moveto")
   end
 
   # Ruby 3.4 calls the result of a Ractor block +take+; Ruby 4.0 renamed it
