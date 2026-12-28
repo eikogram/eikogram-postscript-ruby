@@ -53,3 +53,20 @@
       total: 39
       modeled: 4
       unknown: 35
+0.2.5:
+  total: 313
+  modeled: 153
+  unknown: 160
+  levels:
+    level_1:
+      total: 161
+      modeled: 118
+      unknown: 43
+    level_2:
+      total: 113
+      modeled: 31
+      unknown: 82
+    level_3:
+      total: 39
+      modeled: 4
+      unknown: 35

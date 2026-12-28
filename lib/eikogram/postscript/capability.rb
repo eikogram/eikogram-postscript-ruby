@@ -39,15 +39,15 @@ module Eikogram
         raise ArgumentError, "invalid capability ledger: #{e.message}"
       end
 
-      # The shipped ledger, loaded once and shared. Only the main Ractor can
-      # set a class ivar, so a worker Ractor that arrives first loads its
-      # own, equally frozen copy.
+      # The shipped ledger: the one shareable object this Ractor and every
+      # other Ractor read (see DEFAULT at the end of this class).
+      #
+      # GLOBAL READ-ONLY: the ledger is read-only data, so it is built once
+      # when the class loads — eagerly, not on first use — deep-frozen with
+      # Ractor.make_shareable. A lazy class ivar memo here would raise
+      # Ractor::IsolationError in a worker Ractor.
       def self.default
-        ledger = @default
-        return ledger if ledger
-        return load unless Ractor.main?
-
-        @default = load
+        DEFAULT
       end
 
       def self.lookup(name, target, group: :operators)
@@ -141,6 +141,15 @@ module Eikogram
       def text?(value)
         value.is_a?(String) && !value.strip.empty?
       end
+
+      # The shipped ledger, built once when this class has finished loading
+      # (loading needs +initialize+ and the validators above).
+      #
+      # GLOBAL READ-ONLY: read by every Ractor through +default+. A constant
+      # ignores the +private+ modifier above, which is what the cop below
+      # warns about.
+      # rubocop:disable-next Lint/UselessConstantScoping
+      DEFAULT = Ractor.make_shareable(load)
     end
   end
 end
