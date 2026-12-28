@@ -126,7 +126,8 @@ module Eikogram
             when Operators::Font::Findresource, Operators::Font::Defineresource
               named_resource(node, &block)
             when Operators::Font::Composefont
-              composite_operands(node, &block)
+              composite = FontDefinitions.composite_at(siblings, index)
+              composite_operands(composite, &block)
             end
           end
         end

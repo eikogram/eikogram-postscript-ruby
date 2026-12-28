@@ -150,6 +150,51 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the font and CMap categories with a bound descendant array" do
+        program = Eikogram::Postscript.parse(
+          "/kids [/A] def /Comp /Identity-H kids composefont pop",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" },
+           { name: "Identity-H", category: "CMap" }],
+        )
+      end
+
+      it "keeps a CMap lookup in its slot before a bound descendant array" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /kids [/A] def
+          /Comp /Identity-H /CMap findresource kids composefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Identity-H", category: "CMap" },
+           { name: "Comp", category: "Font" }],
+        )
+      end
+
+      it "lists the font and CIDFont without guessing a bound CMap" do
+        program = Eikogram::Postscript.parse(
+          "/cm /Identity-H def /Comp cm [/A] composefont pop",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" },
+           { name: "A", category: "CIDFont" }],
+        )
+      end
+
+      it "ignores earlier names when both composite operands are bound" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /cm /Identity-H def /kids [/A] def
+          /Earlier /Comp cm kids composefont pop pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" }],
+        )
+      end
+
       it "keeps direct CIDFonts alongside computed descendants and lookups" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Composite /Map [

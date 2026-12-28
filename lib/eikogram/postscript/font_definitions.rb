@@ -2,7 +2,7 @@
 
 module Eikogram
   module Postscript
-    # Resolve definefont operands from a single stored sequence. A bare
+    # Resolve font definition operands from a single stored sequence. A bare
     # dictionary name pushes no parse-time value, and exch obscures both.
     class FontDefinitions
       Definition = Struct.new(:name, :operand, :copied?)
@@ -11,6 +11,24 @@ module Eikogram
         Hash.new do |sequences, nodes|
           sequences[nodes] = new(nodes)
         end.compare_by_identity
+      end
+
+      # A bare name pushes no parse-time value. Fill only the other slots
+      # from the typed operands so a multi-token lookup still counts as one.
+      def self.composite_at(nodes, index)
+        node = nodes[index]
+        return node if index < 3
+
+        bound_descendants = nodes[index - 1].is_a?(Model::UnknownOperator)
+        bound_cmap = nodes[index - 2].is_a?(Model::UnknownOperator)
+        return node unless bound_descendants || bound_cmap
+
+        values = node.operand_values
+        descendants = values.pop unless bound_descendants
+        cmap = values.pop unless bound_cmap
+        Model::Operators::Font::Composefont.new(
+          name: values.pop, cmap: cmap, cid_fonts: descendants,
+        )
       end
 
       def initialize(nodes)

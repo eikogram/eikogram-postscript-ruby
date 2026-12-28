@@ -346,6 +346,24 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(read_fixture("fonts/type0_cmap.ps"))).to eq(expected)
   end
 
+  it "keeps the Type 0 font and CMap with a bound descendant array" do
+    source = "/kids [/A] def /Comp /Identity-H kids composefont pop"
+    expected = [
+      font("Comp", :embedded, font_type: 0, cmap: "Identity-H"),
+      cmap("Identity-H", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps the Type 0 font and CIDFont with a bound CMap" do
+    source = "/cm /Identity-H def /Comp cm [/A] composefont pop"
+    expected = [
+      cidfont("A", :referenced),
+      font("Comp", :embedded, font_type: 0, descendants: ["A"]),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "links the CIDFont in [/CIDA /CIDFont findresource] to the Type 0 font" do
     source = "/Comp /Identity-H [/CIDA /CIDFont findresource] composefont pop"
     expected = [

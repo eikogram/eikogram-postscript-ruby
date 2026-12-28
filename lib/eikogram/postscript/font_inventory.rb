@@ -294,18 +294,19 @@ module Eikogram
         when Model::Operators::Font::Definefont
           register_font(index, dictionaries) if index >= 2
         else
-          scan_font_operator(node, index) if index >= 2
+          scan_font_operator(nodes, index) if index >= 2
         end
       end
 
-      def scan_font_operator(node, index)
+      def scan_font_operator(nodes, index)
+        node = nodes[index]
         case node
         when Model::Operators::Font::Selectfont
           record(literal_name(node.name)) if font_scale?(node.scale)
         when Model::Operators::Font::Findresource
           record_resource(node.name, node.category)
         when Model::Operators::Font::Composefont
-          record_composite(node) if index >= 3
+          record_composite(nodes, index) if index >= 3
         end
       end
 
@@ -333,7 +334,8 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(node)
+      def record_composite(nodes, index)
+        node = FontDefinitions.composite_at(nodes, index)
         name = literal_name(node.name)
         return unless name
 
