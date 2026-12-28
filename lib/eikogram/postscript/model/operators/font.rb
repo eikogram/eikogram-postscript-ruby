@@ -26,16 +26,22 @@ module Eikogram
             end
           end
 
-          # The scale can be a point size or a transformation matrix; +size+
-          # reads the same operand.
+          # Either keyword accepts a point size or transformation matrix.
           class Selectfont < Operator
             register_as "selectfont", consumes: 2, produces: 0
             attr_reader :name, :scale
             alias size scale
 
-            def initialize(name:, scale:)
+            UNSET = Object.new.freeze
+            private_constant :UNSET
+
+            def initialize(name:, scale: UNSET, size: UNSET)
+              if scale.equal?(UNSET) == size.equal?(UNSET)
+                raise ArgumentError, "provide exactly one of scale: or size:"
+              end
+
               @name = name
-              @scale = scale
+              @scale = scale.equal?(UNSET) ? size : scale
               freeze
             end
 

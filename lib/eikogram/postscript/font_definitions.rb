@@ -98,10 +98,21 @@ module Eikogram
           @operands.pop
           node
         else
-          @operands.clear
-          @recover = false
+          track_computation(node.class)
           update_scope(node)
           node
+        end
+      end
+
+      # An expression such as size 2 mul leaves one computed value above
+      # the literal font name. Its value is immaterial to font discovery.
+      def track_computation(type)
+        if type.consumes && type.produces == 1
+          @operands.pop(type.consumes)
+          @operands << nil
+        else
+          @operands.clear
+          @recover = false
         end
       end
 

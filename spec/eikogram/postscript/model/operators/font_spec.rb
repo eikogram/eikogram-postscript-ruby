@@ -86,6 +86,30 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Font do
   end
 
   describe "::Selectfont" do
+    it "accepts the original size keyword for direct construction" do
+      op = described_class::Selectfont.new(name: "Helvetica", size: 12)
+
+      expect(op).to have_attributes(name: "Helvetica", size: 12, scale: 12)
+      expect(op.operand_values).to eq(["Helvetica", 12])
+      expect(op).to be_frozen
+    end
+
+    it "exposes a matrix passed as scale through both readers" do
+      matrix = [12, 0, 0, 10, 0, 0]
+      op = described_class::Selectfont.new(name: "Helvetica", scale: matrix)
+
+      expect(op.scale).to equal(matrix)
+      expect(op.size).to equal(matrix)
+    end
+
+    it "requires exactly one scale operand" do
+      expect { described_class::Selectfont.new(name: "Helvetica") }
+        .to raise_error(ArgumentError)
+      expect do
+        described_class::Selectfont.new(name: "Helvetica", size: 12, scale: 10)
+      end.to raise_error(ArgumentError)
+    end
+
     it "keeps either a size or a transformation matrix as the scale" do
       [12, [12, 0, 0, 10, 0, 0]].each do |scale|
         stack.push("Helvetica").push(scale)

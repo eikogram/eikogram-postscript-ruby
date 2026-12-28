@@ -119,6 +119,29 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "preserves the earlier font while multiplying a bound size" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /size 12 def /Earlier /Helvetica size 2 mul selectfont findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
+      it "keeps a computed scale in one slot across chained arithmetic" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /size -12 def
+          /Earlier (A Font) size abs 2 div 1 add selectfont findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "A Font", category: "Font" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
       it "recovers a bound scale without changing the parsed operator" do
         program = Eikogram::Postscript.parse(
           "/scale 12 def /Helvetica scale selectfont",
