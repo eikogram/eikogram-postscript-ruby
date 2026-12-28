@@ -102,6 +102,45 @@ RSpec.describe Eikogram::Postscript::Model do
       end
 
       {
+        "named" => "/D 10 dict def D begin /FontType 3 def end /Face D",
+        "retained" => "/Face 10 dict dup begin /FontType 3 def end",
+        "returned" => "/Face 10 dict begin /FontType 3 def currentdict end",
+        "exchanged" => "<< /FontType 3 >> /Face exch",
+      }.each do |form, operands|
+        it "lists a definefont registration with the dictionary #{form}" do
+          program = Eikogram::Postscript.parse(<<~PS)
+            /Before findfont pop
+            /Earlier #{operands} definefont pop
+            /After findfont pop
+          PS
+          expect(program.font_resources.map(&:to_a)).to eq(
+            [%w[Before Font], %w[Face Font], %w[After Font]],
+          )
+        end
+      end
+
+      it "keeps procedure registrations separate from inventory metadata" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          %%DocumentNeededResources: font Needed
+          /setup {
+            /D << /FontName /Internal /FontType 3 >> def
+            /Registered D definefont pop
+          } def
+          /Outside D definefont pop
+        PS
+        expect(program.font_resources.map(&:to_a)).to eq([%w[Registered Font]])
+      end
+
+      it "does not treat unresolved dictionaries as registrations" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /D << >> def
+          /Earlier /Face unbound definefont pop
+          /Other /Face exch definefont pop
+        PS
+        expect(program.font_resources).to be_empty
+      end
+
+      {
         "exch" => "<< >> /Face exch /CIDFont defineresource pop",
         "dup" => "/Face dup 12 selectfont /CIDFont findresource pop",
         "a bound scale" => "/size 12 def /Earlier /Helvetica size selectfont",

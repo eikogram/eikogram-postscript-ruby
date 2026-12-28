@@ -44,7 +44,8 @@ module Eikogram
         new(program).call
       end
 
-      def initialize(program)
+      def initialize(program, &on_registration)
+        @on_registration = on_registration
         @program = program
         @fonts = {}
       end
@@ -312,13 +313,21 @@ module Eikogram
 
       def scan_reference(node)
         case node
-        when Model::Operators::Font::Findfont, Model::Operators::Font::Selectfont
+        when Model::Operators::Font::Findfont
           record(literal_name(node.name))
+        when Model::Operators::Font::Selectfont
+          record(literal_name(node.name)) if inventory_scale?(node.scale)
         when Model::Operators::Resource::Findresource
           record_resource(node.key, node.category)
         when Model::Operators::Font::Composefont
           record_composite(node)
         end
+      end
+
+      # The inventory identifies the font without evaluating its matrix.
+      def inventory_scale?(scale)
+        scale.is_a?(Model::Literals::Number) ||
+          scale.is_a?(Model::Literals::ArrayLiteral)
       end
 
       def scan_composite_node(node, resource, internal)
@@ -345,7 +354,7 @@ module Eikogram
         when Model::Operators::Font::Findfont, Model::Operators::Font::Selectfont,
              Model::Operators::Resource::Findresource,
              Model::Operators::Font::Composefont
-          scan_reference(node) if direct_reference?(node, nodes, index)
+          scan_reference(node) if adjacent_operands?(node, nodes, index)
         when Model::Operators::Font::Definefont
           register_font(nodes, index, dictionaries)
         when Model::UnknownOperator
@@ -379,14 +388,27 @@ module Eikogram
       # name CMapName [descendants] composefont
       def record_composite(node)
         name = literal_name(node.name)
+        return unless name
+
         cmap = literal_name(node.cmap)
-        descendants = descendant_names(node.cid_fonts)
-        return unless name && cmap && descendants
+        descendants = inventory_descendants(node)
 
         record(cmap, kind: :cmap)
         descendants.each { |child| record(child, kind: :cidfont) }
         record(name, embedded: true, font_type: 0, cmap: cmap,
                      descendants: descendants)
+      end
+
+      def inventory_descendants(node)
+        return [] unless node.cid_fonts.is_a?(Model::Literals::ArrayLiteral)
+
+        # A resource category is not itself a descendant.
+        categories = {}.compare_by_identity
+        lookups = node.cid_fonts.grep(Model::Operators::Resource::Findresource)
+        lookups.each { |op| categories[op.category] = true }
+        node.direct_cid_fonts.filter_map do |child|
+          literal_name(child) unless categories.key?(child)
+        end
       end
 
       # FontSetInit: /Name length StartData, followed by CFF data.
@@ -408,22 +430,29 @@ module Eikogram
           operand = nodes[index - 3]
         end
         name = literal_name(key)
-        defined_font(name, operand, dictionaries) if name
+        defined_font(nodes[index], name, operand, dictionaries) if name
       end
 
-      def defined_font(name, operand, dictionaries)
+      def defined_font(node, name, operand, dictionaries)
+        entries, copied = definition_entries(operand, dictionaries)
+        return unless entries
+
+        @on_registration&.call(node, name)
+        return record(name) if copied
+
+        scan_font_dictionary(entries, name: name)
+      end
+
+      def definition_entries(operand, dictionaries)
         case operand
         when Model::Literals::Dictionary
-          entries = operand.entries
+          [operand.entries, false]
         when Model::Operators::Dictionary::End
           scope = dictionaries.closed
-          return record(name) if scope&.copied
-
-          entries = scope&.bindings
+          [scope.bindings, scope.copied] if scope
         else
-          entries = dictionaries.lookup(operand)
+          [dictionaries.lookup(operand), false]
         end
-        scan_font_dictionary(entries, name: name) if entries
       end
 
       def scan_font_dictionary(entries, name: nil, resource: nil)

@@ -15,20 +15,19 @@ module Eikogram
         end
       end
 
-      def direct_reference?(node, nodes, index)
+      def adjacent_operands?(node, nodes, index)
         if node.is_a?(Model::Operators::Font::Findfont)
           return adjacent?(nodes, index, node.name)
         end
 
-        adjacent?(nodes, index, *node.operand_values) &&
-          literal_arguments?(node)
+        adjacent?(nodes, index, *node.operand_values)
       end
 
-      def literal_arguments?(node)
+      def direct_reference?(node, nodes, index)
+        return false unless adjacent_operands?(node, nodes, index)
+
         case node
         when Model::Operators::Font::Selectfont then font_scale?(node.scale)
-        when Model::Operators::Font::Definefont
-          node.font.is_a?(Model::Literals::Dictionary)
         when Model::Operators::Resource::Defineresource
           node.instance.is_a?(Model::Literals::Dictionary)
         else true

@@ -129,6 +129,23 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to be_empty
   end
 
+  it "keeps the selectfont name when its matrix contains a calculation" do
+    source = "/Selected [2 3 mul 0 0 6 0 0] selectfont"
+    expect(inventory(source)).to eq([font("Selected", :referenced)])
+  end
+
+  it "keeps a composite, its CMap and literal children in a mixed array" do
+    source = "/Comp /Map [/First dynamicChild (Second)] composefont pop"
+    expected = [
+      font("Comp", :embedded, font_type: 0, cmap: "Map",
+                              descendants: %w[First Second]),
+      cidfont("First", :referenced),
+      cmap("Map", :referenced),
+      cidfont("Second", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
   it "ignores a bound resource key and keeps the next literal lookup" do
     source = <<~PS
       /face /MyCID def
@@ -152,9 +169,16 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory("/Comp /Map /X dup pop composefont")).to be_empty
   end
 
-  it "keeps only the explicit lookup inside a computed descendant array" do
+  it "keeps the composite and lookup without listing the category as a child" do
     source = "/Comp /Map [/First /Child /CIDFont findresource] composefont"
-    expect(inventory(source)).to eq([cidfont("Child", :referenced)])
+    expected = [
+      cidfont("Child", :referenced),
+      font("Comp", :embedded, font_type: 0, cmap: "Map",
+                              descendants: %w[First Child]),
+      cidfont("First", :referenced),
+      cmap("Map", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
   end
 
   it "merges a parenthesized embedded resource with its needed font" do
