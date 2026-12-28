@@ -13,8 +13,27 @@ require "rbconfig"
 # A Ractor.new block cannot reference the example context, so the gem's
 # constants are spelled out inside the blocks.
 # rubocop:disable-next RSpec/DescribeClass
-RSpec.describe "Eikogram::Postscript context architecture" do
+# Windows: in-process worker Ractors whose result the main Ractor waits on
+# deadlock intermittently on Windows Ruby 4.0 -- whichever worker example runs
+# first can hang the suite (the warm-up below fixed one ordering; the
+# postsvg diagnostic runs showed the hang moving between worker examples).
+# The group still runs on Linux and macOS; on Windows it is skipped.
+RSpec.describe "Eikogram::Postscript context architecture",
+               skip: Gem.win_platform? && "Ractor deadlock on Windows" do
   let(:lib) { File.expand_path("../../../lib", __dir__) }
+
+  # Ruby < 3.4 raises Ractor::UnsafeError when a worker Ractor autoloads a
+  # constant, so the constants the worker blocks name are loaded in the main
+  # Ractor first.
+  # rubocop:disable-next RSpec/BeforeAfterAll
+  before(:all) do
+    Eikogram::Postscript::Capability.default
+    Eikogram::Postscript::Model::Vocabulary.keywords
+    # Warm the validate path too: its first call autoloads LensReport (and so
+    # requires lens_core), and a worker Ractor must never be the first to
+    # trigger that load.
+    Eikogram::Postscript.validate("0 0 moveto")
+  end
 
   # Ruby 3.4 calls the result of a Ractor block +take+; Ruby 4.0 renamed it
   # to +value+.
@@ -111,6 +130,59 @@ RSpec.describe "Eikogram::Postscript context architecture" do
 
       expect(ractor_value(worker)).to include("main Ractor")
       expect(Eikogram::Postscript::Model::Operators["worker_only"]).to be_nil
+    end
+  end
+
+  describe "capability ledger (GLOBAL READ-ONLY)" do
+    it "publishes the shipped ledger deep-frozen and shareable" do
+      ledger = Eikogram::Postscript::Capability.default
+
+      expect(ledger).to be_frozen
+      expect(Ractor.shareable?(ledger)).to be(true)
+      expect(Eikogram::Postscript::Capability::DEFAULT).to be(ledger)
+      expect(Eikogram::Postscript::Capability.instance_variables).to be_empty
+    end
+
+    it "gives a worker Ractor the ledger the main Ractor published" do
+      ledger = Eikogram::Postscript::Capability.default
+      worker = Ractor.new do
+        [Eikogram::Postscript::Capability.default.object_id,
+         Eikogram::Postscript::Capability.lookup(:eofill, :svg),
+         Eikogram::Postscript::Capability.default.names(:features)]
+      end
+      result = ractor_value(worker)
+
+      expect(result[0]).to eq(ledger.object_id)
+      expect(result[1]).to eq(ledger.lookup(:eofill, :svg))
+      expect(result[2]).to eq(ledger.names(:features))
+    end
+
+    it "reports the capability of an operator the worker Ractor parsed" do
+      worker = Ractor.new do
+        program = Eikogram::Postscript.parse("0 0 moveto shfill")
+        violations = Eikogram::Postscript.level_violations(program, level: 2)
+        keyword = violations.first.keyword
+        [violations.map(&:keyword),
+         Eikogram::Postscript::Capability.lookup(keyword, :svg)]
+      end
+      result = ractor_value(worker)
+
+      expect(result[0]).to eq(["shfill"])
+      expect(result[1]).to eq(
+        Eikogram::Postscript::Capability.lookup(:shfill, :svg),
+      )
+    end
+
+    it "validates a program in a worker Ractor" do
+      worker = Ractor.new do
+        report = Eikogram::Postscript.validate("0 0 moveto shfill")
+        [report.valid, report.diagnostics.map(&:code)]
+      end
+      result = ractor_value(worker)
+      main = Eikogram::Postscript.validate("0 0 moveto shfill")
+
+      expect(result[0]).to be(true)
+      expect(result[1]).to eq(main.diagnostics.map(&:code))
     end
   end
 

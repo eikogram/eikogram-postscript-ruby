@@ -24,13 +24,13 @@ RSpec.describe Eikogram::Postscript::Serializer do
   end
 
   it "keeps an unmodeled top-level operator through parse, serialize, parse" do
-    program = Eikogram::Postscript.parse("0 0 moveto\nustroke\nshowpage\n")
+    program = Eikogram::Postscript.parse("0 0 moveto\nucachestatus\nshowpage\n")
     serialized = serialize(program)
     reparsed = Eikogram::Postscript.parse(serialized)
 
-    expect(serialized).to match(/^ustroke$/)
+    expect(serialized).to match(/^ucachestatus$/)
     expect(serialized).not_to include("unhandled operator")
-    expect(program.unknown_operators).to include("ustroke")
+    expect(program.unknown_operators).to include("ucachestatus")
     expect(reparsed.unknown_operators).to eq(program.unknown_operators)
     expect(serialize(reparsed)).to eq(serialized)
   end

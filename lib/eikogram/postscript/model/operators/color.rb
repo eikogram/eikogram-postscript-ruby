@@ -78,6 +78,92 @@ module Eikogram
             end
           end
 
+          # pattern matrix makepattern pattern'
+          class Makepattern < Operator
+            register_as "makepattern", consumes: 2, produces: 1
+            attr_reader :pattern, :matrix
+
+            def initialize(pattern:, matrix:)
+              @pattern = pattern
+              @matrix = matrix
+              freeze
+            end
+
+            def operand_values = [pattern, matrix]
+
+            def self.from_operands(stack)
+              matrix = stack.pop
+              new(pattern: stack.pop, matrix: matrix)
+            end
+          end
+
+          # width height bits matrix datasrc0 ... datasrcN-1 multi ncomp
+          # colorimage -
+          #
+          # +sources+ holds one data source, or +ncomp+ of them when +multi+
+          # is true. +multi+ is true or false when the source wrote a boolean,
+          # otherwise the unresolved operand itself.
+          class Colorimage < Operator
+            register_as "colorimage", consumes: nil
+            attr_reader :width, :height, :bits, :matrix, :sources, :multi,
+                        :ncomp
+
+            def initialize(width:, height:, bits:, matrix:, sources:,
+                           multi:, ncomp:)
+              @width = width
+              @height = height
+              @bits = bits
+              @matrix = matrix
+              @sources = sources.dup.freeze
+              @multi = multi
+              @ncomp = ncomp
+              freeze
+            end
+
+            def multi? = multi == true
+
+            # The single data source (the first one for the multi form).
+            def source = sources.first
+
+            def operand_values
+              [width, height, bits, matrix, *sources, multi, ncomp]
+            end
+
+            def self.from_operands(stack)
+              ncomp = stack.pop_number.to_i
+              multi = boolean(stack.pop)
+              sources = pop_sources(stack, multi, ncomp)
+              matrix = stack.pop
+              bits = stack.pop_number.to_i
+              height = stack.pop_number.to_i
+              width = stack.pop_number.to_i
+              new(width: width, height: height, bits: bits, matrix: matrix,
+                  sources: sources, multi: multi, ncomp: ncomp)
+            end
+
+            # +true+ and +false+ parse as operators that leave a Computed
+            # sentinel on the operand stack.
+            def self.boolean(value)
+              return value if [true, false].include?(value)
+
+              case value
+              in Computed[operator_keyword: "true"] then true
+              in Computed[operator_keyword: "false"] then false
+              else value
+              end
+            end
+            private_class_method :boolean
+
+            # Only RGB and CMYK need extra sources. For unsupported counts,
+            # keep the single-source shape and leave earlier operands alone.
+            def self.pop_sources(stack, multi, ncomp)
+              return [stack.pop] unless multi == true && [3, 4].include?(ncomp)
+
+              Array.new(ncomp) { stack.pop }.reverse
+            end
+            private_class_method :pop_sources
+          end
+
           class Setgray < Operator
             register_as "setgray"
             attr_reader :gray

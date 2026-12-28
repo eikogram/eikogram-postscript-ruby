@@ -71,10 +71,10 @@ RSpec.describe OperatorInventory do
 
   it "reports stable modeled/total counts for each introduction level" do
     expect(described_class.totals_line).to eq(
-      "313 operators; 140 with a gem class; " \
-      "173 represented as UnknownOperator. " \
+      "313 operators; 153 with a gem class; " \
+      "160 represented as UnknownOperator. " \
       "By introduction level (modeled/total): " \
-      "level 1: 118/161, level 2: 18/113, level 3: 4/39.",
+      "level 1: 118/161, level 2: 31/113, level 3: 4/39.",
     )
   end
 

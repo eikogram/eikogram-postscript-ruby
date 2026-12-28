@@ -83,6 +83,13 @@ module PsFuzz
   class ParserInputs
     SEED = 451_028
     COUNT = Integer(ENV.fetch("PS_FUZZ_COUNT", "100"))
+    DELIMITERS = [["{", "}"], ["[", "]"], ["<< /item", ">>"]].freeze
+    NUMERIC_OPERATORS = {
+      "index" => 1, "roll" => 2, "add" => 2, "moveto" => 2,
+      "setrgbcolor" => 3, "curveto" => 6
+    }.freeze
+    NON_NUMBERS = ["(text)", "<AB>", "/name", "{ 1 }", "[ 2 ]",
+                   "<< /x 3 >>"].freeze
 
     def initialize(seed:)
       @random = Random.new(seed)
@@ -115,11 +122,69 @@ module PsFuzz
          "%%EndComments", "showpage", "%%EOF"].join(ending)
       end
     end
+
+    # Keep malformed inputs separate from the programs used for round trips.
+    def each_structural(count:)
+      return enum_for(__method__, count: count) unless block_given?
+
+      count.times { |index| yield structural_case(index) }
+    end
+
+    private
+
+    def structural_case(index)
+      limit = Eikogram::Postscript::Source::AstBuilder::MAX_PROC_DEPTH
+      case index % 6
+      when 0 then nested("1", limit + @random.rand(1..8))
+      when 1 then unbalanced
+      when 2 then numeric_operator(missing: true)
+      when 3 then numeric_operator(missing: false)
+      when 4 then overflowing_operand
+      else nested("1 2 add", @random.rand(1..limit))
+      end
+    end
+
+    def nested(value, depth)
+      depth.times do
+        opening, closing = DELIMITERS.sample(random: @random)
+        value = "#{opening} #{value} #{closing}"
+      end
+      value
+    end
+
+    def unbalanced
+      opening, closing = DELIMITERS.sample(random: @random)
+      value = nested("1", @random.rand(0..6))
+      case @random.rand(3)
+      when 0 then "#{opening} #{value}"
+      when 1 then "#{value} #{closing}"
+      when 2
+        other = (DELIMITERS.map(&:last) - [closing]).sample(random: @random)
+        "#{opening} #{value} #{other}"
+      end
+    end
+
+    def numeric_operator(missing:)
+      keyword, arity = NUMERIC_OPERATORS.to_a.sample(random: @random)
+      size = missing ? @random.rand(arity) : arity
+      operands = Array.new(size) { @random.rand(-100..100) }
+      unless missing
+        operands[@random.rand(arity)] = NON_NUMBERS.sample(random: @random)
+      end
+      nested([*operands, keyword].join(" "), @random.rand(0..5))
+    end
+
+    def overflowing_operand
+      number = ["1e#{@random.rand(309..999)}",
+                "9" * @random.rand(310..400)].sample(random: @random)
+      keyword = %w[index string setlinecap setlinejoin].sample(random: @random)
+      nested("#{number} #{keyword}", @random.rand(0..5))
+    end
   end
 
   module ParserChecks
-    def expect_parse(source, index, expected)
-      context = "seed=#{ParserInputs::SEED} case=#{index}"
+    def expect_parse(source, index, expected, seed: ParserInputs::SEED)
+      context = "seed=#{seed} case=#{index}"
       result = nil
       before = GC.stat(:total_allocated_objects)
       expect { result = parse_case(source) }.not_to raise_error, context
