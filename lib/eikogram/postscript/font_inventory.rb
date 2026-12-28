@@ -351,9 +351,13 @@ module Eikogram
         end
 
         def check_alias(index)
-          return unless @tokens[index + 1] == "def" && written_alias?(index - 2)
+          key = if @tokens[index + 1] == "def"
+                  index - 2
+                elsif @tokens[index + 2, 2] == %w[exch def]
+                  index + 1
+                end
 
-          ambiguous << @tokens[index - 1].to_s
+          ambiguous << @tokens[index - 1].to_s if key && written_alias?(key)
         end
 
         def classic_copy?(index)
@@ -441,13 +445,16 @@ module Eikogram
             yield closed.bindings
           when Model::Operators::Dictionary::Def
             bind(node, index)
+          when Model::Operators::Container::Put,
+               Model::Operators::Container::Putinterval
+            invalidate_encoding(index)
           end
         end
 
         def lookup(node)
           return unless node.is_a?(Model::UnknownOperator)
 
-          scope = scopes.reverse_each.find { |s| s.bindings.key?(node.keyword) }
+          scope = defining_scope(node.keyword)
           value = scope&.bindings&.fetch(node.keyword)
           value if value.is_a?(Hash)
         end
@@ -465,6 +472,10 @@ module Eikogram
         end
 
         private
+
+        def defining_scope(key)
+          scopes.reverse_each.find { |scope| scope.bindings.key?(key) }
+        end
 
         def dictionary_index(index)
           index -= 1
@@ -484,6 +495,22 @@ module Eikogram
           elsif (key = node.key).is_a?(Model::Literals::Name)
             entries[key.value] = binding_value(node.value)
           end
+        end
+
+        def invalidate_encoding(index)
+          target = index - 3
+          target -= 1 if keyword_at(target) == "dup"
+          scope = encoding_write_scope(target)
+          scope.bindings["Encoding"] = nil if scope
+        end
+
+        def encoding_write_scope(target)
+          return defining_scope("Encoding") if keyword_at(target) == "Encoding"
+
+          target -= 2 if keyword_at(target) == "get"
+          return unless keyword_at(target) == "currentdict"
+
+          scopes.last if @nodes[target + 1] == ENCODING
         end
 
         def binding_value(value)

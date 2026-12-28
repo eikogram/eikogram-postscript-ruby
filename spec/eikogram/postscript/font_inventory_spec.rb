@@ -173,11 +173,39 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       "/Custom findfont dup /Encoding get 0 /z put pop",
       "/Custom findfont /Encoding get /E exch def E 0 /z put",
       "/F /Custom findfont def F /Encoding get 0 /z put",
+      "/Custom findfont /F exch def F /Encoding get 0 /x put",
       "/Custom findfont begin Encoding 0 /z put end",
     ].each do |write|
       it "discards the font encoding after #{write}" do
         expect(entry(reencode("[/a /b]") + write).encoding).to be_nil
       end
+    end
+
+    [
+      "currentdict /Encoding [/x] put",
+      "Encoding 0 /x put",
+      "currentdict /Encoding get 0 /x put",
+      "Encoding dup 0 [/x] putinterval pop",
+    ].each do |write|
+      it "discards the open font dictionary's encoding after #{write}" do
+        source = <<~PS
+          10 dict begin /FontType 3 def /Encoding [/a /b] def
+            #{write}
+          currentdict end /Custom exch definefont pop
+        PS
+        expect(entry(source).encoding).to be_nil
+      end
+    end
+
+    it "keeps an open dictionary's vector across reads and unrelated writes" do
+      source = <<~PS
+        10 dict begin /FontType 3 def /Encoding [/a /b] def
+          Encoding 0 get pop
+          currentdict /Other [/x] put
+          1 dict begin currentdict /Encoding [/y] put end
+        currentdict end /Custom exch definefont pop
+      PS
+      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
     end
 
     [
