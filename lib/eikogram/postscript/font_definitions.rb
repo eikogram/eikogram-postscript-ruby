@@ -2,8 +2,7 @@
 
 module Eikogram
   module Postscript
-    # Resolve font definition operands from a single stored sequence. A bare
-    # dictionary name pushes no parse-time value, and exch obscures both.
+    # Resolve font definition operands from a single stored sequence.
     class FontDefinitions
       Definition = Struct.new(:name, :operand, :copied?)
 
@@ -13,23 +12,28 @@ module Eikogram
         end.compare_by_identity
       end
 
-      # A bare name pushes no parse-time value. Fill only the other slots
-      # from the typed operands so a multi-token lookup still counts as one.
+      # A name without a visible definition has no parse-time slot. Keep
+      # slots already supplied by bound names and multi-token lookups.
       def self.composite_at(nodes, index)
         node = nodes[index]
         return node if index < 3
 
-        bound_descendants = nodes[index - 1].is_a?(Model::UnknownOperator)
-        bound_cmap = nodes[index - 2].is_a?(Model::UnknownOperator)
-        return node unless bound_descendants || bound_cmap
-
         values = node.operand_values
-        descendants = values.pop unless bound_descendants
-        cmap = values.pop unless bound_cmap
+        missing_descendants = missing_lookup?(nodes[index - 1], values)
+        missing_cmap = missing_lookup?(nodes[index - 2], values)
+        return node unless missing_descendants || missing_cmap
+
+        descendants = values.pop unless missing_descendants
+        cmap = values.pop unless missing_cmap
         Model::Operators::Font::Composefont.new(
           name: values.pop, cmap: cmap, cid_fonts: descendants,
         )
       end
+
+      def self.missing_lookup?(operand, values)
+        operand.is_a?(Model::UnknownOperator) && !values.include?(operand)
+      end
+      private_class_method :missing_lookup?
 
       def initialize(nodes)
         @nodes = nodes

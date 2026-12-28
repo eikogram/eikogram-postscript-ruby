@@ -16,7 +16,7 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0)
+        def initialize(tokens, in_body: false, depth: 0, &outer_lookup)
           @tokens = tokens
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
@@ -25,6 +25,7 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @dict_stack = [{}] # global dictionary
+          @outer_lookup = outer_lookup
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -98,7 +99,6 @@ module Eikogram
           end
         end
 
-        # Push a literal onto both the parse stack and the program body.
         # The body is what the visitor walks; the stack is what operator
         # factories pop from.
         def append_statement(node, collected)
@@ -180,17 +180,19 @@ module Eikogram
         end
 
         def sub_build(sub_tokens, collected: nil)
-          # Build a temporary AstBuilder over a sub-token-stream and
-          # harvest its body. The temp builder shares no state with the
-          # outer one. Count all composites, including empty ones, before
-          # descending.
+          # Count all composites, including empty ones, before descending.
           if recursion_depth >= MAX_PROC_DEPTH
             raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
           end
           return [] if sub_tokens.empty?
 
-          program = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1).build
+          # Lookups can see enclosing value bindings. Definitions and the
+          # operand stack stay local to the composite.
+          builder = AstBuilder.new(sub_tokens, in_body: true,
+                                               depth: recursion_depth + 1) do |name|
+            lookup_user_definition(name)
+          end
+          program = builder.build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
@@ -248,19 +250,20 @@ module Eikogram
         def consume_operator(token, collected)
           keyword = token.value
 
-          # Resolve user-defined names to InvokeProcedure.
-          if (proc_value = lookup_user_definition(keyword)) && proc_value.is_a?(Model::Literals::Procedure)
-            inv = Model::InvokeProcedure.new(name: keyword, procedure: proc_value)
-            @body << inv
-            collected << inv
+          definition = lookup_user_definition(keyword)
+          if definition.is_a?(Model::Literals::Procedure)
+            inv = Model::InvokeProcedure.new(name: keyword, procedure: definition)
+            append_statement(inv, collected)
             return 1
           end
 
-          operator_class = Model::Operators[keyword]
+          operator_class = Model::Operators[keyword] unless definition
           unless operator_class
             unknown = Model::UnknownOperator.new(keyword: keyword)
-            @body << unknown
-            collected << unknown
+            # A value lookup occupies one operand slot. Keep the lookup
+            # itself so it cannot be mistaken for a literal resource name.
+            @stack.push(unknown) if definition
+            append_statement(unknown, collected)
             return 1
           end
 
@@ -276,17 +279,18 @@ module Eikogram
             @stack.push(Model::Computed.new(operator_keyword: keyword))
           end
 
-          @body << operator
-          collected << operator
+          append_statement(operator, collected)
           apply_side_effects(operator)
           1
         end
 
-        # When a `def` operator is constructed, capture the binding into
-        # the active dictionary so subsequent operator tokens can resolve
-        # to InvokeProcedure.
+        # Track definitions only while their dictionary is in scope.
         def apply_side_effects(operator)
           case operator
+          when Model::Operators::Dictionary::Begin
+            @dict_stack << {}
+          when Model::Operators::Dictionary::End
+            @dict_stack.pop if @dict_stack.size > 1
           when Model::Operators::Dictionary::Def
             @dict_stack.last[operator.key.to_s.delete_prefix("/")] =
               operator.value
@@ -297,7 +301,10 @@ module Eikogram
           @dict_stack.reverse_each do |dict|
             return dict[name] if dict.key?(name)
           end
-          nil
+
+          # Procedure calls are resolved only within their own sequence.
+          value = @outer_lookup&.call(name)
+          value unless value.is_a?(Model::Literals::Procedure)
         end
 
         # Section markers are a fallback when the outer header omits EndComments.

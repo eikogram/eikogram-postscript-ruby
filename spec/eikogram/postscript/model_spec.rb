@@ -109,6 +109,88 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the literal font name when the size is bound" do
+        program = Eikogram::Postscript.parse(
+          "/size 12 def /Helvetica size selectfont",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" }],
+        )
+      end
+
+      it "preserves the operand below a font selected with a bound matrix" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /m [12 0 0 12 0 0] def
+          /Earlier (A Font) m selectfont findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "A Font", category: "Font" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
+      it "keeps the CIDFont registration name with a bound dictionary" do
+        program = Eikogram::Postscript.parse(
+          "/D << >> def /Face D /CIDFont defineresource pop",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Face", category: "CIDFont" }],
+        )
+      end
+
+      it "preserves the operand below a bound resource registration" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /D 10 dict def
+          /Earlier /Map D /CMap defineresource pop findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Map", category: "CMap" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
+      it "does not borrow an earlier literal when the names are also bound" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /face /Helvetica def /size 12 def /D << >> def
+          /First /Second face size selectfont
+          /Third /Fourth face D /Font defineresource pop
+        PS
+
+        expect(program.font_resources).to be_empty
+      end
+
+      it "keeps outer value bindings inside a serialized procedure" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /scale 12 def /D << >> def
+          /setup {
+            /Helvetica scale selectfont
+            /Face D /Font defineresource pop
+          } def
+        PS
+        source = Eikogram::Postscript.serialize(program)
+
+        expect(Eikogram::Postscript.parse(source).font_resources.map(&:to_h))
+          .to eq([{ name: "Helvetica", category: "Font" },
+                  { name: "Face", category: "Font" }])
+      end
+
+      it "restores a shadowed font operator after leaving a dictionary" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          1 dict begin /selectfont 12 def
+            /Courier selectfont pop pop
+          end
+          /Helvetica 12 selectfont
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" }],
+        )
+      end
+
       it "keeps exchanged resource names in their declared categories" do
         program = Eikogram::Postscript.parse(<<~PS)
           10 dict begin /CIDFontType 0 def currentdict end
@@ -213,6 +295,16 @@ RSpec.describe Eikogram::Postscript::Model do
           /cm /Identity-H def /kids [/A] def
           /Earlier /Comp cm kids composefont pop pop
         PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" }],
+        )
+      end
+
+      it "distinguishes a bound CMap from an unresolved descendant array" do
+        program = Eikogram::Postscript.parse(
+          "/cm /Identity-H def /Earlier /Comp cm externalKids composefont pop",
+        )
 
         expect(program.font_resources.map(&:to_h)).to eq(
           [{ name: "Comp", category: "Font" }],
