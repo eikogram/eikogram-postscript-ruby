@@ -1,0 +1,4 @@
+# Keep the SHA-256 pins in benchmark/corpus.yml and report bytes stable on Windows.
+spec/fixtures/eps2svg/*.eps text eol=lf
+spec/fixtures/ps2svg/**/*.ps text eol=lf
+data/capability/*_corpus.json text eol=lf

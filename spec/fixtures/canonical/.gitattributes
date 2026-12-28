@@ -1,0 +1,2 @@
+# Golden output includes the serializer's exact LF line endings.
+*.ps text eol=lf

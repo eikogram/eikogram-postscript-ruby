@@ -27,6 +27,7 @@ module Eikogram
     autoload :Matrix, "eikogram/postscript/matrix"
     autoload :Color, "eikogram/postscript/color"
     autoload :ColorSpace, "eikogram/postscript/color_space"
+    autoload :FontEncoding, "eikogram/postscript/font_encoding"
     autoload :LevelViolation, "eikogram/postscript/level_violation"
     autoload :Diagnostic, "eikogram/postscript/diagnostic"
 
