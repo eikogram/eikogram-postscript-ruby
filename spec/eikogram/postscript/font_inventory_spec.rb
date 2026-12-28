@@ -123,6 +123,40 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq(expected)
   end
 
+  it "does not attribute a bound selectfont name to an earlier literal" do
+    source = "/face /Helvetica def /Earlier face 12 selectfont pop"
+
+    expect(inventory(source)).to be_empty
+  end
+
+  it "ignores a bound resource key and keeps the next literal lookup" do
+    source = <<~PS
+      /face /MyCID def
+      /Earlier face /CIDFont findresource pop pop
+      /Actual /CIDFont findresource pop
+    PS
+
+    expect(inventory(source)).to eq([cidfont("Actual", :referenced)])
+  end
+
+  it "records an earlier literal only in the category that consumes it" do
+    source = <<~PS
+      /key /MyMap def
+      /Earlier key /CMap findresource pop findfont pop
+    PS
+
+    expect(inventory(source)).to eq([font("Earlier", :referenced)])
+  end
+
+  it "ignores outer name bindings in a procedure using a matrix scale" do
+    source = <<~PS
+      /face /Helvetica def
+      /setup { /Earlier face [12 0 0 12 0 0] selectfont pop } def
+    PS
+
+    expect(inventory(source)).to be_empty
+  end
+
   it "merges a parenthesized embedded resource with its needed font" do
     source = <<~PS
       %%DocumentNeededResources: font (Foo Bar)
@@ -286,6 +320,15 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       /MyF F definefont pop
     PS
     expect(inventory(source)).to eq([font("MyF", :embedded, font_type: 3)])
+  end
+
+  it "does not classify a later findfont name as a bound registration" do
+    source = <<~PS
+      /key /Registered def
+      /Earlier key << /FontType 3 >> definefont pop findfont pop
+    PS
+
+    expect(inventory(source)).to eq([font("Earlier", :referenced)])
   end
 
   it "keeps a re-encoded standard font and its derivative external" do

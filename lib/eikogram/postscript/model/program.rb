@@ -121,18 +121,17 @@ module Eikogram
 
         def each_font_operand(&block)
           definitions = FontDefinitions.new(body)
-          each_stored_node(definitions) do |stored, siblings, index, sequence|
-            node = sequence.reference(stored)
+          each_stored_node(definitions) do |_stored, siblings, index, sequence|
+            node = sequence.reference_at(index)
             case node
             when Operators::Font::Definefont
-              yield sequence.at(index).name, "Font"
+              yield sequence.at(index, node).name, "Font"
             when Operators::Font::Findfont, Operators::Font::Selectfont
               yield node.name, "Font"
             when Operators::Font::Findresource, Operators::Font::Defineresource
               named_resource(node, siblings, index, &block)
             when Operators::Font::Composefont
-              composite = FontDefinitions.composite_at(siblings, index)
-              composite_operands(composite, &block)
+              composite_operands(node, &block)
             end
           end
         end

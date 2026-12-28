@@ -231,6 +231,18 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "preserves the operand below a bound definefont dictionary" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /F << /FontType 3 >> def
+          /Earlier /Registered F definefont pop findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Registered", category: "Font" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
       it "keeps an explicit name exchanged with a font dictionary" do
         program = Eikogram::Postscript.parse(<<~PS)
           /setup { << /FontType 42 >> /Inline exch definefont pop } def
@@ -277,6 +289,19 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(program.font_resources.map(&:to_h)).to eq(
           [{ name: "Comp", category: "Font" },
            { name: "Identity-H", category: "CMap" }],
+        )
+      end
+
+      it "preserves the operand below a composite with bound descendants" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /kids [/A] def
+          /Earlier /Comp /Identity-H kids composefont pop findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" },
+           { name: "Identity-H", category: "CMap" },
+           { name: "Earlier", category: "Font" }],
         )
       end
 

@@ -37,33 +37,19 @@ module Eikogram
         self.class.new(nodes, parent: self)
       end
 
-      # Only the font resource walk needs to account for bare value lookups.
-      # Keep consecutive operands here, so a bound scale or instance doesn't
-      # displace a literal intended for the next font operator.
-      def reference(node)
-        return if node.is_a?(Model::Program::DSCMarker)
-
-        unless node.is_a?(Model::Operator)
-          @operands << node
-          return
-        end
-        if bound_value?(node.keyword)
-          @recover = true
-          @operands << nil
-          return
-        end
-
+      # Visit in source order. Both readers use the recovered operands
+      # without changing any of the stored operators.
+      def reference_at(index)
+        node = @nodes[index]
         case node
-        when Model::Operators::Font::Selectfont, Model::Operators::Font::Findfont,
-             Model::Operators::Font::Defineresource, Model::Operators::Font::Findresource
-          consume_reference(node)
-        when Model::Operators::Stack::Pop
-          @operands.pop
-          nil
+        when Model::Program::DSCMarker then node
+        when Model::UnknownOperator then reserve_lookup(node)
+        when Model::Operator
+          return reserve_lookup(nil) if bound_value?(node.keyword)
+
+          track_operator(node, index)
         else
-          @operands.clear
-          @recover = false
-          update_scope(node)
+          @operands << node
           node
         end
       end
@@ -75,8 +61,7 @@ module Eikogram
         @parent&.bound_value?(keyword)
       end
 
-      def at(index)
-        node = @nodes[index]
+      def at(index, node)
         return Definition.new(*node.operand_values) if index < 2
 
         case @nodes[index - 1]
@@ -93,12 +78,42 @@ module Eikogram
 
       private
 
-      def consume_reference(node)
+      # A bare name may be bound outside this sequence. Keep the keyword
+      # for inventory markers, but never use it as a literal font name.
+      def reserve_lookup(node)
+        @recover = true
+        @operands << nil
+        node
+      end
+
+      # Keep the stack effect of every font lookup and definition, including
+      # the result a following pop will discard.
+      def track_operator(node, index)
+        case node
+        when Model::Operators::Font::Selectfont, Model::Operators::Font::Findfont,
+             Model::Operators::Font::Definefont, Model::Operators::Font::Composefont,
+             Model::Operators::Font::Defineresource, Model::Operators::Font::Findresource
+          consume_reference(node, index)
+        when Model::Operators::Stack::Pop
+          @operands.pop
+          node
+        else
+          @operands.clear
+          @recover = false
+          update_scope(node)
+          node
+        end
+      end
+
+      def consume_reference(node, index)
         type = node.class
         if @recover && @operands.size >= type.consumes
           node = type.from_operands(@operands)
         else
           @operands.pop(type.consumes)
+          if node.is_a?(Model::Operators::Font::Composefont)
+            node = self.class.composite_at(@nodes, index)
+          end
         end
         type.produces.times { @operands << nil }
         node

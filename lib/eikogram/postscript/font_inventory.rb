@@ -181,6 +181,7 @@ module Eikogram
         def initialize(nodes)
           @nodes = nodes
           @scopes = [{}]
+          @definitions = FontDefinitions.new(nodes)
         end
 
         def visit(node, index)
@@ -198,9 +199,12 @@ module Eikogram
           end
         end
 
-        def definition_at(index)
-          @definitions ||= FontDefinitions.new(@nodes)
-          @definitions.at(index)
+        def reference_at(index)
+          @definitions.reference_at(index)
+        end
+
+        def definition_at(index, node)
+          @definitions.at(index, node)
         end
 
         def lookup(node)
@@ -237,14 +241,15 @@ module Eikogram
       def scan_sequence(nodes, resource = nil, internal: false)
         dictionaries = Dictionaries.new(nodes)
         components = font_components(nodes)
-        nodes.each_with_index do |node, index|
-          dictionaries.visit(node, index) do |entries|
+        nodes.each_with_index do |stored, index|
+          dictionaries.visit(stored, index) do |entries|
             name = resource if dictionaries.scopes.one?
             scan_font_dictionary(entries, resource: name) unless internal
           end
+          node = dictionaries.reference_at(index)
           scan_node(node, resource,
-                    internal: internal || components.key?(node))
-          scan_operator(nodes, index, dictionaries, resource)
+                    internal: internal || components.key?(stored))
+          scan_operator(node, nodes, index, dictionaries, resource)
         end
         scan_open_scopes(dictionaries, resource) unless internal
       end
@@ -286,27 +291,25 @@ module Eikogram
         end
       end
 
-      def scan_operator(nodes, index, dictionaries, resource = nil)
-        node = nodes[index]
+      def scan_operator(node, nodes, index, dictionaries, resource)
         case node
         when Model::UnknownOperator
           scan_unknown_operator(node.keyword, nodes, index, resource)
         when Model::Operators::Font::Definefont
-          register_font(index, dictionaries) if index >= 2
+          register_font(node, index, dictionaries) if index >= 2
         else
-          scan_font_operator(nodes, index) if index >= 2
+          scan_font_operator(node, index) if index >= 2
         end
       end
 
-      def scan_font_operator(nodes, index)
-        node = nodes[index]
+      def scan_font_operator(node, index)
         case node
         when Model::Operators::Font::Selectfont
           record(literal_name(node.name)) if font_scale?(node.scale)
         when Model::Operators::Font::Findresource
           record_resource(node.name, node.category)
         when Model::Operators::Font::Composefont
-          record_composite(nodes, index) if index >= 3
+          record_composite(node) if index >= 3
         end
       end
 
@@ -334,8 +337,7 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(nodes, index)
-        node = FontDefinitions.composite_at(nodes, index)
+      def record_composite(node)
         name = literal_name(node.name)
         return unless name
 
@@ -354,8 +356,8 @@ module Eikogram
         record(literal_name(name), embedded: true, font_type: 2)
       end
 
-      def register_font(index, dictionaries)
-        definition = dictionaries.definition_at(index)
+      def register_font(node, index, dictionaries)
+        definition = dictionaries.definition_at(index, node)
         name = literal_name(definition.name)
         return unless name
         return record(name) if definition.copied?
