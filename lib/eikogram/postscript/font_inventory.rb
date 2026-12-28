@@ -221,10 +221,7 @@ module Eikogram
 
         # Procedures can invalidate a vector, but cannot establish a binding.
         def bindings(body, names = {})
-          keys = {}.compare_by_identity
-          body.grep(Model::Operators::Dictionary::Def).each do |definition|
-            keys[definition.key] = true
-          end
+          keys = binding_keys(body)
           body.each_with_index do |node, index|
             case node
             when Model::Literals::Procedure then bindings(node.body, names)
@@ -235,6 +232,18 @@ module Eikogram
             end
           end
           names
+        end
+
+        # Both operators can rebind a name. Only def completes a vector.
+        def binding_keys(body)
+          keys = {}.compare_by_identity
+          body.each { |node| keys[node.key] = true if binding_write?(node) }
+          keys
+        end
+
+        def binding_write?(node)
+          node.is_a?(Model::Operators::Dictionary::Def) ||
+            node.is_a?(Model::Operators::Dictionary::Store)
         end
 
         def invalidate_use(names, key, body, index)
@@ -251,12 +260,12 @@ module Eikogram
           names[node.value] = unique ? index : nil
         end
 
-        # Executable names and array copy can displace the parsed def key.
+        # Executable names and array copy can displace the parsed key.
         def unresolved_key?(body, index, keys)
           value = body[index + 1]
           case value
           when Model::UnknownOperator
-            body[index + 2].is_a?(Model::Operators::Dictionary::Def)
+            binding_write?(body[index + 2])
           when Model::Literals::ArrayLiteral
             keys.key?(value)
           else

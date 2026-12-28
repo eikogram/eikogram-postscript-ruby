@@ -146,6 +146,24 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source).encoding).to be_nil
     end
 
+    it "discards a named vector rebound by store before or after use" do
+      source = "/Vec [/a] def /Vec [/b] store #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+      source = "/Vec [/a] def #{reencode('Vec')} /Vec StandardEncoding store"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects conditional stores without accepting store as a definition" do
+      source = "/Vec [/a] def true { /Vec [/b] store } if #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+      expect(entry("/Vec [/a] store #{reencode('Vec')}").encoding).to be_nil
+    end
+
+    it "preserves a vector used as literal data in an unrelated store" do
+      source = "/Vec [/a] def /Label /Vec store #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
+
     it "distinguishes a copied vector's binding from a same-named glyph" do
       source = "/Vec [/a] 256 array copy dup 0 /Vec put def #{reencode('Vec')}"
       expect(entry(source).encoding.glyph_names([0])).to eq(["Vec"])
