@@ -29,11 +29,11 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         .find { |font| font.name == name }
     end
 
-    def reencode(vector)
+    def reencode(vector, name = "Custom")
       <<~PS
         /Helvetica findfont dup length dict begin
         {1 index /FID ne {def} {pop pop} ifelse} forall
-        /Encoding #{vector} def currentdict end /Custom exch definefont pop
+        /Encoding #{vector} def currentdict end /#{name} exch definefont pop
       PS
     end
 
@@ -53,6 +53,27 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(font.encoding.glyph_names([0, 1, 255])).to eq(%w[a b .notdef])
     end
 
+    ["1 dict dup /Other 1 put pop",
+     "1 dict begin /Other 1 def end"].each do |body|
+      it "keeps the vector beside an unused helper containing #{body}" do
+        source = <<~PS
+          /Custom << /FontType 1 /Encoding StandardEncoding >> definefont pop
+          /Helper { #{body} } def
+        PS
+        expect(entry(source).encoding)
+          .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
+      end
+    end
+
+    it "retains the veto for a referenced procedure" do
+      source = <<~PS
+        /Custom << /FontType 1 /Encoding [/a] >> definefont pop
+        /Change { /Custom findfont /Encoding get 0 /x put } def
+        Change
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
     it "attaches the overridden vector only to the re-encoded font" do
       source = <<~PS
         /Vec StandardEncoding 256 array copy
@@ -63,6 +84,33 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(font).to be_frozen
       expect(font.encoding.glyph_names("ABC")).to eq(%w[Alpha Beta C])
       expect(entry(source, "Helvetica").encoding).to be_nil
+    end
+
+    it "shares a single vector definition across classic re-encodings" do
+      source = <<~PS
+        /Vec StandardEncoding 256 array copy dup 65 /Alpha put def
+        #{reencode('Vec', 'First')}
+        #{reencode('Vec', 'Second')}
+      PS
+      %w[First Second].each do |name|
+        glyphs = entry(source, name).encoding.glyph_names("AB")
+        expect(glyphs).to eq(%w[Alpha B])
+      end
+    end
+
+    it "rejects a shared vector used outside a matched re-encoding" do
+      source = "/Vec [/a] def #{reencode('Vec')} { Vec 0 get }"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps the font type but omits encoding for an unmatched exch" do
+      source = <<~PS
+        << /FontType 1 /Encoding StandardEncoding >>
+        /Custom exch definefont pop
+      PS
+      font = entry(source)
+      expect(font.font_type).to eq(1)
+      expect(font.encoding).to be_nil
     end
 
     it "ignores encodings built in a procedure" do

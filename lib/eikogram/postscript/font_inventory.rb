@@ -202,6 +202,7 @@ module Eikogram
           @builtins = BUILTINS.reject { |name, _| @counts[name.to_sym] }
           @font_names = []
           @positions = {}
+          @vectors = {}
           @matches = {}.compare_by_identity
         end
 
@@ -243,12 +244,28 @@ module Eikogram
           end
         end
 
+        # Ignore put and begin in named helpers with no visible references.
+        # Keep all other vetoes, including vector uses.
+        def remaining_tokens
+          @tokens.each_cons(3).with_index do |triple, index|
+            next unless triple in [Symbol => name, ["{", *] => body, "def"]
+            next unless @counts[name] == 1 && !@counts[name.to_s]
+
+            @tokens[index + 1] = body.flatten - %w[put begin]
+          end
+          @tokens.flatten
+        end
+
         def veto?
-          rest = @tokens.flatten
+          rest = remaining_tokens
           names = @font_names.compact
+          # Matched uses have been masked. Any remaining use is ambiguous.
+          forbidden = VETO + @vectors.keys
           names.uniq.size < names.size ||
-            @counts.key?(:"") || (rest & VETO).any? ||
-            rest.each_cons(2).include?(%w[exch def])
+            @counts.key?(:"") || (rest & forbidden).any? ||
+            rest.each_cons(2).any? do |pair|
+              pair in ["exch", "def" | "definefont"]
+            end
         end
 
         def classic?(index)
@@ -276,14 +293,16 @@ module Eikogram
         end
 
         def bound(name, index)
+          return @vectors[name] if @vectors.key?(name)
+
           start = @positions[name]
-          return unless start && @counts[name] == 1 && @counts[name.to_sym] == 1
+          return unless start && @counts[name.to_sym] == 1
 
           encoding, last = vector(start + 1, base(@tokens[start + 1]))
           return unless encoding && last < index
 
           @tokens.fill(nil, start..last)
-          encoding
+          @vectors[name] = encoding
         end
 
         def vector(index, encoding)
