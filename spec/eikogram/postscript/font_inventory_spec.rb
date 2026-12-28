@@ -129,6 +129,11 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to be_empty
   end
 
+  it "uses the parsed findfont name across a discarded operand" do
+    source = "/Helvetica 1 pop findfont pop"
+    expect(inventory(source)).to eq([font("Helvetica", :'standard-14')])
+  end
+
   it "keeps the selectfont name when its matrix contains a calculation" do
     source = "/Selected [2 3 mul 0 0 6 0 0] selectfont"
     expect(inventory(source)).to eq([font("Selected", :referenced)])
@@ -142,6 +147,39 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       cidfont("First", :referenced),
       cmap("Map", :referenced),
       cidfont("Second", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "links a composite to its directly looked-up CMap and CIDFont" do
+    source = <<~PS
+      /Comp /Identity-H /CMap findresource
+      [ /Kozuka /CIDFont findresource ] composefont pop
+    PS
+    expected = [
+      font("Comp", :embedded, font_type: 0, cmap: "Identity-H",
+                              descendants: ["Kozuka"]),
+      cmap("Identity-H", :referenced),
+      cidfont("Kozuka", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps a direct composite when its CMap is a dictionary" do
+    source = "/Comp << /CMapName /M >> [/A] composefont pop"
+    expected = [
+      cidfont("A", :referenced),
+      font("Comp", :embedded, font_type: 0, descendants: ["A"]),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "does not reclassify a CMap lookup as a descendant" do
+    source = "/Comp /Map [/Child /CMap findresource] composefont pop"
+    expected = [
+      cmap("Child", :referenced),
+      font("Comp", :embedded, font_type: 0, cmap: "Map"),
+      cmap("Map", :referenced),
     ]
     expect(inventory(source)).to eq(expected)
   end

@@ -210,6 +210,23 @@ module Eikogram
           value if value.is_a?(Hash)
         end
 
+        # Match only the written currentdict registration forms. An executable
+        # CIDFontName or CMapName must come from this same dictionary.
+        def current_resource_key(index, category)
+          operands = @nodes[[0, index - 5].max...(index - 1)]
+          case operands
+          in [*, Model::Operators::Dictionary::Currentdict,
+              Model::Operators::Dictionary::End, key, Model::Operators::Stack::Exch]
+            key
+          in [*, key, Model::Operators::Dictionary::Currentdict,
+              Model::Operators::Dictionary::End]
+            resource_key(key, category, closed)
+          in [*, key, Model::Operators::Dictionary::Currentdict]
+            resource_key(key, category, scopes.last)
+          else nil
+          end
+        end
+
         # The name precedes either a fresh dictionary or the source findfont.
         # A fresh dictionary can survive begin via dup or currentdict.
         def retained_name
@@ -223,6 +240,13 @@ module Eikogram
         end
 
         private
+
+        def resource_key(key, category, scope)
+          return key unless key.is_a?(Model::UnknownOperator)
+          return unless key.keyword == "#{category}Name"
+
+          scope&.bindings&.fetch(key.keyword, nil)
+        end
 
         def dictionary_index(index)
           index -= 1
@@ -311,16 +335,17 @@ module Eikogram
         components
       end
 
-      def scan_reference(node)
+      def scan_reference(node, nodes, index)
+        if node.is_a?(Model::Operators::Font::Findfont)
+          return record(literal_name(node.name))
+        end
+        return unless adjacent_operands?(node, nodes, index)
+
         case node
-        when Model::Operators::Font::Findfont
-          record(literal_name(node.name))
         when Model::Operators::Font::Selectfont
           record(literal_name(node.name)) if inventory_scale?(node.scale)
         when Model::Operators::Resource::Findresource
           record_resource(node.key, node.category)
-        when Model::Operators::Font::Composefont
-          record_composite(node)
         end
       end
 
@@ -352,9 +377,12 @@ module Eikogram
         node = nodes[index]
         case node
         when Model::Operators::Font::Findfont, Model::Operators::Font::Selectfont,
-             Model::Operators::Resource::Findresource,
-             Model::Operators::Font::Composefont
-          scan_reference(node) if adjacent_operands?(node, nodes, index)
+             Model::Operators::Resource::Findresource
+          scan_reference(node, nodes, index)
+        when Model::Operators::Resource::Defineresource
+          register_resource(nodes, index, dictionaries)
+        when Model::Operators::Font::Composefont
+          record_composite(node, nodes, index)
         when Model::Operators::Font::Definefont
           register_font(nodes, index, dictionaries)
         when Model::UnknownOperator
@@ -386,11 +414,12 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(node)
-        name = literal_name(node.name)
+      def record_composite(node, nodes, index)
+        key, map = composite_names(node, nodes, index)
+        name = literal_name(key)
         return unless name
 
-        cmap = literal_name(node.cmap)
+        cmap = literal_name(map)
         descendants = inventory_descendants(node)
 
         record(cmap, kind: :cmap)
@@ -402,18 +431,42 @@ module Eikogram
       def inventory_descendants(node)
         return [] unless node.cid_fonts.is_a?(Model::Literals::ArrayLiteral)
 
-        # A resource category is not itself a descendant.
-        categories = {}.compare_by_identity
-        lookups = node.cid_fonts.grep(Model::Operators::Resource::Findresource)
-        lookups.each { |op| categories[op.category] = true }
+        excluded = non_descendant_operands(node.cid_fonts)
         node.direct_cid_fonts.filter_map do |child|
-          literal_name(child) unless categories.key?(child)
+          literal_name(child) unless excluded.key?(child)
         end
+      end
+
+      # Of a resource lookup's two operands, only a CIDFont key is a child.
+      def non_descendant_operands(array)
+        excluded = {}.compare_by_identity
+        array.grep(Model::Operators::Resource::Findresource).each do |op|
+          excluded[op.category] = true
+          excluded[op.key] = true unless literal_name(op.category) == "CIDFont"
+        end
+        excluded
       end
 
       # FontSetInit: /Name length StartData, followed by CFF data.
       def record_cff(name)
         record(literal_name(name), embedded: true, font_type: 2)
+      end
+
+      def register_resource(nodes, index, dictionaries)
+        return unless @on_registration
+
+        node = nodes[index]
+        return unless adjacent?(nodes, index, node.category)
+
+        category = literal_name(node.category)
+        return unless CATEGORIES.key?(category)
+
+        key = if direct_reference?(node, nodes, index)
+                node.key
+              else
+                dictionaries.current_resource_key(index, category)
+              end
+        @on_registration.call(node, literal_name(key))
       end
 
       def register_font(nodes, index, dictionaries)

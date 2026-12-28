@@ -47,11 +47,51 @@ module Eikogram
         end
       end
 
-      def descendant_names(node)
-        return unless node.is_a?(Model::Literals::ArrayLiteral)
+      # Match /key /category findresource as one written operand.
+      def lookup_key(nodes, index, category)
+        return if index < 2
 
-        names = node.map { |child| literal_name(child) }
-        names if names.all?
+        lookup = nodes[index]
+        return unless lookup.is_a?(Model::Operators::Resource::Findresource)
+        return unless literal_name(lookup.category) == category
+        return unless adjacent_operands?(lookup, nodes, index)
+
+        lookup.key if literal_name(lookup.key)
+      end
+
+      def composite_names(node, nodes, index)
+        return unless adjacent?(nodes, index, node.cid_fonts)
+
+        cmap, start = composite_cmap(node, nodes, index)
+        return unless cmap
+
+        name = node.name if adjacent?(nodes, start, node.name)
+        [name, cmap]
+      end
+
+      def composite_cmap(node, nodes, index)
+        if adjacent?(nodes, index - 1, node.cmap)
+          [node.cmap, index - 2]
+        else
+          [lookup_key(nodes, index - 2, "CMap"), index - 4]
+        end
+      end
+
+      # Each descendant must be a name, a string, or a complete CIDFont lookup.
+      def descendant_operands(array)
+        return unless array.is_a?(Model::Literals::ArrayLiteral)
+
+        children = []
+        index = 0
+        while index < array.length
+          key = lookup_key(array, index + 2, "CIDFont")
+          child = key || array[index]
+          return unless literal_name(child)
+
+          children << child
+          index += key ? 3 : 1
+        end
+        children
       end
     end
   end

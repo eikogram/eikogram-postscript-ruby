@@ -48,21 +48,24 @@ module Eikogram
 
         # Each statically named resource appears once per category, in order
         # of first use or definition. Procedure bodies are inspected as stored.
-        # Only literal names and strings immediately preceding a typed operator
-        # in the same sequence are visible. Only its other literal operands may
-        # intervene. Descendants must be a literal array of names or strings.
-        # Explicit definefont registrations use the dictionary declarations
-        # recognized by FontInventory. Other computed operands are omitted.
+        # Names and strings must be visible in the same source sequence.
+        # A composite may use direct CMap and CIDFont lookups. Dictionary
+        # registrations use the declarations recognized by FontInventory.
+        # Other computed operands are left to the interpreter.
         def font_resources
-          resources = []
-          each_font_reference do |name, category|
+          resources = {}.compare_by_identity
+          each_font_reference do |operand, category, registration|
+            name = registration || literal_name(operand)
             next unless name
 
-            resources << FontResource.new(
-              name: name.dup.freeze, category: category.dup.freeze,
+            # Group inline lookups with their composite in operand order.
+            # A separate earlier use has its own source token.
+            resources.delete(operand)
+            resources[operand] = FontResource.new(
+              name: name.dup.freeze, category: category.freeze,
             ).freeze
           end
-          resources.uniq.freeze
+          resources.values.uniq.freeze
         end
 
         # Counts stored unknown-operator nodes, including literal containers.
@@ -117,11 +120,11 @@ module Eikogram
           registrations = nil
           each_stored_node do |node, nodes, index|
             case node
-            when Operators::Font::Definefont
+            when Operators::Font::Definefont, Operators::Font::Defineresource
               registrations ||= font_registrations
-              yield registrations[node], "Font"
+              yield node, font_category(node), registrations[node]
             when Operators::Font::Findfont, Operators::Font::Selectfont,
-                 Operators::Font::Findresource, Operators::Font::Defineresource
+                 Operators::Font::Findresource
               named_resource(node, nodes, index, &block)
             when Operators::Font::Composefont
               composite_operands(node, nodes, index, &block)
@@ -140,40 +143,34 @@ module Eikogram
         def named_resource(node, nodes, index)
           return unless direct_reference?(node, nodes, index)
 
-          category = case node
-                     when Operators::Font::Findfont, Operators::Font::Selectfont
-                       "Font"
-                     else literal_name(node.category)
-                     end
+          category = font_category(node)
           return unless %w[Font CIDFont CMap].include?(category)
 
-          yield literal_name(node.name), category
+          yield node.name, category
         end
 
-        def composite_operands(node, nodes, index, &block)
+        def font_category(node)
+          case node
+          when Operators::Font::Findresource, Operators::Font::Defineresource
+            literal_name(node.category)&.dup
+          else "Font"
+          end
+        end
+
+        def composite_operands(node, nodes, index)
           return unless adjacent?(nodes, index, node.cid_fonts)
 
-          children = descendant_names(node.cid_fonts)
+          children = descendant_operands(node.cid_fonts)
           return unless children
 
-          composite_names(node, nodes, index - 1, &block)
-          children.each { |name| yield name, "CIDFont" }
-        end
-
-        def composite_names(node, nodes, index)
-          return unless adjacent?(nodes, index, node.cmap)
-
-          cmap = literal_name(node.cmap)
-          return unless cmap
-
-          if adjacent?(nodes, index - 1, node.name)
-            yield literal_name(node.name), "Font"
-          end
+          name, cmap = composite_names(node, nodes, index)
+          yield name, "Font" if literal_name(cmap)
           yield cmap, "CMap"
+          children.each { |child| yield child, "CIDFont" }
         end
         private :each_stored_node, :stored_children, :each_font_reference,
-                :font_registrations, :named_resource, :composite_operands,
-                :composite_names
+                :font_registrations, :named_resource, :font_category,
+                :composite_operands
 
         # Body DSC markers retain their source spelling, including spacing.
         class DSCMarker
