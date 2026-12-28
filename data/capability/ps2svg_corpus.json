@@ -308,7 +308,7 @@
         {
           "count": 2,
           "keyword": "makepattern",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "No visit handler; an unhandled-operator comment is emitted instead.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
