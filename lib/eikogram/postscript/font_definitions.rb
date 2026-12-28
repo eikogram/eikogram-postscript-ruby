@@ -93,15 +93,16 @@ module Eikogram
         when Model::Operators::Font::Selectfont, Model::Operators::Font::Findfont,
              Model::Operators::Font::Definefont, Model::Operators::Font::Composefont,
              Model::Operators::Font::Defineresource, Model::Operators::Font::Findresource
-          consume_reference(node, index)
+          return consume_reference(node, index)
+        when Model::Operators::Stack::Dup
+          @operands << @operands.last
         when Model::Operators::Stack::Pop
           @operands.pop
-          node
         else
           track_computation(node.class)
           update_scope(node)
-          node
         end
+        node
       end
 
       # An expression such as size 2 mul leaves one computed value above

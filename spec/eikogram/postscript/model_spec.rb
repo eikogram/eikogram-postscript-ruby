@@ -130,6 +130,29 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "preserves both font names when dup squares a bound size" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /size 4 def /Earlier /Helvetica size dup mul selectfont findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
+      it "retains a duplicated literal below a bound scale" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /size 4 def
+          /Face dup size selectfont /CIDFont findresource pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Face", category: "Font" },
+           { name: "Face", category: "CIDFont" }],
+        )
+      end
+
       it "keeps a computed scale in one slot across chained arithmetic" do
         program = Eikogram::Postscript.parse(<<~PS)
           /size -12 def
