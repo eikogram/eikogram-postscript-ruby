@@ -9,7 +9,8 @@ module Eikogram
       #
       # Categories (mirrors PLRM chapter structure):
       # - Stack, Arithmetic, Boolean, Path, Painting, Color,
-      #   GraphicsState, Transformations, Dictionary, ControlFlow, Device
+      #   GraphicsState, Transformations, Dictionary, ControlFlow, Device,
+      #   Font, Resource, Container
       module Operators
         autoload :Stack, "eikogram/postscript/model/operators/stack"
         autoload :Arithmetic, "eikogram/postscript/model/operators/arithmetic"
@@ -26,6 +27,7 @@ module Eikogram
                  "eikogram/postscript/model/operators/control_flow"
         autoload :Device, "eikogram/postscript/model/operators/device"
         autoload :Font, "eikogram/postscript/model/operators/font"
+        autoload :Resource, "eikogram/postscript/model/operators/resource"
         autoload :Container, "eikogram/postscript/model/operators/container"
 
         # The operator catalogue, or nil until the first registration.
