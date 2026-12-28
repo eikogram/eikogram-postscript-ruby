@@ -67,7 +67,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "MyPattern" => 1,
         "h" => 3,
         "image" => 1,
-        "makepattern" => 2,
         "pat1" => 1,
         "pdict" => 2,
         "w" => 3,
