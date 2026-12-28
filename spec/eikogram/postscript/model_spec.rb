@@ -101,394 +101,64 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(program.unknown_operators).to be_empty
       end
 
-      it "lists the exchanged CIDFont registration in the CID fixture" do
-        program = Eikogram::Postscript.parse(read_fixture("fonts/cid.ps"))
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "InventoryCID", category: "CIDFont" }],
-        )
+      {
+        "exch" => "<< >> /Face exch /CIDFont defineresource pop",
+        "dup" => "/Face dup 12 selectfont /CIDFont findresource pop",
+        "a bound scale" => "/size 12 def /Earlier /Helvetica size selectfont",
+        "a bound dictionary" => "/D << >> def /F D /CIDFont defineresource",
+        "a bound name" => "/face /Helvetica def /Earlier face 12 selectfont",
+        "a bound array" => "/kids [/A] def /Earlier /C /M kids composefont",
+        "a copied value" => "/A /B 1 copy pop pop findfont pop",
+        "a copied scale" => "/A 12 /B 1 copy pop pop selectfont",
+        "an intervening untyped operator" => "/Earlier flush findfont pop",
+        "a procedure call" => "/p {} def /Earlier p findfont pop",
+        "a computed matrix" => "/Earlier [2 3 mul 0 0 6 0 0] selectfont",
+      }.each do |form, source|
+        it "omits names obscured by #{form}" do
+          expect(Eikogram::Postscript.parse(source).font_resources).to be_empty
+        end
       end
 
-      it "keeps the parsed findfont name after a stack copy" do
+      it "does not carry an earlier name across setfont" do
         program = Eikogram::Postscript.parse(
-          "/A /B 1 copy pop pop findfont pop",
+          "/Earlier /Helvetica findfont setfont findfont pop",
         )
-
-        expect(program.body[-2].name.value).to eq("A")
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "A", category: "Font" }],
-        )
+        expect(program.font_resources.map(&:to_a)).to eq([%w[Helvetica Font]])
       end
 
-      it "keeps the parsed selectfont name and size after a stack copy" do
-        program = Eikogram::Postscript.parse(
-          "/A 12 /B 1 copy pop pop selectfont",
-        )
-
-        expect(program.body.last.operand_values.map(&:value)).to eq(["A", 12])
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "A", category: "Font" }],
-        )
-      end
-
-      it "keeps the literal font name when the size is bound" do
-        program = Eikogram::Postscript.parse(
-          "/size 12 def /Helvetica size selectfont",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" }],
-        )
-      end
-
-      it "preserves the earlier font while multiplying a bound size" do
+      it "keeps only the explicit lookups before array astore" do
         program = Eikogram::Postscript.parse(<<~PS)
-          /size 12 def /Earlier /Helvetica size 2 mul selectfont findfont pop
+          /C /Identity-H /CMap findresource /X /CIDFont findresource
+          1 array astore composefont pop
         PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "preserves both font names when dup squares a bound size" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /size 4 def /Earlier /Helvetica size dup mul selectfont findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "uses both copies of a literal font name with a literal scale" do
-        program = Eikogram::Postscript.parse(
-          "/Face dup 12 selectfont /CIDFont findresource pop",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Face", category: "Font" },
-           { name: "Face", category: "CIDFont" }],
-        )
-      end
-
-      it "retains a duplicated literal below a bound scale" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /size 4 def
-          /Face dup size selectfont /CIDFont findresource pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Face", category: "Font" },
-           { name: "Face", category: "CIDFont" }],
-        )
-      end
-
-      it "keeps a computed scale in one slot across chained arithmetic" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /size -12 def
-          /Earlier (A Font) size abs 2 div 1 add selectfont findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "A Font", category: "Font" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "recovers a bound scale without changing the parsed operator" do
-        program = Eikogram::Postscript.parse(
-          "/scale 12 def /Helvetica scale selectfont",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" }],
-        )
-        transforms = Eikogram::Postscript::Model::Operators::Transformations
-        expect(program.body[-2]).to be_a(transforms::Scale)
-        expect(program.unknown_operators).to be_empty
-      end
-
-      it "preserves the operand below a font selected with a bound matrix" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /m [12 0 0 12 0 0] def
-          /Earlier (A Font) m selectfont findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "A Font", category: "Font" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "keeps the CIDFont registration name with a bound dictionary" do
-        program = Eikogram::Postscript.parse(
-          "/D << >> def /Face D /CIDFont defineresource pop",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Face", category: "CIDFont" }],
-        )
-      end
-
-      it "preserves the operand below a bound resource registration" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /D 10 dict def
-          /Earlier /Map D /CMap defineresource pop findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Map", category: "CMap" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "does not borrow an earlier literal when the names are also bound" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /face /Helvetica def /size 12 def /D << >> def
-          /First /Second face size selectfont
-          /Third /Fourth face D /Font defineresource pop
-        PS
-
-        expect(program.font_resources).to be_empty
-      end
-
-      it "keeps outer value bindings inside a serialized procedure" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /scale 12 def /D << >> def
-          /setup {
-            /Helvetica scale selectfont
-            /Face D /Font defineresource pop
-          } def
-        PS
-        source = Eikogram::Postscript.serialize(program)
-
-        expect(Eikogram::Postscript.parse(source).font_resources.map(&:to_h))
-          .to eq([{ name: "Helvetica", category: "Font" },
-                  { name: "Face", category: "Font" }])
-      end
-
-      it "restores a shadowed font operator after leaving a dictionary" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          1 dict begin /selectfont 12 def
-            /Courier selectfont pop pop
-          end
-          /Helvetica 12 selectfont
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" }],
-        )
-      end
-
-      it "keeps exchanged resource names in their declared categories" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          10 dict begin /CIDFontType 0 def currentdict end
-          /MyCID exch /CIDFont defineresource pop
-          << /CMapType 1 >> /MyMap exch /CMap defineresource pop
-          << /FontType 3 >> /MyFont exch /Font defineresource pop
-          << >> /Other exch /Pattern defineresource pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "MyCID", category: "CIDFont" },
-           { name: "MyMap", category: "CMap" },
-           { name: "MyFont", category: "Font" }],
-        )
-      end
-
-      it "uses the registration name with a bound font dictionary" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /F << /FontType 3 >> def
-          /Unrelated /Registered F definefont pop pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Registered", category: "Font" }],
-        )
-      end
-
-      it "preserves the operand below a bound definefont dictionary" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /F << /FontType 3 >> def
-          /Earlier /Registered F definefont pop findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Registered", category: "Font" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "keeps an explicit name exchanged with a font dictionary" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /setup { << /FontType 42 >> /Inline exch definefont pop } def
-          10 dict begin /FontType 3 def currentdict end
-          /Built exch definefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Inline", category: "Font" },
-           { name: "Built", category: "Font" }],
-        )
-      end
-
-      it "keeps the registration name across a re-encoding dictionary" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /NewFont /Helvetica findfont dup length dict begin
-            { 1 index /FID ne {def} {pop pop} ifelse } forall
-            /Encoding ISOLatin1Encoding def
-          currentdict end definefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" },
-           { name: "NewFont", category: "Font" }],
-        )
-      end
-
-      it "keeps the registration name of a direct dictionary copy" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /F1 /Helvetica findfont dup length dict copy definefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Helvetica", category: "Font" },
-           { name: "F1", category: "Font" }],
-        )
-      end
-
-      it "keeps the parsed composite name after array astore" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /C /Identity-H /CMap findresource
-          /X /CIDFont findresource 1 array astore composefont pop
-        PS
-
-        expect(program.body[-2].name.value).to eq("C")
         expect(program.font_resources.map(&:to_a)).to eq(
-          [["Identity-H", "CMap"], ["X", "CIDFont"], ["C", "Font"]],
+          [%w[Identity-H CMap], %w[X CIDFont]],
         )
       end
 
-      it "keeps a literal CMap and composite name with multiple stored CIDs" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /C /Map /X /CIDFont findresource /Y /CIDFont findresource
-          2 array astore composefont pop
-        PS
-
+      it "keeps only literal descendants after a bound CMap" do
+        program = Eikogram::Postscript.parse(
+          "/cm /Map def /Earlier /Comp cm [/First (Second)] composefont",
+        )
         expect(program.font_resources.map(&:to_a)).to eq(
-          [["X", "CIDFont"], ["Y", "CIDFont"], ["C", "Font"], ["Map", "CMap"]],
+          [%w[First CIDFont], %w[Second CIDFont]],
         )
       end
 
-      it "uses the parsed composite operands when the stack is unknown" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /C /Map /X /CIDFont findresource flush 1 array astore composefont pop
-        PS
-
+      it "keeps a literal CMap and descendants after a computed font name" do
+        program = Eikogram::Postscript.parse(
+          "/Earlier load (Map) [/Child] composefont",
+        )
         expect(program.font_resources.map(&:to_a)).to eq(
-          [["X", "CIDFont"], ["C", "Font"], ["Map", "CMap"]],
+          [%w[Map CMap], %w[Child CIDFont]],
         )
       end
 
-      it "keeps the font and CMap categories with a bound descendant array" do
+      it "does not infer descendants from a mixed array" do
         program = Eikogram::Postscript.parse(
-          "/kids [/A] def /Comp /Identity-H kids composefont pop",
+          "/C /M [/A /B pop /Child /CIDFont findresource] composefont",
         )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "Identity-H", category: "CMap" }],
-        )
-      end
-
-      it "preserves the operand below a composite with bound descendants" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /kids [/A] def
-          /Earlier /Comp /Identity-H kids composefont pop findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "Identity-H", category: "CMap" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "preserves the earlier font when installing a recovered composite" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /kids [/A] def
-          /Earlier /Comp /Map kids composefont setfont findfont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "Map", category: "CMap" },
-           { name: "Earlier", category: "Font" }],
-        )
-      end
-
-      it "keeps a CMap lookup in its slot before a bound descendant array" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /kids [/A] def
-          /Comp /Identity-H /CMap findresource kids composefont pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Identity-H", category: "CMap" },
-           { name: "Comp", category: "Font" }],
-        )
-      end
-
-      it "lists the font and CIDFont without guessing a bound CMap" do
-        program = Eikogram::Postscript.parse(
-          "/cm /Identity-H def /Comp cm [/A] composefont pop",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" },
-           { name: "A", category: "CIDFont" }],
-        )
-      end
-
-      it "ignores earlier names when both composite operands are bound" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /cm /Identity-H def /kids [/A] def
-          /Earlier /Comp cm kids composefont pop pop
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" }],
-        )
-      end
-
-      it "distinguishes a bound CMap from an unresolved descendant array" do
-        program = Eikogram::Postscript.parse(
-          "/cm /Identity-H def /Earlier /Comp cm externalKids composefont pop",
-        )
-
-        expect(program.font_resources.map(&:to_h)).to eq(
-          [{ name: "Comp", category: "Font" }],
-        )
-      end
-
-      it "keeps direct CIDFonts alongside computed descendants and lookups" do
-        program = Eikogram::Postscript.parse(<<~PS)
-          /Composite /Map [
-            /First /Discard pop /Binding load /Child /CIDFont findresource
-            /Last dup pop
-          ] composefont
-        PS
-
-        expect(program.font_resources.map(&:to_h)).to contain_exactly(
-          { name: "Composite", category: "Font" },
-          { name: "Map", category: "CMap" },
-          { name: "First", category: "CIDFont" },
-          { name: "Child", category: "CIDFont" },
-          { name: "Last", category: "CIDFont" },
-        )
+        expect(program.font_resources.map(&:to_a)).to eq([%w[Child CIDFont]])
       end
 
       it "keeps non-font resource operators out of the font list" do
@@ -505,7 +175,8 @@ RSpec.describe Eikogram::Postscript::Model do
         program = Eikogram::Postscript.parse(<<~PS)
           /setup { (A Font) 12 selectfont } def setup setup
           << /Load { /Inner /CMap findresource } >>
-          /Composite /Map [ /Direct /Child /CIDFont findresource ] composefont
+          [ /Child /CIDFont findresource ]
+          /Composite /Map [ /Direct ] composefont
         PS
 
         expect(program.font_resources.map(&:to_h)).to contain_exactly(

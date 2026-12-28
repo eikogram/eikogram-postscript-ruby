@@ -123,27 +123,6 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq(expected)
   end
 
-  it "reports the original findfont operand after a stack copy" do
-    source = "/A /B 1 copy pop pop findfont pop"
-
-    expect(inventory(source)).to eq([font("A", :referenced)])
-  end
-
-  it "reports the original selectfont operand after a stack copy" do
-    source = "/A 12 /B 1 copy pop pop selectfont"
-
-    expect(inventory(source)).to eq([font("A", :referenced)])
-  end
-
-  it "distinguishes outer bindings from untyped operators in composites" do
-    source = <<~PS
-      /face /Helvetica def
-      << /setup { [ /Earlier face 12 selectfont pop /A flush findfont pop ] } >>
-    PS
-
-    expect(inventory(source)).to eq([font("A", :referenced)])
-  end
-
   it "does not attribute a bound selectfont name to an earlier literal" do
     source = "/face /Helvetica def /Earlier face 12 selectfont pop"
 
@@ -160,15 +139,6 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq([cidfont("Actual", :referenced)])
   end
 
-  it "records an earlier literal only in the category that consumes it" do
-    source = <<~PS
-      /key /MyMap def
-      /Earlier key /CMap findresource pop findfont pop
-    PS
-
-    expect(inventory(source)).to eq([font("Earlier", :referenced)])
-  end
-
   it "ignores outer name bindings in a procedure using a matrix scale" do
     source = <<~PS
       /face /Helvetica def
@@ -176,6 +146,15 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     PS
 
     expect(inventory(source)).to be_empty
+  end
+
+  it "does not move a computed descendant into the composite name" do
+    expect(inventory("/Comp /Map /X dup pop composefont")).to be_empty
+  end
+
+  it "keeps only the explicit lookup inside a computed descendant array" do
+    source = "/Comp /Map [/First /Child /CIDFont findresource] composefont"
+    expect(inventory(source)).to eq([cidfont("Child", :referenced)])
   end
 
   it "merges a parenthesized embedded resource with its needed font" do
@@ -329,27 +308,12 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     end
   end
 
-  it "keeps a directly registered copy and its source external" do
-    source = "/F1 /Helvetica findfont dup length dict copy definefont pop"
-    expected = [font("F1", :referenced), font("Helvetica", :'standard-14')]
-    expect(inventory(source)).to eq(expected)
-  end
-
   it "uses the registered name of a bound inline dictionary" do
     source = <<~PS
       /F << /FontType 3 /BuildChar { pop pop } >> def
       /MyF F definefont pop
     PS
     expect(inventory(source)).to eq([font("MyF", :embedded, font_type: 3)])
-  end
-
-  it "does not classify a later findfont name as a bound registration" do
-    source = <<~PS
-      /key /Registered def
-      /Earlier key << /FontType 3 >> definefont pop findfont pop
-    PS
-
-    expect(inventory(source)).to eq([font("Earlier", :referenced)])
   end
 
   it "keeps a re-encoded standard font and its derivative external" do
@@ -408,35 +372,6 @@ RSpec.describe Eikogram::Postscript::FontInventory do
                                         descendants: ["InventoryCID"]),
     ]
     expect(inventory(read_fixture("fonts/type0_cmap.ps"))).to eq(expected)
-  end
-
-  it "keeps the Type 0 font and CMap with a bound descendant array" do
-    source = "/kids [/A] def /Comp /Identity-H kids composefont pop"
-    expected = [
-      font("Comp", :embedded, font_type: 0, cmap: "Identity-H"),
-      cmap("Identity-H", :referenced),
-    ]
-    expect(inventory(source)).to eq(expected)
-  end
-
-  it "keeps the Type 0 font and CIDFont with a bound CMap" do
-    source = "/cm /Identity-H def /Comp cm [/A] composefont pop"
-    expected = [
-      cidfont("A", :referenced),
-      font("Comp", :embedded, font_type: 0, descendants: ["A"]),
-    ]
-    expect(inventory(source)).to eq(expected)
-  end
-
-  it "links the CIDFont in [/CIDA /CIDFont findresource] to the Type 0 font" do
-    source = "/Comp /Identity-H [/CIDA /CIDFont findresource] composefont pop"
-    expected = [
-      cidfont("CIDA", :referenced),
-      font("Comp", :embedded, font_type: 0, cmap: "Identity-H",
-                              descendants: ["CIDA"]),
-      cmap("Identity-H", :referenced),
-    ]
-    expect(inventory(source)).to eq(expected)
   end
 
   it "records needed CMap resources and findresource references" do

@@ -95,63 +95,16 @@ module Eikogram
               new(name: stack.pop, cmap: cmap, cid_fonts: cid_fonts)
             end
 
-            # An array can mix direct names, lookups and computed descendants.
-            # Keep placeholders for computed results so later operators consume
-            # the right entries without evaluating the PostScript.
+            # Names as written, without evaluating the array.
             def direct_cid_fonts
-              descendant_values.grep_v(Operator)
-            end
+              return [] unless cid_fonts.is_a?(Literals::ArrayLiteral) ||
+                cid_fonts.is_a?(Array)
 
-            def cid_font_operands
-              descendant_values.filter_map do |value|
-                case value
-                when Findresource, Defineresource
-                  value.name if cid_category?(value.category)
-                else value
-                end
-              end
-            end
-
-            private
-
-            def cid_category?(category)
-              case category
-              when Literals::Name
-                category.literal? && category.value == "CIDFont"
-              when Literals::StringLiteral then category.value == "CIDFont"
-              else category == "CIDFont"
-              end
-            end
-
-            def descendant_values
-              case cid_fonts
-              when Array, Literals::ArrayLiteral
-                cid_fonts.any?(Operator) ? unconsumed_names : cid_fonts
-              else []
-              end
-            end
-
-            def unconsumed_names
-              values = []
-              cid_fonts.each do |item|
+              cid_fonts.select do |item|
                 case item
-                when Stack::Dup then values << values.last
-                when Stack::Exch then values.concat(values.pop(2).reverse)
-                when Operator then apply_stack_effect(values, item)
-                else values << item
+                when Literals::Name then item.literal?
+                when Literals::StringLiteral, String then true
                 end
-              end
-              values.compact
-            end
-
-            def apply_stack_effect(values, operator)
-              # A bare dictionary name can supply a descendant at runtime.
-              return values << nil if operator.is_a?(UnknownOperator)
-
-              values.pop(operator.class.consumes.to_i)
-              case operator
-              when Findresource, Defineresource then values << operator
-              else operator.class.produces.to_i.times { values << nil }
               end
             end
           end
