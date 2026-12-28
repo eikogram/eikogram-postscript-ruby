@@ -74,6 +74,25 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source).encoding).to be_nil
     end
 
+    it "retains the veto for a procedure invoked through a computed name" do
+      source = <<~PS
+        /Custom << /FontType 3 /Encoding [/a] >> definefont pop
+        /Change { /Custom findfont begin Encoding 0 /x put end } def
+        (Change) cvn cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects an indirect write even when the procedure takes the vector" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        /Change { 0 /x put } def
+        /Custom findfont /Encoding get
+        true currentdict (Change) cvn get if
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
     it "attaches the overridden vector only to the re-encoded font" do
       source = <<~PS
         /Vec StandardEncoding 256 array copy

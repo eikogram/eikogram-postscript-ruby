@@ -194,6 +194,7 @@ module Eikogram
            "ifelse", "}"],
         )
         VETO = %w[put putinterval store load astore copy begin].freeze
+        INDIRECT_LOOKUP = %w[cvn cvx exec get run token].freeze
 
         def initialize(body)
           @body = body
@@ -244,9 +245,14 @@ module Eikogram
           end
         end
 
-        # Ignore put and begin in named helpers with no visible references.
-        # Keep all other vetoes, including vector uses.
+        def indirect_lookup?
+          INDIRECT_LOOKUP.any? { |word| @counts.key?(word) }
+        end
+
+        # Missing literal references cannot rule out an indirect call.
         def remaining_tokens
+          return @tokens.flatten if indirect_lookup?
+
           @tokens.each_cons(3).with_index do |triple, index|
             next unless triple in [Symbol => name, ["{", *] => body, "def"]
             next unless @counts[name] == 1 && !@counts[name.to_s]
