@@ -23,6 +23,98 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     font(name, classification, kind: :cidfont)
   end
 
+  describe "entry encodings" do
+    def entry(source, name = "Custom")
+      described_class.call(Eikogram::Postscript.parse(source))
+        .find { |font| font.name == name }
+    end
+
+    def reencode(vector)
+      <<~PS
+        /Helvetica findfont dup length dict begin
+        {1 index /FID ne {def} {pop pop} ifelse} forall
+        /Encoding #{vector} def
+        currentdict end /Custom exch definefont pop
+      PS
+    end
+
+    it "reads built-in vectors in inline and begin/end font dictionaries" do
+      source = <<~PS
+        /One << /FontType 1 /Encoding StandardEncoding >> definefont pop
+        10 dict begin /FontType 3 def /Encoding ISOLatin1Encoding def
+        currentdict end /Two exch definefont pop
+      PS
+      expect(entry(source, "One").encoding)
+        .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
+      expect(entry(source, "Two").encoding)
+        .to eq(Eikogram::Postscript::FontEncoding::ISO_LATIN1)
+    end
+
+    it "pads a literal vector of glyph names" do
+      font = entry("<< /FontName /Custom /FontType 3 /Encoding [/A /B] >>")
+      expect(font.encoding.glyph_names([0, 1, 255])).to eq(%w[A B .notdef])
+    end
+
+    it "applies overrides to a named copy only on the re-encoded font" do
+      source = <<~PS
+        /Vec StandardEncoding 256 array copy
+        dup 65 /Alpha put dup 66 /Beta put def
+        #{reencode('Vec')}
+      PS
+      font = entry(source)
+      expect(font).to be_frozen
+      expect(font.encoding.glyph_names("ABC")).to eq(%w[Alpha Beta C])
+      expect(entry(source, "Helvetica").encoding).to be_nil
+    end
+
+    it "accepts a previously bound base and inline literal overrides" do
+      source = "/Vec ISOLatin1Encoding def #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([233])).to eq(["eacute"])
+      source = reencode("[/a /b] dup 1 /beta put")
+      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a beta])
+    end
+
+    it "accepts a direct built-in or a previously bound literal vector" do
+      expect(entry(reencode("StandardEncoding")).encoding)
+        .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
+      source = "/Vec [#{'/a ' * 256}] def #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([255])).to eq(["a"])
+    end
+
+    it "ignores definitions inside procedures and near misses of forall" do
+      expect(entry("{ #{reencode('StandardEncoding')} }").encoding).to be_nil
+      source = "{ /Custom << /Encoding [/a] >> definefont pop }"
+      expect(entry(source).encoding).to be_nil
+      source = reencode("StandardEncoding").sub("/FID", "/Other")
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "leaves ambiguous bindings and unsupported vector operations unknown" do
+      source = "/Vec [/a] def #{reencode('Vec')} /Vec [/b] def"
+      expect(entry(source).encoding).to be_nil
+      source = "/Vec [/a] def Vec 0 [/b] putinterval #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+      ["[/a 2]", "[#{'/a ' * 257}]", "[/a] dup 0 [/b] putinterval",
+       "StandardEncoding dup 65 /a put", "[/a] dup 256 /b put"].each do |form|
+        expect(entry(reencode(form)).encoding).to be_nil
+      end
+    end
+
+    it "rejects extra operations and repeated keys in inline dictionaries" do
+      ["[/a] dup 0 [/b] putinterval", "[/a] /Encoding [/b]"].each do |form|
+        source = "/Custom << /Encoding #{form} >> definefont pop"
+        expect(entry(source).encoding).to be_nil
+      end
+    end
+
+    it "discards the encoding after a get write or a second registration" do
+      source = reencode("StandardEncoding")
+      write = "/Custom findfont /Encoding get 65 /Alpha put"
+      expect(entry(source + write).encoding).to be_nil
+      expect(entry(source + reencode("[/b]")).encoding).to be_nil
+    end
+  end
+
   it "classifies a file with only findfont Helvetica as standard-14" do
     expected = [font("Helvetica", :'standard-14')]
     expect(inventory(read_fixture("fonts/helvetica.ps"))).to eq(expected)
