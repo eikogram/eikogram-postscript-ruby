@@ -11,8 +11,8 @@ module Eikogram
     # classification is :embedded, :referenced or :"standard-14" (an unembedded
     # standard font). font_type and cid_font_type retain the declared numbers,
     # or nil when unknown. Embedding takes precedence over references.
-    # encoding is a FontEncoding for recognised top-level declarations,
-    # otherwise nil. The compact to_h summary omits the vector.
+    # encoding is a statically known FontEncoding or nil. The compact
+    # to_h summary retains its original fields.
     #
     # Resource boundaries supply names for otherwise anonymous dictionaries.
     #
@@ -51,12 +51,15 @@ module Eikogram
       def initialize(program)
         @program = program
         @fonts = {}
-        @encodings = Encodings.new(program.body)
+        @encodings = EncodingMatcher.new(program.body).call
+        @registrations = Hash.new(0)
       end
 
       def call
         scan_program
-        @encodings.ambiguous.each { |name| @fonts[name]&.encoding = nil }
+        @registrations.each do |name, count|
+          @fonts[name]&.encoding = nil if count > 1
+        end
         @fonts.values.sort_by(&:name).each(&:freeze).freeze
       end
 
@@ -181,219 +184,106 @@ module Eikogram
         Source::Lexer.decode_string(raw)
       end
 
-      # Match syntax in the top-level body only. Executable vector names
-      # survive here even when the parser cannot resolve a def's operands.
-      class Encodings
-        IMMEDIATE = Model::Literals::Name.new("", literal: true)
-        VECTOR_ACCESS = Ractor.make_shareable([[:Encoding, "get"],
-                                               %w[begin Encoding]])
-        COPY_KEYS = Ractor.make_shareable(
-          [1, "index", :FID, "ne", ["def"], %w[pop pop], "ifelse"],
-        )
+      # Match only top-level declarations. Mask accepted spans, then check
+      # the remaining syntax (including nested composites) in one veto.
+      class EncodingMatcher
         BUILTINS = { "StandardEncoding" => FontEncoding::STANDARD,
                      "ISOLatin1Encoding" => FontEncoding::ISO_LATIN1 }.freeze
-        attr_reader :ambiguous
+        COPY_KEYS = Ractor.make_shareable(
+          ["{", 1, "index", :FID, "ne", %w[{ def }], %w[{ pop pop }],
+           "ifelse", "}"],
+        )
+        VETO = %w[put putinterval store load astore copy begin].freeze
 
         def initialize(body)
           @body = body
-          @values = {}.compare_by_identity
-          @registered = {}
-          @ambiguous = []
-          @tokens = body.map { |node| token(node) }
-          @written = written_dictionaries
-          body.each_with_index do |node, index|
-            case node
-            when Model::Literals::Dictionary then inline(node, index)
-            when Model::Operators::Font::Findfont then check_alias(index)
-            when Dictionaries::ENCODING then declaration(index)
-            end
-          end
+          @tokens = tokens(body)
+          @counts = @tokens.flatten.tally
+          @builtins = BUILTINS.reject { |name, _| @counts[name.to_sym] }
+          @font_names = []
+          @positions = {}
+          @matches = {}.compare_by_identity
         end
 
-        def [](node) = @values[node]
-
-        def register(name)
-          ambiguous << name if @registered[name]
-          @registered[name] = true
+        def call
+          @body.each_with_index do |node, index|
+            case node
+            when Model::Literals::Dictionary
+              @font_names << node["FontName"]
+              @matches[node["Encoding"]] = base(token(node["Encoding"]))
+            when Model::Literals::Name
+              @positions[node.value] = index
+              reencode(index) if classic?(index)
+            end
+          end
+          veto? ? {} : @matches
         end
 
         private
 
-        def inline(node, index)
-          return if @tokens[index + 1] == "def" && written_alias?(index - 1)
+        # Symbols are literal names, strings are executable words. Keep
+        # composite boundaries distinct until the recursive veto.
+        def tokens(nodes) = nodes.map { |node| token(node) }
 
-          value = node["Encoding"]
-          @values[value] = direct(token(value)) if value && node.paired?
-        end
-
-        # Procedures can invalidate a vector, but cannot establish a binding.
-        def bindings(body, names = {})
-          keys = binding_keys(body)
-          body.each_with_index do |node, index|
-            case node
-            when Model::Literals::Procedure then bindings(node.body, names)
-            when Model::Literals::ArrayLiteral
-              bindings(node.elements, names)
-            when Model::UnknownOperator
-              invalidate_use(names, node.keyword, body, index)
-            when Model::Literals::Name
-              bind_vector(names, body, index, keys)
-            end
-          end
-          names
-        end
-
-        # A dictionary put can replace the binding. A load exposes the
-        # vector to writes through aliases. Only def completes a vector.
-        def binding_keys(body)
-          keys = {}.compare_by_identity
-          body.each do |node|
-            case node
-            when Model::Operators::Dictionary::Def,
-                 Model::Operators::Dictionary::Store,
-                 Model::Operators::Dictionary::Load,
-                 Model::Operators::Container::Put
-              keys[node.key] = true
-            end
-          end
-          keys
-        end
-
-        def invalidate_use(names, key, body, index)
-          return if index.positive? && body[index - 1] == Dictionaries::ENCODING
-
-          names[key] = nil
-        end
-
-        def bind_vector(names, body, index, keys)
-          node = body[index]
-          return unless keys[node] || unresolved_key?(body, index, keys)
-
-          unique = body.equal?(@body) && !names.key?(node.value)
-          names[node.value] = unique ? index : nil
-        end
-
-        # The lexer represents //Vec as an empty literal name followed by /Vec.
-        def unresolved_key?(body, index, keys)
-          return true if index.positive? && body[index - 1] == IMMEDIATE
-
-          value = body[index + 1]
-          case value
-          when Model::UnknownOperator, Model::Operators::Stack::Exch
-            body[index + 2].is_a?(Model::Operators::Dictionary::Def) ||
-              body[index + 2].is_a?(Model::Operators::Dictionary::Store)
-          when Model::Literals::ArrayLiteral
-            keys.key?(value)
-          else
-            false
-          end
-        end
-
-        # Keep literal names (symbols) distinct from operators (strings).
         def token(node)
           case node
           when Model::Literals::Name then node.value.to_sym if node.literal?
           when Model::Literals::Number then node.value if node.integer?
-          else operator_token(node)
-          end
-        end
-
-        def operator_token(node)
-          case node
-          when Model::Literals::Procedure then node.body.map { |n| token(n) }
-          when Model::InvokeProcedure then nil
           when Model::Operator then node.keyword
-          else node
+          else composite(node)
           end
         end
 
-        def declaration(index)
-          if @tokens[index + 2] == "def"
-            @values[@body[index + 2]] = direct(@tokens[index + 1])
-          end
-
-          reencode(index + 1) if classic_copy?(index)
-        end
-
-        # Inspect the two ways of accessing the vector without evaluating
-        # the PostScript. A vector saved under another name can also mutate.
-        def written_dictionaries
-          written = {}
-          @tokens.each_cons(2).with_index do |pair, index|
-            next unless VECTOR_ACCESS.include?(pair)
-            next unless vector_write?(index + 2)
-
-            receiver = index - 1
-            receiver -= 1 if @tokens[receiver] == "dup"
-            mark_written(written, receiver) if receiver >= 0
-          end
-          written
-        end
-
-        def vector_write?(index)
-          index += 1 if @tokens[index] == "dup"
-          %w[put putinterval].include?(@tokens[index + 2]) ||
-            @tokens[index + 1, 2] == %w[exch def]
-        end
-
-        def mark_written(written, index)
-          receiver = @tokens[index]
-          if receiver == "findfont" && index.positive?
-            ambiguous << @tokens[index - 1].to_s
-          else
-            written[receiver] = true
+        def composite(node)
+          case node
+          when Model::Literals::ArrayLiteral then tokens(node)
+          when Model::Literals::Procedure then ["{", *tokens(node), "}"]
+          when Model::Literals::Dictionary
+            ["<<", *node.entries.flat_map { |k, v| [k.to_s.to_sym, token(v)] }]
           end
         end
 
-        def written_alias?(index)
-          index >= 0 && @tokens[index].is_a?(Symbol) &&
-            @written[@tokens[index].to_s]
+        def veto?
+          rest = @tokens.flatten
+          names = @font_names.compact
+          names.uniq.size < names.size ||
+            @counts.key?(:"") || (rest & VETO).any? ||
+            rest.each_cons(2).include?(%w[exch def])
         end
 
-        def check_alias(index)
-          key = if @tokens[index + 1] == "def"
-                  index - 2
-                elsif @tokens[index + 2, 2] == %w[exch def]
-                  index + 1
-                end
-
-          ambiguous << @tokens[index - 1].to_s if key && written_alias?(key)
-        end
-
-        def classic_copy?(index)
-          index >= 8 && (@tokens[index - 8, 8] in
+        def classic?(index)
+          index >= 8 && (@tokens[index - 8, 9] in
             [Symbol, "findfont", "dup", "length", "dict", "begin",
-             COPY_KEYS, "forall"])
-        end
-
-        def direct(value)
-          return BUILTINS[value] unless value.is_a?(Model::Literals::ArrayLiteral)
-          return if value.elements.size > 256
-
-          names = value.elements.map { |element| token(element) }
-          FontEncoding.new(names.map(&:to_s)) if names.all?(Symbol)
+             COPY_KEYS, "forall", :Encoding])
         end
 
         def reencode(index)
-          @bindings ||= bindings(@body)
-          base = direct(@tokens[index]) || bound_vector(index)
-          encoding, last = vector(index, base)
+          value = @tokens[index + 1]
+          encoding, last = vector(index + 1, base(value) || bound(value, index))
           return unless encoding
           return unless @tokens[last + 1, 6] in
             ["currentdict", "end", Symbol, "exch", "definefont", "pop"]
 
-          @values[@body[last + 2]] = encoding
+          @matches[@body[last + 2]] = encoding
+          @tokens.fill(nil, (index - 8)..(last + 6))
         end
 
-        def bound_vector(index)
-          name = @tokens[index]
-          return unless name.is_a?(String)
+        def base(value)
+          return @builtins[value] unless value.is_a?(Array)
+          return unless value.size <= 256 && value.all?(Symbol)
 
-          start = @bindings[name]
-          return unless start && start < index
+          FontEncoding.new(value.map(&:to_s))
+        end
 
-          encoding, last = vector(start + 1, direct(@tokens[start + 1]))
-          encoding if last && last < index
+        def bound(name, index)
+          start = @positions[name]
+          return unless start && @counts[name] == 1 && @counts[name.to_sym] == 1
+
+          encoding, last = vector(start + 1, base(@tokens[start + 1]))
+          return unless encoding && last < index
+
+          @tokens.fill(nil, start..last)
+          encoding
         end
 
         def vector(index, encoding)
@@ -402,7 +292,7 @@ module Eikogram
 
           if @tokens[index + 1, 3] == [256, "array", "copy"]
             overrides(encoding, index + 4)
-          elsif @tokens[index].is_a?(Model::Literals::ArrayLiteral)
+          elsif @tokens[index].is_a?(Array)
             overrides(encoding, index + 1)
           end
         end
@@ -419,13 +309,12 @@ module Eikogram
           [encoding.with_overrides(changes), index] if @tokens[index] == "def"
         end
       end
-      private_constant :Encodings
+      private_constant :EncodingMatcher
 
       # Track only statically bound dictionaries within this sequence. A
       # procedure or array gets its own scopes so its defs cannot leak out.
       class Dictionaries
         Scope = Struct.new(:bindings, :start, :copied)
-        ENCODING = Model::Literals::Name.new("Encoding", literal: true)
         attr_reader :scopes, :closed
 
         def initialize(nodes)
@@ -444,17 +333,14 @@ module Eikogram
             @closed = scopes.pop
             yield closed.bindings
           when Model::Operators::Dictionary::Def
-            bind(node, index)
-          when Model::Operators::Container::Put,
-               Model::Operators::Container::Putinterval
-            invalidate_encoding(index)
+            bind(node)
           end
         end
 
         def lookup(node)
           return unless node.is_a?(Model::UnknownOperator)
 
-          scope = defining_scope(node.keyword)
+          scope = scopes.reverse_each.find { |s| s.bindings.key?(node.keyword) }
           value = scope&.bindings&.fetch(node.keyword)
           value if value.is_a?(Hash)
         end
@@ -473,10 +359,6 @@ module Eikogram
 
         private
 
-        def defining_scope(key)
-          scopes.reverse_each.find { |scope| scope.bindings.key?(key) }
-        end
-
         def dictionary_index(index)
           index -= 1
           index -= 1 if %w[dup copy].include?(keyword_at(index))
@@ -488,29 +370,10 @@ module Eikogram
           scopes << Scope.new(entries || {}, index, copied_font?(index))
         end
 
-        def bind(node, index)
-          entries = scopes.last.bindings
-          if index >= 2 && @nodes[index - 2] == ENCODING
-            entries["Encoding"] = entries.key?("Encoding") ? nil : node
-          elsif (key = node.key).is_a?(Model::Literals::Name)
-            entries[key.value] = binding_value(node.value)
-          end
-        end
+        def bind(node)
+          return unless node.key.is_a?(Model::Literals::Name)
 
-        def invalidate_encoding(index)
-          target = index - 3
-          target -= 1 if keyword_at(target) == "dup"
-          scope = encoding_write_scope(target)
-          scope.bindings["Encoding"] = nil if scope
-        end
-
-        def encoding_write_scope(target)
-          return defining_scope("Encoding") if keyword_at(target) == "Encoding"
-
-          target -= 2 if keyword_at(target) == "get"
-          return unless keyword_at(target) == "currentdict"
-
-          scopes.last if @nodes[target + 1] == ENCODING
+          scopes.last.bindings[node.key.value] = binding_value(node.value)
         end
 
         def binding_value(value)
@@ -690,10 +553,8 @@ module Eikogram
           operand = nodes[index - 3]
         end
         name = literal_name(key)
-        return unless name
-
-        defined_font(name, operand, dictionaries)
-        @encodings.register(name)
+        @registrations[name] += 1 if name
+        defined_font(name, operand, dictionaries) if name
       end
 
       def defined_font(name, operand, dictionaries)

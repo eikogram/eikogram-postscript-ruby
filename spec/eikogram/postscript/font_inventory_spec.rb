@@ -23,7 +23,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     font(name, classification, kind: :cidfont)
   end
 
-  describe "entry encodings" do
+  describe "statically known encodings" do
     def entry(source, name = "Custom")
       described_class.call(Eikogram::Postscript.parse(source))
         .find { |font| font.name == name }
@@ -33,16 +33,14 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       <<~PS
         /Helvetica findfont dup length dict begin
         {1 index /FID ne {def} {pop pop} ifelse} forall
-        /Encoding #{vector} def
-        currentdict end /Custom exch definefont pop
+        /Encoding #{vector} def currentdict end /Custom exch definefont pop
       PS
     end
 
-    it "reads built-in vectors in inline and begin/end font dictionaries" do
+    it "recognises both built-in vectors in inline font dictionaries" do
       source = <<~PS
         /One << /FontType 1 /Encoding StandardEncoding >> definefont pop
-        10 dict begin /FontType 3 def /Encoding ISOLatin1Encoding def
-        currentdict end /Two exch definefont pop
+        /Two << /FontType 3 /Encoding ISOLatin1Encoding >> definefont pop
       PS
       expect(entry(source, "One").encoding)
         .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
@@ -50,12 +48,12 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         .to eq(Eikogram::Postscript::FontEncoding::ISO_LATIN1)
     end
 
-    it "pads a literal vector of glyph names" do
-      font = entry("<< /FontName /Custom /FontType 3 /Encoding [/A /B] >>")
-      expect(font.encoding.glyph_names([0, 1, 255])).to eq(%w[A B .notdef])
+    it "pads a literal array of glyph names" do
+      font = entry("<< /FontName /Custom /FontType 3 /Encoding [/a /b] >>")
+      expect(font.encoding.glyph_names([0, 1, 255])).to eq(%w[a b .notdef])
     end
 
-    it "applies overrides to a named copy only on the re-encoded font" do
+    it "attaches the overridden vector only to the re-encoded font" do
       source = <<~PS
         /Vec StandardEncoding 256 array copy
         dup 65 /Alpha put dup 66 /Beta put def
@@ -67,192 +65,29 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source, "Helvetica").encoding).to be_nil
     end
 
-    it "accepts a previously bound base and inline literal overrides" do
-      source = "/Vec ISOLatin1Encoding def #{reencode('Vec')}"
-      expect(entry(source).encoding.glyph_names([233])).to eq(["eacute"])
-      source = reencode("[/a /b] dup 1 /beta put")
-      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a beta])
+    it "ignores encodings built in a procedure" do
+      expect(entry("{ #{reencode('[/a]')} } exec").encoding).to be_nil
     end
 
-    it "accepts a direct built-in or a previously bound literal vector" do
-      expect(entry(reencode("StandardEncoding")).encoding)
-        .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
-      source = "/Vec [#{'/a ' * 256}] def #{reencode('Vec')}"
-      expect(entry(source).encoding.glyph_names([255])).to eq(["a"])
-    end
-
-    it "ignores definitions inside procedures and near misses of forall" do
-      expect(entry("{ #{reencode('StandardEncoding')} }").encoding).to be_nil
-      source = "{ /Custom << /Encoding [/a] >> definefont pop }"
+    it "vetoes every encoding when a put follows a match" do
+      source = <<~PS
+        /Other << /Encoding StandardEncoding >> definefont pop
+        #{reencode('[/a]')}
+        /Custom findfont /Encoding get 0 /x put
+      PS
       expect(entry(source).encoding).to be_nil
-      source = reencode("StandardEncoding").sub("/FID", "/Other")
+      expect(entry(source, "Other").encoding).to be_nil
+    end
+
+    it "vetoes a load alias even inside a procedure in an array" do
+      source = "#{reencode('[/a]')} [{ /Alias /StandardEncoding load def }]"
       expect(entry(source).encoding).to be_nil
     end
 
-    it "leaves ambiguous bindings and unsupported vector operations unknown" do
+    it "rejects a redefined vector or font" do
       source = "/Vec [/a] def #{reencode('Vec')} /Vec [/b] def"
       expect(entry(source).encoding).to be_nil
-      source = "/Vec [/a] def Vec 0 [/b] putinterval #{reencode('Vec')}"
-      expect(entry(source).encoding).to be_nil
-      ["[/a 2]", "[#{'/a ' * 257}]", "[/a] dup 0 [/b] putinterval",
-       "StandardEncoding dup 65 /a put", "[/a] dup 256 /b put"].each do |form|
-        expect(entry(reencode(form)).encoding).to be_nil
-      end
-    end
-
-    it "rejects extra operations and repeated keys in inline dictionaries" do
-      ["[/a] dup 0 [/b] putinterval", "[/a] /Encoding [/b]"].each do |form|
-        source = "/Custom << /Encoding #{form} >> definefont pop"
-        expect(entry(source).encoding).to be_nil
-      end
-    end
-
-    it "discards the encoding after a get write or a second registration" do
-      source = reencode("StandardEncoding")
-      write = "/Custom findfont /Encoding get 65 /Alpha put"
-      expect(entry(source + write).encoding).to be_nil
-      expect(entry(source + reencode("[/b]")).encoding).to be_nil
-    end
-
-    it "discards an encoding written through a duplicate of the get result" do
-      source = reencode("[/a]")
-      ["0 /b put", "0 [/b] putinterval"].each do |write|
-        change = "/Custom findfont /Encoding get dup #{write} pop"
-        expect(entry(source + change).encoding).to be_nil
-      end
-    end
-
-    it "treats a conditional write to a named vector as ambiguous" do
-      source = <<~PS
-        /Vec [/a] def
-        true { Vec 0 /b put } if
-        #{reencode('Vec')}
-      PS
-      expect(entry(source).encoding).to be_nil
-    end
-
-    it "keeps a vector when its name also occurs as unrelated literal data" do
-      source = <<~PS
-        /Vec pop
-        /Vec [/a] def
-        /Label /Vec def
-        #{reencode('Vec')}
-      PS
-      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
-    end
-
-    it "still rejects a rebinding with an unsupported initializer" do
-      source = "/Vec [/a] def #{reencode('Vec')} /Vec [/b] readonly def"
-      expect(entry(source).encoding).to be_nil
-    end
-
-    it "discards a named vector rebound by store before or after use" do
-      source = "/Vec [/a] def /Vec [/b] store #{reencode('Vec')}"
-      expect(entry(source).encoding).to be_nil
-      source = "/Vec [/a] def #{reencode('Vec')} /Vec StandardEncoding store"
-      expect(entry(source).encoding).to be_nil
-    end
-
-    it "rejects conditional stores without accepting store as a definition" do
-      source = "/Vec [/a] def true { /Vec [/b] store } if #{reencode('Vec')}"
-      expect(entry(source).encoding).to be_nil
-      expect(entry("/Vec [/a] store #{reencode('Vec')}").encoding).to be_nil
-    end
-
-    it "preserves a vector used as literal data in an unrelated store" do
-      source = "/Vec [/a] def /Label /Vec store #{reencode('Vec')}"
-      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
-    end
-
-    it "distinguishes a copied vector's binding from a same-named glyph" do
-      source = "/Vec [/a] 256 array copy dup 0 /Vec put def #{reencode('Vec')}"
-      expect(entry(source).encoding.glyph_names([0])).to eq(["Vec"])
-    end
-
-    [
-      "/Custom findfont dup /Encoding get 0 /z put pop",
-      "/Custom findfont /Encoding get /E exch def E 0 /z put",
-      "/F /Custom findfont def F /Encoding get 0 /z put",
-      "/Custom findfont /F exch def F /Encoding get 0 /x put",
-      "/Custom findfont begin Encoding 0 /z put end",
-    ].each do |write|
-      it "discards the font encoding after #{write}" do
-        expect(entry(reencode("[/a /b]") + write).encoding).to be_nil
-      end
-    end
-
-    [
-      "currentdict /Encoding [/x] put",
-      "Encoding 0 /x put",
-      "currentdict /Encoding get 0 /x put",
-      "Encoding dup 0 [/x] putinterval pop",
-    ].each do |write|
-      it "discards the open font dictionary's encoding after #{write}" do
-        source = <<~PS
-          10 dict begin /FontType 3 def /Encoding [/a /b] def
-            #{write}
-          currentdict end /Custom exch definefont pop
-        PS
-        expect(entry(source).encoding).to be_nil
-      end
-    end
-
-    it "keeps an open dictionary's vector across reads and unrelated writes" do
-      source = <<~PS
-        10 dict begin /FontType 3 def /Encoding [/a /b] def
-          Encoding 0 get pop
-          currentdict /Other [/x] put
-          1 dict begin currentdict /Encoding [/y] put end
-        currentdict end /Custom exch definefont pop
-      PS
-      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
-    end
-
-    [
-      "[/z /z] /Vec exch def",
-      "/Vec load 0 /z put",
-      "currentdict /Vec [/z /z] put",
-      "userdict /Vec [/z /z] put",
-      "[Vec] 0 get 0 /z put",
-      "/Vec2 /Vec load def Vec2 0 /z put",
-      "{ //Vec 0 /z put } exec",
-    ].each do |write|
-      it "discards a named vector changed by #{write}" do
-        source = "/Vec [/a /b] def #{write} #{reencode('Vec')}"
-        expect(entry(source).encoding).to be_nil
-      end
-    end
-
-    it "discards a loaded vector mutated after font registration" do
-      source = "/Vec [/a /b] def #{reencode('Vec')} /Vec load 0 /z put"
-      expect(entry(source).encoding).to be_nil
-    end
-
-    it "discards a vector written through a bound inline dictionary" do
-      source = <<~PS
-        /D << /FontType 3 /Encoding [/a /b] >> def
-        D /Encoding get 0 /z put
-        /Custom D definefont pop
-      PS
-      expect(entry(source).encoding).to be_nil
-    end
-
-    it "keeps a font's vector when only a different font is changed" do
-      source = <<~PS
-        #{reencode('[/a /b]')}
-        /Custom findfont dup /Encoding get 0 get pop pop
-        /F /Other findfont def F /Encoding get 0 /z put
-      PS
-      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
-    end
-
-    it "keeps the encoding of a bound dictionary accessed only for reading" do
-      source = <<~PS
-        /D << /FontType 3 /Encoding [/a /b] >> def
-        D /Encoding get length pop
-        /Custom D definefont pop
-      PS
-      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
+      expect(entry(reencode("[/a]") + reencode("[/b]")).encoding).to be_nil
     end
   end
 

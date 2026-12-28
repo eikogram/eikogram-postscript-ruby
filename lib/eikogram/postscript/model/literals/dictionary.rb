@@ -8,14 +8,10 @@ module Eikogram
         class Dictionary
           attr_reader :entries
 
-          def initialize(entries = {}, source_size = entries.size * 2)
+          def initialize(entries = {})
             @entries = entries.dup.freeze
-            @paired = source_size == entries.size * 2
             freeze
           end
-
-          # False if the parser dropped extra operands or repeated keys.
-          def paired? = @paired
 
           def [](key) = @entries[key]
           def key?(key) = @entries.key?(key)
