@@ -95,8 +95,11 @@ module Eikogram
              Model::Operators::Font::Defineresource, Model::Operators::Font::Findresource
           return consume_reference(node, index)
         when Model::Operators::Stack::Dup
+          # The parser represents both copies as computed values, even
+          # when the original operand was a literal name.
+          @recover = true
           @operands << @operands.last
-        when Model::Operators::Stack::Pop
+        when Model::Operators::Stack::Pop, Model::Operators::Font::Setfont
           @operands.pop
         else
           track_computation(node.class)

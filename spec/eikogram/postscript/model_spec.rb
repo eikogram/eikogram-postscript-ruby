@@ -141,6 +141,17 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "uses both copies of a literal font name with a literal scale" do
+        program = Eikogram::Postscript.parse(
+          "/Face dup 12 selectfont /CIDFont findresource pop",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Face", category: "Font" },
+           { name: "Face", category: "CIDFont" }],
+        )
+      end
+
       it "retains a duplicated literal below a bound scale" do
         program = Eikogram::Postscript.parse(<<~PS)
           /size 4 def
@@ -347,6 +358,19 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(program.font_resources.map(&:to_h)).to eq(
           [{ name: "Comp", category: "Font" },
            { name: "Identity-H", category: "CMap" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
+      it "preserves the earlier font when installing a recovered composite" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /kids [/A] def
+          /Earlier /Comp /Map kids composefont setfont findfont pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Comp", category: "Font" },
+           { name: "Map", category: "CMap" },
            { name: "Earlier", category: "Font" }],
         )
       end
