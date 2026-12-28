@@ -69,7 +69,20 @@ module Eikogram
           counts
         end
 
-        private
+        # A DSC keyword starts immediately after "%%". Continuations belong
+        # to their preceding comment and are not counted separately.
+        def unknown_dsc_keywords
+          counts = Hash.new(0)
+          dsc_comments.each do |comment|
+            keyword = comment.text[/\A%%([^:\s]+)/, 1]
+            next if keyword.nil? || keyword.start_with?("+")
+            next if RECOGNISED_DSC_KEYWORDS.include?(keyword)
+            next if Section::BOUNDARY.match?(keyword)
+
+            counts[keyword] += 1
+          end
+          counts
+        end
 
         def each_stored_node
           pending = [[body, 0]]
@@ -130,6 +143,8 @@ module Eikogram
           yield node.cmap, "CMap"
           node.cid_font_operands.each { |name| yield name, "CIDFont" }
         end
+        private :each_stored_node, :stored_children, :resource_name,
+                :each_font_operand, :named_resource, :composite_operands
 
         # Body DSC markers retain their source spelling, including spacing.
         class DSCMarker
@@ -159,8 +174,10 @@ module Eikogram
           KEYWORDS = %w[
             BeginProlog EndProlog BeginSetup EndSetup
             BeginPageSetup EndPageSetup PageTrailer Trailer
-            BeginResource EndResource
+            BeginResource EndResource BeginFont EndFont
+            BeginDocument EndDocument
           ].freeze
+          BOUNDARY = /\A(?:Begin|End)/
         end
 
         # DSC header: structured document structuring comments.
@@ -248,6 +265,14 @@ module Eikogram
             }
           end
         end
+
+        # Named fields and structural markers. The builder also recognises
+        # arbitrary Begin*/End* pairs as section boundaries.
+        RECOGNISED_DSC_KEYWORDS = [
+          "BoundingBox", "HiResBoundingBox", "Pages", "LanguageLevel",
+          "EndComments", "EOF", "Page",
+          *Header::TEXT_FIELDS.keys, *Header::RESOURCE_FIELDS.keys, *Section::KEYWORDS
+        ].freeze
       end
     end
   end
