@@ -168,6 +168,64 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       source = "/Vec [/a] 256 array copy dup 0 /Vec put def #{reencode('Vec')}"
       expect(entry(source).encoding.glyph_names([0])).to eq(["Vec"])
     end
+
+    [
+      "/Custom findfont dup /Encoding get 0 /z put pop",
+      "/Custom findfont /Encoding get /E exch def E 0 /z put",
+      "/F /Custom findfont def F /Encoding get 0 /z put",
+      "/Custom findfont begin Encoding 0 /z put end",
+    ].each do |write|
+      it "discards the font encoding after #{write}" do
+        expect(entry(reencode("[/a /b]") + write).encoding).to be_nil
+      end
+    end
+
+    [
+      "[/z /z] /Vec exch def",
+      "/Vec load 0 /z put",
+      "currentdict /Vec [/z /z] put",
+      "userdict /Vec [/z /z] put",
+      "[Vec] 0 get 0 /z put",
+      "/Vec2 /Vec load def Vec2 0 /z put",
+      "{ //Vec 0 /z put } exec",
+    ].each do |write|
+      it "discards a named vector changed by #{write}" do
+        source = "/Vec [/a /b] def #{write} #{reencode('Vec')}"
+        expect(entry(source).encoding).to be_nil
+      end
+    end
+
+    it "discards a loaded vector mutated after font registration" do
+      source = "/Vec [/a /b] def #{reencode('Vec')} /Vec load 0 /z put"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "discards a vector written through a bound inline dictionary" do
+      source = <<~PS
+        /D << /FontType 3 /Encoding [/a /b] >> def
+        D /Encoding get 0 /z put
+        /Custom D definefont pop
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps a font's vector when only a different font is changed" do
+      source = <<~PS
+        #{reencode('[/a /b]')}
+        /Custom findfont dup /Encoding get 0 get pop pop
+        /F /Other findfont def F /Encoding get 0 /z put
+      PS
+      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
+    end
+
+    it "keeps the encoding of a bound dictionary accessed only for reading" do
+      source = <<~PS
+        /D << /FontType 3 /Encoding [/a /b] >> def
+        D /Encoding get length pop
+        /Custom D definefont pop
+      PS
+      expect(entry(source).encoding.glyph_names([0, 1])).to eq(%w[a b])
+    end
   end
 
   it "classifies a file with only findfont Helvetica as standard-14" do

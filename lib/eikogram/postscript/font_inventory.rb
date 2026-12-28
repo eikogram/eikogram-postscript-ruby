@@ -184,6 +184,9 @@ module Eikogram
       # Match syntax in the top-level body only. Executable vector names
       # survive here even when the parser cannot resolve a def's operands.
       class Encodings
+        IMMEDIATE = Model::Literals::Name.new("", literal: true)
+        VECTOR_ACCESS = Ractor.make_shareable([[:Encoding, "get"],
+                                               %w[begin Encoding]])
         COPY_KEYS = Ractor.make_shareable(
           [1, "index", :FID, "ne", ["def"], %w[pop pop], "ifelse"],
         )
@@ -197,9 +200,11 @@ module Eikogram
           @registered = {}
           @ambiguous = []
           @tokens = body.map { |node| token(node) }
+          @written = written_dictionaries
           body.each_with_index do |node, index|
             case node
-            when Model::Literals::Dictionary then inline(node)
+            when Model::Literals::Dictionary then inline(node, index)
+            when Model::Operators::Font::Findfont then check_alias(index)
             when Dictionaries::ENCODING then declaration(index)
             end
           end
@@ -214,7 +219,9 @@ module Eikogram
 
         private
 
-        def inline(node)
+        def inline(node, index)
+          return if @tokens[index + 1] == "def" && written_alias?(index - 1)
+
           value = node["Encoding"]
           @values[value] = direct(token(value)) if value && node.paired?
         end
@@ -225,6 +232,8 @@ module Eikogram
           body.each_with_index do |node, index|
             case node
             when Model::Literals::Procedure then bindings(node.body, names)
+            when Model::Literals::ArrayLiteral
+              bindings(node.elements, names)
             when Model::UnknownOperator
               invalidate_use(names, node.keyword, body, index)
             when Model::Literals::Name
@@ -234,16 +243,20 @@ module Eikogram
           names
         end
 
-        # Both operators can rebind a name. Only def completes a vector.
+        # A dictionary put can replace the binding. A load exposes the
+        # vector to writes through aliases. Only def completes a vector.
         def binding_keys(body)
           keys = {}.compare_by_identity
-          body.each { |node| keys[node.key] = true if binding_write?(node) }
+          body.each do |node|
+            case node
+            when Model::Operators::Dictionary::Def,
+                 Model::Operators::Dictionary::Store,
+                 Model::Operators::Dictionary::Load,
+                 Model::Operators::Container::Put
+              keys[node.key] = true
+            end
+          end
           keys
-        end
-
-        def binding_write?(node)
-          node.is_a?(Model::Operators::Dictionary::Def) ||
-            node.is_a?(Model::Operators::Dictionary::Store)
         end
 
         def invalidate_use(names, key, body, index)
@@ -260,12 +273,15 @@ module Eikogram
           names[node.value] = unique ? index : nil
         end
 
-        # Executable names and array copy can displace the parsed key.
+        # The lexer represents //Vec as an empty literal name followed by /Vec.
         def unresolved_key?(body, index, keys)
+          return true if index.positive? && body[index - 1] == IMMEDIATE
+
           value = body[index + 1]
           case value
-          when Model::UnknownOperator
-            binding_write?(body[index + 2])
+          when Model::UnknownOperator, Model::Operators::Stack::Exch
+            body[index + 2].is_a?(Model::Operators::Dictionary::Def) ||
+              body[index + 2].is_a?(Model::Operators::Dictionary::Store)
           when Model::Literals::ArrayLiteral
             keys.key?(value)
           else
@@ -292,8 +308,6 @@ module Eikogram
         end
 
         def declaration(index)
-          return check_write(index) if @tokens[index + 1] == "get"
-
           if @tokens[index + 2] == "def"
             @values[@body[index + 2]] = direct(@tokens[index + 1])
           end
@@ -301,13 +315,45 @@ module Eikogram
           reencode(index + 1) if classic_copy?(index)
         end
 
-        def check_write(index)
-          return if index < 2
-          return unless @tokens[index - 2, 4] in
-            [Symbol => font, "findfont", :Encoding, "get"]
+        # Inspect the two ways of accessing the vector without evaluating
+        # the PostScript. A vector saved under another name can also mutate.
+        def written_dictionaries
+          written = {}
+          @tokens.each_cons(2).with_index do |pair, index|
+            next unless VECTOR_ACCESS.include?(pair)
+            next unless vector_write?(index + 2)
 
-          write = index + (@tokens[index + 2] == "dup" ? 5 : 4)
-          ambiguous << font.to_s if %w[put putinterval].include?(@tokens[write])
+            receiver = index - 1
+            receiver -= 1 if @tokens[receiver] == "dup"
+            mark_written(written, receiver) if receiver >= 0
+          end
+          written
+        end
+
+        def vector_write?(index)
+          index += 1 if @tokens[index] == "dup"
+          %w[put putinterval].include?(@tokens[index + 2]) ||
+            @tokens[index + 1, 2] == %w[exch def]
+        end
+
+        def mark_written(written, index)
+          receiver = @tokens[index]
+          if receiver == "findfont" && index.positive?
+            ambiguous << @tokens[index - 1].to_s
+          else
+            written[receiver] = true
+          end
+        end
+
+        def written_alias?(index)
+          index >= 0 && @tokens[index].is_a?(Symbol) &&
+            @written[@tokens[index].to_s]
+        end
+
+        def check_alias(index)
+          return unless @tokens[index + 1] == "def" && written_alias?(index - 2)
+
+          ambiguous << @tokens[index - 1].to_s
         end
 
         def classic_copy?(index)
