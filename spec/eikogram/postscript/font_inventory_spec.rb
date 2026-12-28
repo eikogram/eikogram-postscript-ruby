@@ -123,6 +123,27 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq(expected)
   end
 
+  it "reports the original findfont operand after a stack copy" do
+    source = "/A /B 1 copy pop pop findfont pop"
+
+    expect(inventory(source)).to eq([font("A", :referenced)])
+  end
+
+  it "reports the original selectfont operand after a stack copy" do
+    source = "/A 12 /B 1 copy pop pop selectfont"
+
+    expect(inventory(source)).to eq([font("A", :referenced)])
+  end
+
+  it "distinguishes outer bindings from untyped operators in composites" do
+    source = <<~PS
+      /face /Helvetica def
+      << /setup { [ /Earlier face 12 selectfont pop /A flush findfont pop ] } >>
+    PS
+
+    expect(inventory(source)).to eq([font("A", :referenced)])
+  end
+
   it "does not attribute a bound selectfont name to an earlier literal" do
     source = "/face /Helvetica def /Earlier face 12 selectfont pop"
 

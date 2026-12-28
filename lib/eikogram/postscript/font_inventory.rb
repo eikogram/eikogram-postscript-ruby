@@ -176,12 +176,12 @@ module Eikogram
       # Track only statically bound dictionaries within this sequence. A
       # procedure or array gets its own scopes so its defs cannot leak out.
       class Dictionaries
-        attr_reader :scopes, :closed
+        attr_reader :scopes, :closed, :definitions
 
-        def initialize(nodes)
+        def initialize(nodes, parent: nil)
           @nodes = nodes
           @scopes = [{}]
-          @definitions = FontDefinitions.new(nodes)
+          @definitions = FontDefinitions.new(nodes, parent: parent&.definitions)
         end
 
         def visit(node, index)
@@ -238,8 +238,8 @@ module Eikogram
       end
       private_constant :Dictionaries
 
-      def scan_sequence(nodes, resource = nil, internal: false)
-        dictionaries = Dictionaries.new(nodes)
+      def scan_sequence(nodes, resource = nil, internal: false, parent: nil)
+        dictionaries = Dictionaries.new(nodes, parent: parent)
         components = font_components(nodes)
         nodes.each_with_index do |stored, index|
           dictionaries.visit(stored, index) do |entries|
@@ -247,7 +247,7 @@ module Eikogram
             scan_font_dictionary(entries, resource: name) unless internal
           end
           node = dictionaries.reference_at(index)
-          scan_node(node, resource,
+          scan_node(node, dictionaries, resource,
                     internal: internal || components.key?(stored))
           scan_operator(node, nodes, index, dictionaries, resource)
         end
@@ -271,7 +271,7 @@ module Eikogram
         components
       end
 
-      def scan_node(node, resource = nil, internal: false)
+      def scan_node(node, dictionaries, resource = nil, internal: false)
         case node
         when Model::Operators::Font::Findfont
           record(literal_name(node.name))
@@ -280,25 +280,25 @@ module Eikogram
         when Model::Operators::Resource::Findresource
           record_resource(node.key, node.category)
         else
-          scan_composite_node(node, resource, internal)
+          scan_composite_node(node, dictionaries, resource, internal)
         end
       end
 
-      def scan_composite_node(node, resource, internal)
+      def scan_composite_node(node, dictionaries, resource, internal)
         case node
         when Model::Literals::Procedure
-          scan_sequence(node.body, internal: internal)
+          scan_sequence(node.body, internal: internal, parent: dictionaries)
         when Model::Literals::ArrayLiteral
-          scan_sequence(node.elements, internal: internal)
+          scan_sequence(node.elements, internal: internal, parent: dictionaries)
         when Model::Literals::Dictionary
           scan_font_dictionary(node.entries, resource: resource) unless internal
-          scan_dictionary_values(node.entries, internal)
+          scan_dictionary_values(node.entries, dictionaries, internal)
         end
       end
 
-      def scan_dictionary_values(entries, internal)
+      def scan_dictionary_values(entries, dictionaries, internal)
         entries.each do |key, value|
-          scan_node(value, internal: internal || key == "FDArray")
+          scan_node(value, dictionaries, internal: internal || key == "FDArray")
         end
       end
 

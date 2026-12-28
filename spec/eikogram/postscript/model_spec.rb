@@ -109,6 +109,28 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the parsed findfont name after a stack copy" do
+        program = Eikogram::Postscript.parse(
+          "/A /B 1 copy pop pop findfont pop",
+        )
+
+        expect(program.body[-2].name.value).to eq("A")
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "A", category: "Font" }],
+        )
+      end
+
+      it "keeps the parsed selectfont name and size after a stack copy" do
+        program = Eikogram::Postscript.parse(
+          "/A 12 /B 1 copy pop pop selectfont",
+        )
+
+        expect(program.body.last.operand_values.map(&:value)).to eq(["A", 12])
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "A", category: "Font" }],
+        )
+      end
+
       it "keeps the literal font name when the size is bound" do
         program = Eikogram::Postscript.parse(
           "/size 12 def /Helvetica size selectfont",

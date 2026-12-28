@@ -43,9 +43,8 @@ module Eikogram
         node = @nodes[index]
         case node
         when Model::Program::DSCMarker then node
-        when Model::UnknownOperator then reserve_lookup(node)
         when Model::Operator
-          return reserve_lookup(nil) if bound_value?(node.keyword)
+          return reserve_lookup(node) if bound_value?(node.keyword)
 
           track_operator(node, index)
         else
@@ -78,12 +77,13 @@ module Eikogram
 
       private
 
-      # A bare name may be bound outside this sequence. Keep the keyword
-      # for inventory markers, but never use it as a literal font name.
+      # Only a known value binding supplies a single operand. Untyped
+      # operators such as copy have unknown stack effects and invalidate
+      # recovery, leaving the parser's stored operands authoritative.
       def reserve_lookup(node)
         @recover = true
         @operands << nil
-        node
+        node if node.is_a?(Model::UnknownOperator)
       end
 
       # Keep the stack effect of every font lookup and definition, including
