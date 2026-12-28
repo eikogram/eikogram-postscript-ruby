@@ -98,6 +98,7 @@ module Eikogram
           end
         end
 
+        # Push a literal onto both the parse stack and the program body.
         # The body is what the visitor walks; the stack is what operator
         # factories pop from.
         def append_statement(node, collected)
@@ -179,18 +180,17 @@ module Eikogram
         end
 
         def sub_build(sub_tokens, collected: nil)
-          # Count all composites, including empty ones, before descending.
+          # Build a temporary AstBuilder over a sub-token-stream and
+          # harvest its body. The temp builder shares no state with the
+          # outer one. Count all composites, including empty ones, before
+          # descending.
           if recursion_depth >= MAX_PROC_DEPTH
             raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
           end
           return [] if sub_tokens.empty?
 
-          # A composite can read outer value bindings, but has its own
-          # operand stack and writes definitions only to its local dictionary.
-          builder = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1)
-          builder.dict_stack.unshift(*dict_stack)
-          program = builder.build
+          program = AstBuilder.new(sub_tokens, in_body: true,
+                                               depth: recursion_depth + 1).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
@@ -248,21 +248,19 @@ module Eikogram
         def consume_operator(token, collected)
           keyword = token.value
 
-          definition = @dict_stack.last[keyword]
-          if definition.is_a?(Model::Literals::Procedure)
-            inv = Model::InvokeProcedure.new(name: keyword, procedure: definition)
-            append_statement(inv, collected)
+          # Resolve user-defined names to InvokeProcedure.
+          if (proc_value = lookup_user_definition(keyword)) && proc_value.is_a?(Model::Literals::Procedure)
+            inv = Model::InvokeProcedure.new(name: keyword, procedure: proc_value)
+            @body << inv
+            collected << inv
             return 1
           end
 
-          # A user binding takes precedence over a built-in of the same name.
-          bound = bound_value?(keyword)
-          operator_class = Model::Operators[keyword] unless bound
+          operator_class = Model::Operators[keyword]
           unless operator_class
-            # A bound value occupies one operand slot. Keep the lookup in
-            # the body and avoid treating its result as a literal name.
-            @stack.push(Model::Computed.new(operator_keyword: keyword)) if bound
-            append_statement(Model::UnknownOperator.new(keyword: keyword), collected)
+            unknown = Model::UnknownOperator.new(keyword: keyword)
+            @body << unknown
+            collected << unknown
             return 1
           end
 
@@ -278,13 +276,15 @@ module Eikogram
             @stack.push(Model::Computed.new(operator_keyword: keyword))
           end
 
-          append_statement(operator, collected)
+          @body << operator
+          collected << operator
           apply_side_effects(operator)
           1
         end
 
         # When a `def` operator is constructed, capture the binding into
-        # the active dictionary for later procedure calls and value lookups.
+        # the active dictionary so subsequent operator tokens can resolve
+        # to InvokeProcedure.
         def apply_side_effects(operator)
           case operator
           when Model::Operators::Dictionary::Def
@@ -293,11 +293,11 @@ module Eikogram
           end
         end
 
-        def bound_value?(name)
+        def lookup_user_definition(name)
           @dict_stack.reverse_each do |dict|
-            return !dict[name].is_a?(Model::Literals::Procedure) if dict.key?(name)
+            return dict[name] if dict.key?(name)
           end
-          false
+          nil
         end
 
         # Section markers are a fallback when the outer header omits EndComments.

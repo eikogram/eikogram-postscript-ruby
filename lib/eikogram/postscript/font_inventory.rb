@@ -372,8 +372,7 @@ module Eikogram
 
       def font_scale?(node)
         node.is_a?(Model::Literals::Number) ||
-          node.is_a?(Model::Literals::ArrayLiteral) ||
-          node.is_a?(Model::Computed)
+          node.is_a?(Model::Literals::ArrayLiteral)
       end
 
       def scan_font_dictionary(entries, name: nil, resource: nil)

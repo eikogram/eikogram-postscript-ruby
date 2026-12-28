@@ -123,18 +123,6 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq(expected)
   end
 
-  it "records literal selectfont names with bound sizes and matrices" do
-    source = <<~PS
-      /Size 12 def /Matrix [10 0 0 10 0 0] def
-      /Helvetica Size selectfont
-      /MatrixFont Matrix selectfont
-    PS
-
-    expect(inventory(source)).to eq(
-      [font("Helvetica", :'standard-14'), font("MatrixFont", :referenced)],
-    )
-  end
-
   it "merges a parenthesized embedded resource with its needed font" do
     source = <<~PS
       %%DocumentNeededResources: font (Foo Bar)
