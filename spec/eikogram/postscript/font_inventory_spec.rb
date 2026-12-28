@@ -156,6 +156,44 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source).encoding).to be_nil
       expect(entry(reencode("[/a]") + reencode("[/b]")).encoding).to be_nil
     end
+
+    it "rejects a vector redefined with a string key before use" do
+      source = "/Vec [/a] def (Vec) [/b] def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects a vector redefined with a computed name" do
+      source = "/Vec [/a] def (Vec) cvn [/b] def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "vetoes cvn even when no literal string contains the exact key" do
+      source = "/Vec [/a] def (Vec!) 0 3 getinterval cvn [/b] def"
+      expect(entry("#{source} #{reencode('Vec')}").encoding).to be_nil
+    end
+
+    it "rejects a vector redefined with a string key after use" do
+      source = "/Vec [/a] def #{reencode('Vec')} (Vec) [/b] def"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects a built-in encoding shadowed by a string key" do
+      source = <<~PS
+        (StandardEncoding) [/x] def
+        /Custom << /FontType 1 /Encoding StandardEncoding >> definefont pop
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "recognises a hex string key followed by an executable value" do
+      source = "/Vec [/a] def <566563> StandardEncoding def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "does not treat a string value as a redefinition" do
+      source = "/Vec [/a] def /Label (Vec) def #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
   end
 
   it "classifies a file with only findfont Helvetica as standard-14" do

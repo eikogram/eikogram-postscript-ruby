@@ -193,13 +193,14 @@ module Eikogram
           ["{", 1, "index", :FID, "ne", %w[{ def }], %w[{ pop pop }],
            "ifelse", "}"],
         )
-        VETO = %w[put putinterval store load astore copy begin].freeze
-        INDIRECT_LOOKUP = %w[cvn cvx exec get run token].freeze
+        VETO = %w[put putinterval store load astore copy begin cvn].freeze
+        INDIRECT_LOOKUP = %w[cvx exec get run token].freeze
 
         def initialize(body)
           @body = body
+          @string_keys = []
           @tokens = tokens(body)
-          @counts = @tokens.flatten.tally
+          @counts = @tokens.flatten.concat(@string_keys).tally
           @builtins = BUILTINS.reject { |name, _| @counts[name.to_sym] }
           @font_names = []
           @positions = {}
@@ -223,10 +224,23 @@ module Eikogram
 
         private
 
-        # Symbols are literal names, strings are executable words. Keep
-        # composite boundaries distinct until the recursive veto.
-        def tokens(nodes) = nodes.map { |node| token(node) }
+        # PostScript converts string keys to names. A bare executable value
+        # can displace the parsed def key, so also check the source position.
+        def tokens(nodes)
+          nodes.each_cons(3) do |key, _, op|
+            next unless op.is_a?(Model::Operators::Dictionary::Def)
 
+            [key, op.key].uniq.each do |candidate|
+              case candidate
+              when Model::Literals::StringLiteral, Model::Literals::HexLiteral
+                @string_keys << candidate.bytes.to_sym
+              end
+            end
+          end
+          nodes.map { |node| token(node) }
+        end
+
+        # Symbols are literal names, strings are executable words.
         def token(node)
           case node
           when Model::Literals::Name then node.value.to_sym if node.literal?
