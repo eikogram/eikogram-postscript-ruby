@@ -2,41 +2,77 @@
 
 module Eikogram
   module Postscript
-    # Resolve font definition operands from a single stored sequence.
+    # Resolve font definition operands from a single stored sequence. A bare
+    # dictionary name pushes no parse-time value, and exch obscures both.
     class FontDefinitions
       Definition = Struct.new(:name, :operand, :copied?)
 
-      def self.by_sequence
-        Hash.new do |sequences, nodes|
-          sequences[nodes] = new(nodes)
-        end.compare_by_identity
-      end
-
-      # A name without a visible definition has no parse-time slot. Keep
-      # slots already supplied by bound names and multi-token lookups.
+      # A bare name pushes no parse-time value. Fill only the other slots
+      # from the typed operands so a multi-token lookup still counts as one.
       def self.composite_at(nodes, index)
         node = nodes[index]
         return node if index < 3
 
-        values = node.operand_values
-        missing_descendants = missing_lookup?(nodes[index - 1], values)
-        missing_cmap = missing_lookup?(nodes[index - 2], values)
-        return node unless missing_descendants || missing_cmap
+        bound_descendants = nodes[index - 1].is_a?(Model::UnknownOperator)
+        bound_cmap = nodes[index - 2].is_a?(Model::UnknownOperator)
+        return node unless bound_descendants || bound_cmap
 
-        descendants = values.pop unless missing_descendants
-        cmap = values.pop unless missing_cmap
+        values = node.operand_values
+        descendants = values.pop unless bound_descendants
+        cmap = values.pop unless bound_cmap
         Model::Operators::Font::Composefont.new(
           name: values.pop, cmap: cmap, cid_fonts: descendants,
         )
       end
 
-      def self.missing_lookup?(operand, values)
-        operand.is_a?(Model::UnknownOperator) && !values.include?(operand)
-      end
-      private_class_method :missing_lookup?
-
-      def initialize(nodes)
+      def initialize(nodes, parent: nil)
         @nodes = nodes
+        @parent = parent
+        @scopes = [{}]
+        @operands = []
+        @recover = false
+      end
+
+      def child(nodes)
+        self.class.new(nodes, parent: self)
+      end
+
+      # Only the font resource walk needs to account for bare value lookups.
+      # Keep consecutive operands here, so a bound scale or instance doesn't
+      # displace a literal intended for the next font operator.
+      def reference(node)
+        return if node.is_a?(Model::Program::DSCMarker)
+
+        unless node.is_a?(Model::Operator)
+          @operands << node
+          return
+        end
+        if bound_value?(node.keyword)
+          @recover = true
+          @operands << nil
+          return
+        end
+
+        case node
+        when Model::Operators::Font::Selectfont, Model::Operators::Font::Findfont,
+             Model::Operators::Font::Defineresource, Model::Operators::Font::Findresource
+          consume_reference(node)
+        when Model::Operators::Stack::Pop
+          @operands.pop
+          nil
+        else
+          @operands.clear
+          @recover = false
+          update_scope(node)
+          node
+        end
+      end
+
+      def bound_value?(keyword)
+        @scopes.reverse_each do |scope|
+          return scope[keyword] if scope.key?(keyword)
+        end
+        @parent&.bound_value?(keyword)
       end
 
       def at(index)
@@ -56,6 +92,29 @@ module Eikogram
       end
 
       private
+
+      def consume_reference(node)
+        type = node.class
+        if @recover && @operands.size >= type.consumes
+          node = type.from_operands(@operands)
+        else
+          @operands.pop(type.consumes)
+        end
+        type.produces.times { @operands << nil }
+        node
+      end
+
+      def update_scope(node)
+        case node
+        when Model::Operators::Dictionary::Begin then @scopes << {}
+        when Model::Operators::Dictionary::End
+          @scopes.pop if @scopes.size > 1
+        when Model::Operators::Dictionary::Def
+          return unless node.key.is_a?(Model::Literals::Name)
+
+          @scopes.last[node.key.value] = !node.value.is_a?(Model::Literals::Procedure)
+        end
+      end
 
       def exchanged(index)
         definition = index >= 3 ? dictionary(index - 3) : Definition.new

@@ -84,17 +84,21 @@ module Eikogram
           counts
         end
 
-        def each_stored_node
-          pending = [[body, 0]]
+        # A visitor can keep local state per sequence while reading bindings
+        # from its enclosing sequence. Sibling composites never share state.
+        def each_stored_node(context = nil)
+          pending = [[body, 0, context]]
           until pending.empty?
-            siblings, index = pending.pop
+            siblings, index, context = pending.pop
             next if index == siblings.length
 
             node = siblings[index]
-            yield node, siblings, index
-            pending << [siblings, index + 1]
+            yield node, siblings, index, context
+            pending << [siblings, index + 1, context]
             children = stored_children(node)
-            pending << [children, 0] unless children.empty?
+            next if children.empty?
+
+            pending << [children, 0, context&.child(children)]
           end
         end
 
@@ -116,15 +120,16 @@ module Eikogram
         end
 
         def each_font_operand(&block)
-          definitions = FontDefinitions.by_sequence
-          each_stored_node do |node, siblings, index|
+          definitions = FontDefinitions.new(body)
+          each_stored_node(definitions) do |stored, siblings, index, sequence|
+            node = sequence.reference(stored)
             case node
             when Operators::Font::Definefont
-              yield definitions[siblings].at(index).name, "Font"
+              yield sequence.at(index).name, "Font"
             when Operators::Font::Findfont, Operators::Font::Selectfont
               yield node.name, "Font"
             when Operators::Font::Findresource, Operators::Font::Defineresource
-              named_resource(siblings, index, &block)
+              named_resource(node, siblings, index, &block)
             when Operators::Font::Composefont
               composite = FontDefinitions.composite_at(siblings, index)
               composite_operands(composite, &block)
@@ -132,8 +137,7 @@ module Eikogram
           end
         end
 
-        def named_resource(nodes, index)
-          node = nodes[index]
+        def named_resource(node, nodes, index)
           category = resource_name(node.category)
           return unless %w[Font CIDFont CMap].include?(category)
 

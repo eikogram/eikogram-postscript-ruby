@@ -119,6 +119,19 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "recovers a bound scale without changing the parsed operator" do
+        program = Eikogram::Postscript.parse(
+          "/scale 12 def /Helvetica scale selectfont",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" }],
+        )
+        transforms = Eikogram::Postscript::Model::Operators::Transformations
+        expect(program.body[-2]).to be_a(transforms::Scale)
+        expect(program.unknown_operators).to be_empty
+      end
+
       it "preserves the operand below a font selected with a bound matrix" do
         program = Eikogram::Postscript.parse(<<~PS)
           /m [12 0 0 12 0 0] def
@@ -364,6 +377,19 @@ RSpec.describe Eikogram::Postscript::Model do
     end
 
     describe "#unknown_operators" do
+      it "recognizes a procedure when its named dictionary is reopened" do
+        program = Eikogram::Postscript.parse(
+          "/D 10 dict def D begin /p {} def end D begin p end",
+        )
+
+        model = Eikogram::Postscript::Model
+        procedure = program.body.grep(model::Literals::Procedure).first
+        call = program.body[-2]
+        expect(call).to be_a(model::InvokeProcedure)
+        expect(call.procedure).to equal(procedure)
+        expect(program.unknown_operators).not_to have_key("p")
+      end
+
       it "returns an empty hash for an empty program" do
         expect(described_class.new.unknown_operators).to eq({})
       end
