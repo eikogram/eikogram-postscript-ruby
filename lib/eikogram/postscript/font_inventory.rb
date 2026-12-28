@@ -336,17 +336,28 @@ module Eikogram
       end
 
       def scan_reference(node, nodes, index)
-        if node.is_a?(Model::Operators::Font::Findfont)
-          return record(literal_name(node.name))
-        end
-        return unless adjacent_operands?(node, nodes, index)
-
         case node
+        when Model::Operators::Font::Findfont
+          record(literal_name(node.name))
         when Model::Operators::Font::Selectfont
-          record(literal_name(node.name)) if inventory_scale?(node.scale)
+          record(selection_name(node, nodes, index))
         when Model::Operators::Resource::Findresource
+          return unless adjacent_operands?(node, nodes, index)
+
           record_resource(node.key, node.category)
         end
+      end
+
+      # The parsed scale may precede discarded operands. A bare name
+      # immediately before that scale can hide the actual font name.
+      def selection_name(node, nodes, index)
+        scale = node.scale
+        return unless inventory_scale?(scale)
+
+        index -= 1 while index.positive? && !nodes[index - 1].equal?(scale)
+        return if index >= 2 && nodes[index - 2].is_a?(Model::UnknownOperator)
+
+        literal_name(node.name)
       end
 
       # The inventory identifies the font without evaluating its matrix.
@@ -415,12 +426,12 @@ module Eikogram
 
       # name CMapName [descendants] composefont
       def record_composite(node, nodes, index)
-        key, map = composite_names(node, nodes, index)
+        key, map = inventory_composite_names(nodes, index)
         name = literal_name(key)
         return unless name
 
         cmap = literal_name(map)
-        descendants = inventory_descendants(node)
+        descendants = inventory_descendants(node, nodes[index - 1])
 
         record(cmap, kind: :cmap)
         descendants.each { |child| record(child, kind: :cidfont) }
@@ -428,8 +439,25 @@ module Eikogram
                      descendants: descendants)
       end
 
-      def inventory_descendants(node)
-        return [] unless node.cid_fonts.is_a?(Model::Literals::ArrayLiteral)
+      # A bare dictionary name occupies a source position even when the
+      # parser cannot supply its value to the typed operator.
+      def inventory_composite_names(nodes, index)
+        return if index < 3
+
+        case nodes[index - 1]
+        when Model::Literals::ArrayLiteral, Model::UnknownOperator
+          if nodes[index - 2].is_a?(Model::Operators::Resource::Findresource)
+            cmap = lookup_key(nodes, index - 2, "CMap")
+            [nodes[index - 5], cmap] if cmap && index >= 5
+          else
+            nodes[index - 3, 2]
+          end
+        end
+      end
+
+      def inventory_descendants(node, operand)
+        return [] unless operand.is_a?(Model::Literals::ArrayLiteral)
+        return [] unless node.cid_fonts.equal?(operand)
 
         excluded = non_descendant_operands(node.cid_fonts)
         node.direct_cid_fonts.filter_map do |child|

@@ -134,6 +134,20 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(source)).to eq([font("Helvetica", :'standard-14')])
   end
 
+  it "keeps the parsed selectfont operands after a discarded copy" do
+    source = "/A 12 /B 1 copy pop pop selectfont"
+    expect(inventory(source)).to eq([font("A", :referenced)])
+  end
+
+  it "keeps the selected name across a discarded operand before the scale" do
+    expect(inventory("/A 1 pop 12 selectfont")).to eq([font("A", :referenced)])
+  end
+
+  it "does not borrow a name when a bound selection precedes a discard" do
+    source = "/face /Helvetica def /Earlier face 12 1 pop selectfont"
+    expect(inventory(source)).to be_empty
+  end
+
   it "keeps the selectfont name when its matrix contains a calculation" do
     source = "/Selected [2 3 mul 0 0 6 0 0] selectfont"
     expect(inventory(source)).to eq([font("Selected", :referenced)])
@@ -147,6 +161,33 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       cidfont("First", :referenced),
       cmap("Map", :referenced),
       cidfont("Second", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps the composite and CMap when the descendant array is bound" do
+    source = "/kids [/A] def /C /M kids composefont pop"
+    expected = [
+      font("C", :embedded, font_type: 0, cmap: "M"),
+      cmap("M", :referenced),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps the composite and literal children when the CMap is bound" do
+    source = "/m /Map def /Earlier /C m [/A] composefont pop"
+    expected = [
+      cidfont("A", :referenced),
+      font("C", :embedded, font_type: 0, descendants: ["A"]),
+    ]
+    expect(inventory(source)).to eq(expected)
+  end
+
+  it "keeps a CMap lookup before a bound descendant array" do
+    source = "/kids [/A] def /Earlier /C /M /CMap findresource kids composefont"
+    expected = [
+      font("C", :embedded, font_type: 0, cmap: "M"),
+      cmap("M", :referenced),
     ]
     expect(inventory(source)).to eq(expected)
   end
