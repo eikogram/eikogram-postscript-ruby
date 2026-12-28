@@ -360,6 +360,39 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the parsed composite name after array astore" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /C /Identity-H /CMap findresource
+          /X /CIDFont findresource 1 array astore composefont pop
+        PS
+
+        expect(program.body[-2].name.value).to eq("C")
+        expect(program.font_resources.map(&:to_a)).to eq(
+          [["Identity-H", "CMap"], ["X", "CIDFont"], ["C", "Font"]],
+        )
+      end
+
+      it "keeps a literal CMap and composite name with multiple stored CIDs" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /C /Map /X /CIDFont findresource /Y /CIDFont findresource
+          2 array astore composefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_a)).to eq(
+          [["X", "CIDFont"], ["Y", "CIDFont"], ["C", "Font"], ["Map", "CMap"]],
+        )
+      end
+
+      it "uses the parsed composite operands when the stack is unknown" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /C /Map /X /CIDFont findresource flush 1 array astore composefont pop
+        PS
+
+        expect(program.font_resources.map(&:to_a)).to eq(
+          [["X", "CIDFont"], ["C", "Font"], ["Map", "CMap"]],
+        )
+      end
+
       it "keeps the font and CMap categories with a bound descendant array" do
         program = Eikogram::Postscript.parse(
           "/kids [/A] def /Comp /Identity-H kids composefont pop",

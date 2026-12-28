@@ -13,13 +13,20 @@ module Eikogram
         node = nodes[index]
         return node if index < 3
 
-        bound_descendants = nodes[index - 1].is_a?(Model::UnknownOperator)
-        bound_cmap = nodes[index - 2].is_a?(Model::UnknownOperator)
-        return node unless bound_descendants || bound_cmap
-
         values = node.operand_values
-        descendants = values.pop unless bound_descendants
-        cmap = values.pop unless bound_cmap
+        bound_cmap = nodes[index - 2].is_a?(Model::UnknownOperator)
+        case nodes[index - 1]
+        when Model::UnknownOperator
+          cmap = values.pop unless bound_cmap
+        when Model::Literals::ArrayLiteral
+          return node unless bound_cmap
+
+          descendants = values.pop
+        else
+          # A computed array may span several tokens, so the preceding
+          # token cannot reliably identify the CMap.
+          return node
+        end
         Model::Operators::Font::Composefont.new(
           name: values.pop, cmap: cmap, cid_fonts: descendants,
         )
@@ -102,22 +109,50 @@ module Eikogram
         when Model::Operators::Stack::Pop, Model::Operators::Font::Setfont
           @operands.pop
         else
-          track_computation(node.class)
+          track_computation(node, index)
           update_scope(node)
         end
         node
       end
 
+      # Keep the literal count until astore consumes it and the preceding
+      # N values as a single descendant array.
+      def track_computation(node, index)
+        return if node.keyword == "array" &&
+          @nodes[index + 1].is_a?(Model::Operators::Container::Astore)
+
+        if node.is_a?(Model::Operators::Container::Astore) &&
+            keyword_at(index - 1) == "array"
+          store_array
+        else
+          track_result(node.class)
+        end
+      end
+
+      def store_array
+        size = @operands.last
+        unless size.is_a?(Model::Literals::Number) && size.integer? &&
+            size.value.between?(0, @operands.size - 1)
+          return reset_operands
+        end
+
+        @operands.pop
+        @operands << @operands.pop(size.value)
+        @recover = true
+      end
+
       # An expression such as size 2 mul leaves one computed value above
       # the literal font name. Its value is immaterial to font discovery.
-      def track_computation(type)
-        if type.consumes && type.produces == 1
-          @operands.pop(type.consumes)
-          @operands << nil
-        else
-          @operands.clear
-          @recover = false
-        end
+      def track_result(type)
+        return reset_operands unless type.consumes && type.produces == 1
+
+        @operands.pop(type.consumes)
+        @operands << nil
+      end
+
+      def reset_operands
+        @operands.clear
+        @recover = false
       end
 
       def consume_reference(node, index)
