@@ -144,6 +144,28 @@ RSpec.describe Eikogram::Postscript::Model do
         )
       end
 
+      it "keeps the font name when a size binding shadows scale" do
+        program = Eikogram::Postscript.parse(
+          "/scale 12 def /Helvetica scale selectfont",
+        )
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Helvetica", category: "Font" }],
+        )
+      end
+
+      it "uses a bound instance that shadows dict inside a procedure" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          /dict << >> def
+          /setup { /Earlier /Face dict /CIDFont defineresource pop findfont } def
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "Face", category: "CIDFont" },
+           { name: "Earlier", category: "Font" }],
+        )
+      end
+
       it "keeps outer bindings in a procedure across serialization" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Size 12 def /D << >> def

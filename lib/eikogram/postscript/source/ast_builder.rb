@@ -255,11 +255,13 @@ module Eikogram
             return 1
           end
 
-          operator_class = Model::Operators[keyword]
+          # A user binding takes precedence over a built-in of the same name.
+          bound = bound_value?(keyword)
+          operator_class = Model::Operators[keyword] unless bound
           unless operator_class
             # A bound value occupies one operand slot. Keep the lookup in
             # the body and avoid treating its result as a literal name.
-            @stack.push(Model::Computed.new(operator_keyword: keyword)) if bound_value?(keyword)
+            @stack.push(Model::Computed.new(operator_keyword: keyword)) if bound
             append_statement(Model::UnknownOperator.new(keyword: keyword), collected)
             return 1
           end
