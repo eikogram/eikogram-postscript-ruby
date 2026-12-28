@@ -6,6 +6,8 @@ module Eikogram
       module Literals
         # Hex-string literal: +<DEADBEEF>+.
         class HexLiteral
+          include StringBytes
+
           attr_reader :value
 
           def initialize(value)

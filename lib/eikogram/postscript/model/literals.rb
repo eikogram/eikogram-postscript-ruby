@@ -8,6 +8,18 @@ module Eikogram
       # visited by a renderer. They never carry executable behaviour —
       # they are data.
       module Literals
+        # Both parenthesized and hex strings can hold font-specific codes.
+        module StringBytes
+          # Read ASCII as UTF-8 text. If any byte is above 127, return the
+          # original binary bytes for decoding with the font's encoding.
+          def ascii_text
+            raw = bytes
+            return raw unless raw.ascii_only?
+
+            raw.dup.force_encoding(Encoding::UTF_8).freeze
+          end
+        end
+
         autoload :Number, "eikogram/postscript/model/literals/number"
         autoload :Name, "eikogram/postscript/model/literals/name"
         autoload :StringLiteral, "eikogram/postscript/model/literals/string"

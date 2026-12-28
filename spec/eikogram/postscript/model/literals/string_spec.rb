@@ -46,6 +46,23 @@ RSpec.describe Eikogram::Postscript::Model::Literals::StringLiteral do
     end
   end
 
+  describe "#ascii_text" do
+    it "reads ASCII in either string syntax as UTF-8 text" do
+      Eikogram::Postscript.parse("(ABC) <414243>").body.each do |node|
+        expect(node.ascii_text).to eq("ABC")
+        expect(node.ascii_text.encoding).to eq(Encoding::UTF_8)
+        expect(node.bytes.encoding).to eq(Encoding::BINARY)
+      end
+    end
+
+    it "keeps high bytes binary even when they form valid UTF-8" do
+      program = Eikogram::Postscript.parse('(caf\351) <C3A9>')
+      latin1, cid = program.body
+      expect(latin1.ascii_text).to eq("caf\xE9".b)
+      expect(cid.ascii_text).to eq("\xC3\xA9".b)
+    end
+  end
+
   describe "#text" do
     it "reads valid UTF-8 bytes as a frozen UTF-8 string" do
       text = literal("caf\xC3\xA9".b).text

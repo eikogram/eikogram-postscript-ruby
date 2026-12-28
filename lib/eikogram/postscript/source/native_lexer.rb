@@ -89,7 +89,7 @@ module Eikogram
 
         def emit_hex_string(value)
           raw = slice(value).byteslice(1...-1)
-          token(:hexstring, word(Lexer.decode_hex(raw)), value)
+          token(:hexstring, Lexer.decode_hex(raw), value)
         end
 
         # Lexer reports a DSC comment from after its "%%", in the source's

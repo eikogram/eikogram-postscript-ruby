@@ -14,6 +14,8 @@ module Eikogram
         # caller passed, so later changes to that string cannot make
         # #value and #bytes disagree.
         class StringLiteral
+          include StringBytes
+
           attr_reader :value, :bytes
 
           def initialize(value)

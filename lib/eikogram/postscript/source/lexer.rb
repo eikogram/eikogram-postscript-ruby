@@ -62,15 +62,15 @@ module Eikogram
             if byte == 92 && index < raw.bytesize # backslash
               index = decode_escape(raw, index, value)
             else
-              value << byte.chr
+              value << byte
             end
           end
           value
         end
 
-        # The value of a hex string from the bytes between < and >.
+        # Keep the hex digits in ASCII-8BIT. HexLiteral#bytes unpacks them.
         def self.decode_hex(raw)
-          raw.delete("^0-9a-fA-F")
+          raw.b.delete("^0-9a-fA-F")
         end
 
         def self.decode_escape(raw, index, value)
@@ -80,7 +80,7 @@ module Eikogram
             index + 1
           elsif ("0".."7").cover?(char)
             digits = raw.byteslice(index, 3)[/\A[0-7]+/]
-            value << (digits.to_i(8) & 0xFF).chr
+            value << (digits.to_i(8) & 0xFF)
             index + digits.bytesize
           else
             value << char
@@ -214,7 +214,7 @@ module Eikogram
           start_line = @line
           start_col = @column
           advance # consume (
-          @string_start = { line: start_line, column: start_col, bytes: +"" }
+          @string_start = { line: start_line, column: start_col, bytes: "".b }
           @string_depth = 1
           @state = :string
         end
@@ -226,7 +226,7 @@ module Eikogram
             case byte
             when 92 # backslash: kept raw, with the byte it escapes
               @string_start[:bytes] << "\\"
-              @string_start[:bytes] << advance.chr unless eos?
+              @string_start[:bytes] << advance unless eos?
             when 40 # (
               @string_depth += 1
               @string_start[:bytes] << "("
@@ -238,7 +238,7 @@ module Eikogram
               end
               @string_start[:bytes] << ")"
             else
-              @string_start[:bytes] << byte.chr
+              @string_start[:bytes] << byte
             end
           end
           raise LexError.new("unterminated string literal",
