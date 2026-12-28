@@ -146,6 +146,30 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source, "Other").encoding).to be_nil
     end
 
+    it "vetoes a re-encoded font when a string can execute a write" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        (/Custom findfont /Encoding get 0 /x put) cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "vetoes an inline font when a string can execute a write" do
+      source = <<~PS
+        /Custom << /FontType 3 /Encoding [/a] >> definefont pop
+        (/Custom findfont /Encoding get 0 /x put) cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps the encoding when the same string is only data" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        (/Custom findfont /Encoding get 0 /x put) pop
+      PS
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
+
     it "vetoes a load alias even inside a procedure in an array" do
       source = "#{reencode('[/a]')} [{ /Alias /StandardEncoding load def }]"
       expect(entry(source).encoding).to be_nil

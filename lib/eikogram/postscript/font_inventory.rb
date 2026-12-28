@@ -193,8 +193,11 @@ module Eikogram
           ["{", 1, "index", :FID, "ne", %w[{ def }], %w[{ pop pop }],
            "ifelse", "}"],
         )
-        VETO = %w[put putinterval store load astore copy begin cvn].freeze
-        INDIRECT_LOOKUP = %w[cvx exec get run token].freeze
+        # Executable strings can contain writes absent from the parsed body.
+        VETO = %w[
+          put putinterval store load astore copy begin cvn cvx exec
+        ].freeze
+        INDIRECT_LOOKUP = %w[get run token].freeze
 
         def initialize(body)
           @body = body
