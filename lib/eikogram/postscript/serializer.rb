@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "deferred_dsc"
+
 module Eikogram
   module Postscript
     # Model::Program -> PostScript source text. Walks the program's
@@ -66,17 +68,9 @@ module Eikogram
         buffer << "\n"
         header_creator = creator == DEFAULT_CREATOR ? program.header.creator || creator : creator
         emit_dsc_text(buffer, "Creator", header_creator)
-        bbox = program.header.bounding_box
-        if bbox && !bbox.empty?
-          buffer << "%%BoundingBox: " << bbox.map { |v|
-            FormatNumber.call(v)
-          }.join(" ") << "\n"
-        end
-        hires = program.header.hires_bounding_box
-        if hires && !hires.empty?
-          buffer << "%%HiResBoundingBox: " << hires.map { |v|
-            FormatNumber.call(v)
-          }.join(" ") << "\n"
+        %w[BoundingBox HiResBoundingBox].each do |keyword|
+          value = typed_dsc_value(keyword)
+          buffer << "%%#{keyword}: #{value}\n" if value
         end
         Model::Program::Header::TEXT_FIELDS.each do |keyword, field|
           next if field == :creator
@@ -84,9 +78,8 @@ module Eikogram
           value = program.header.public_send(field)
           emit_dsc_text(buffer, keyword, value) if value
         end
-        if program.header.page_count
-          buffer << "%%Pages: " << [program.header.page_count, program.header.pages].compact.join(" ") << "\n"
-        end
+        pages = typed_dsc_value("Pages")
+        buffer << "%%Pages: #{pages}\n" if pages
         buffer << "%%LanguageLevel: #{program.header.language_level || DEFAULT_LANGUAGE_LEVEL}\n"
         emit_header_comments(buffer)
         buffer << "%%EndComments\n"
@@ -105,7 +98,7 @@ module Eikogram
         end
         orphan_safe = false
         program.header.comments.each do |keyword, value|
-          next if value == "(atend)" && resolved_dsc_value?(keyword)
+          next if value == "(atend)" && resolved_dsc_value?(keyword) && !deferred_to_trailer?(keyword)
 
           if keyword == "+"
             # A colon-less comment or another orphan cannot absorb this line.
@@ -166,6 +159,29 @@ module Eikogram
         end
       end
       private :resolved_dsc_value?
+
+      # Only format values that will be written in the header.
+      def typed_dsc_value(keyword)
+        return if deferred_to_trailer?(keyword)
+
+        header = program.header
+        case keyword
+        when "Pages"
+          [header.page_count, header.pages].compact.join(" ") if header.page_count
+        when "BoundingBox", "HiResBoundingBox"
+          box = keyword == "BoundingBox" ? header.bounding_box : header.hires_bounding_box
+          box.map { |v| FormatNumber.call(v) }.join(" ") if box && !box.empty?
+        end
+      end
+      private :typed_dsc_value
+
+      # Compare the parsed numbers before FormatNumber rounds or normalizes them.
+      def deferred_to_trailer?(keyword)
+        @trailer_values ||= DeferredDsc.resolve(program.header.comments, program.body)
+        fields = @trailer_values[keyword]
+        fields&.all? { |field, value| program.header.public_send(field) == value }
+      end
+      private :deferred_to_trailer?
 
       def emit_body(buffer, showpage_before: nil)
         program.body.each do |statement|
