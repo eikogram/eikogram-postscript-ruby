@@ -124,7 +124,7 @@ module Eikogram
             when Operators::Font::Findfont, Operators::Font::Selectfont
               yield node.name, "Font"
             when Operators::Font::Findresource, Operators::Font::Defineresource
-              named_resource(node, &block)
+              named_resource(siblings, index, &block)
             when Operators::Font::Composefont
               composite = FontDefinitions.composite_at(siblings, index)
               composite_operands(composite, &block)
@@ -132,11 +132,19 @@ module Eikogram
           end
         end
 
-        def named_resource(node)
+        def named_resource(nodes, index)
+          node = nodes[index]
           category = resource_name(node.category)
           return unless %w[Font CIDFont CMap].include?(category)
 
-          yield node.name, category
+          # In /Name exch /Category defineresource both exchanged operands
+          # are computed, but the registration name is still in the body.
+          if node.is_a?(Operators::Font::Defineresource) && index >= 3 &&
+              nodes[index - 2].is_a?(Operators::Stack::Exch)
+            yield nodes[index - 3], category
+          else
+            yield node.name, category
+          end
         end
 
         def composite_operands(node)

@@ -101,6 +101,30 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(program.unknown_operators).to be_empty
       end
 
+      it "lists the exchanged CIDFont registration in the CID fixture" do
+        program = Eikogram::Postscript.parse(read_fixture("fonts/cid.ps"))
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "InventoryCID", category: "CIDFont" }],
+        )
+      end
+
+      it "keeps exchanged resource names in their declared categories" do
+        program = Eikogram::Postscript.parse(<<~PS)
+          10 dict begin /CIDFontType 0 def currentdict end
+          /MyCID exch /CIDFont defineresource pop
+          << /CMapType 1 >> /MyMap exch /CMap defineresource pop
+          << /FontType 3 >> /MyFont exch /Font defineresource pop
+          << >> /Other exch /Pattern defineresource pop
+        PS
+
+        expect(program.font_resources.map(&:to_h)).to eq(
+          [{ name: "MyCID", category: "CIDFont" },
+           { name: "MyMap", category: "CMap" },
+           { name: "MyFont", category: "Font" }],
+        )
+      end
+
       it "uses the registration name with a bound font dictionary" do
         program = Eikogram::Postscript.parse(<<~PS)
           /F << /FontType 3 >> def
