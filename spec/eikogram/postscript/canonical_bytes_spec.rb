@@ -53,6 +53,12 @@ RSpec.describe "PostScript canonical bytes" do
         expect(digest).to eq(File.read(golden).strip)
       end
 
+      it "round-trips the golden bytes without overriding the parsed creator" do
+        reparsed = Eikogram::Postscript.parse(canonical(path))
+        bytes = Eikogram::Postscript.serialize(reparsed)
+        expect(Digest::SHA256.hexdigest(bytes)).to eq(File.read(golden).strip)
+      end
+
       it "serializes twice to identical bytes" do
         first = canonical(path)
         expect(canonical(path)).to eq(first)
