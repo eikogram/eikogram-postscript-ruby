@@ -192,6 +192,7 @@ module Eikogram
         attr_reader :ambiguous
 
         def initialize(body)
+          @body = body
           @values = {}.compare_by_identity
           @registered = {}
           @ambiguous = []
@@ -199,7 +200,7 @@ module Eikogram
           body.each_with_index do |node, index|
             case node
             when Model::Literals::Dictionary then inline(node)
-            when Dictionaries::ENCODING then declaration(body, index)
+            when Dictionaries::ENCODING then declaration(index)
             end
           end
         end
@@ -218,18 +219,49 @@ module Eikogram
           @values[value] = direct(token(value)) if value && node.paired?
         end
 
-        # Reject repeated bindings and uses outside /Encoding, including
-        # mutations such as Vec 0 [/a] putinterval.
-        def bindings
-          names = {}
-          @tokens.each_with_index do |key, index|
-            if key.is_a?(Symbol)
-              names[key] = names.key?(key) ? nil : index
-            elsif key.is_a?(String) && @tokens[index - 1] != :Encoding
-              names[key.to_sym] = nil
+        # Procedures can invalidate a vector, but cannot establish a binding.
+        def bindings(body, names = {})
+          keys = {}.compare_by_identity
+          body.grep(Model::Operators::Dictionary::Def).each do |definition|
+            keys[definition.key] = true
+          end
+          body.each_with_index do |node, index|
+            case node
+            when Model::Literals::Procedure then bindings(node.body, names)
+            when Model::UnknownOperator
+              invalidate_use(names, node.keyword, body, index)
+            when Model::Literals::Name
+              bind_vector(names, body, index, keys)
             end
           end
           names
+        end
+
+        def invalidate_use(names, key, body, index)
+          return if index.positive? && body[index - 1] == Dictionaries::ENCODING
+
+          names[key] = nil
+        end
+
+        def bind_vector(names, body, index, keys)
+          node = body[index]
+          return unless keys[node] || unresolved_key?(body, index, keys)
+
+          unique = body.equal?(@body) && !names.key?(node.value)
+          names[node.value] = unique ? index : nil
+        end
+
+        # Executable names and array copy can displace the parsed def key.
+        def unresolved_key?(body, index, keys)
+          value = body[index + 1]
+          case value
+          when Model::UnknownOperator
+            body[index + 2].is_a?(Model::Operators::Dictionary::Def)
+          when Model::Literals::ArrayLiteral
+            keys.key?(value)
+          else
+            false
+          end
         end
 
         # Keep literal names (symbols) distinct from operators (strings).
@@ -250,23 +282,23 @@ module Eikogram
           end
         end
 
-        def declaration(body, index)
+        def declaration(index)
           return check_write(index) if @tokens[index + 1] == "get"
 
           if @tokens[index + 2] == "def"
-            @values[body[index + 2]] = direct(@tokens[index + 1])
+            @values[@body[index + 2]] = direct(@tokens[index + 1])
           end
 
-          reencode(body, index + 1) if classic_copy?(index)
+          reencode(index + 1) if classic_copy?(index)
         end
 
         def check_write(index)
           return if index < 2
-          return unless @tokens[index - 2, 7] in
-            [Symbol => font, "findfont", :Encoding, "get", _, _,
-             "put" | "putinterval"]
+          return unless @tokens[index - 2, 4] in
+            [Symbol => font, "findfont", :Encoding, "get"]
 
-          ambiguous << font.to_s
+          write = index + (@tokens[index + 2] == "dup" ? 5 : 4)
+          ambiguous << font.to_s if %w[put putinterval].include?(@tokens[write])
         end
 
         def classic_copy?(index)
@@ -283,22 +315,22 @@ module Eikogram
           FontEncoding.new(names.map(&:to_s)) if names.all?(Symbol)
         end
 
-        def reencode(body, index)
-          @bindings ||= bindings
+        def reencode(index)
+          @bindings ||= bindings(@body)
           base = direct(@tokens[index]) || bound_vector(index)
           encoding, last = vector(index, base)
           return unless encoding
           return unless @tokens[last + 1, 6] in
             ["currentdict", "end", Symbol, "exch", "definefont", "pop"]
 
-          @values[body[last + 2]] = encoding
+          @values[@body[last + 2]] = encoding
         end
 
         def bound_vector(index)
           name = @tokens[index]
           return unless name.is_a?(String)
 
-          start = @bindings[name.to_sym]
+          start = @bindings[name]
           return unless start && start < index
 
           encoding, last = vector(start + 1, direct(@tokens[start + 1]))

@@ -113,6 +113,43 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       expect(entry(source + write).encoding).to be_nil
       expect(entry(source + reencode("[/b]")).encoding).to be_nil
     end
+
+    it "discards an encoding written through a duplicate of the get result" do
+      source = reencode("[/a]")
+      ["0 /b put", "0 [/b] putinterval"].each do |write|
+        change = "/Custom findfont /Encoding get dup #{write} pop"
+        expect(entry(source + change).encoding).to be_nil
+      end
+    end
+
+    it "treats a conditional write to a named vector as ambiguous" do
+      source = <<~PS
+        /Vec [/a] def
+        true { Vec 0 /b put } if
+        #{reencode('Vec')}
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps a vector when its name also occurs as unrelated literal data" do
+      source = <<~PS
+        /Vec pop
+        /Vec [/a] def
+        /Label /Vec def
+        #{reencode('Vec')}
+      PS
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
+
+    it "still rejects a rebinding with an unsupported initializer" do
+      source = "/Vec [/a] def #{reencode('Vec')} /Vec [/b] readonly def"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "distinguishes a copied vector's binding from a same-named glyph" do
+      source = "/Vec [/a] 256 array copy dup 0 /Vec put def #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([0])).to eq(["Vec"])
+    end
   end
 
   it "classifies a file with only findfont Helvetica as standard-14" do
