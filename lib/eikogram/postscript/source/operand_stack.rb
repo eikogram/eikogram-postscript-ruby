@@ -25,8 +25,14 @@ module Eikogram
           return default_on_empty if @items.empty? && !default_on_empty.nil?
 
           value = pop
-          return value.to_f if value.is_a?(Model::Literals::Number)
-          return value.to_f if value.is_a?(Numeric)
+          if value.is_a?(Model::Literals::Number) || value.is_a?(Numeric)
+            # Integer operators call to_i on this result, which raises
+            # FloatDomainError if a real or a large integer overflowed.
+            number = value.to_f
+            raise SyntaxError, "numeric operand out of range" unless number.finite?
+
+            return number
+          end
 
           # Parse-time fallback: a Name (e.g. /x defined via def) or a
           # Computed sentinel (e.g. result of an arithmetic op) cannot
