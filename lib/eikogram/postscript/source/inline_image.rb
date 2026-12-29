@@ -16,7 +16,9 @@ module Eikogram
           MUTATIONS = (SCOPES + %w[def store put undef if ifelse]).freeze
 
           def initialize
-            @dictionaries = [{}]
+            # Boolean names can be redefined. An unknown write must also
+            # invalidate these defaults, just like any other binding.
+            @dictionaries = [{ "true" => true, "false" => false }]
             @saves = []
             @changes = []
           end
@@ -62,8 +64,8 @@ module Eikogram
             return invalidate unless if_true
 
             case condition
-            when "true" then apply_setter(if_true, cursor)
-            when "false" then apply_setter(if_false, cursor) if if_false
+            when true then apply_setter(if_true, cursor)
+            when false then apply_setter(if_false, cursor) if if_false
             else
               invalidate if may_write?([if_true, if_false])
             end
@@ -117,7 +119,7 @@ module Eikogram
             target = dictionary(name) if operation == "store"
             target ||= @dictionaries.last
             @changes << [target, name, target[name]] unless @saves.empty?
-            target[name] = value || :unknown
+            target[name] = value.nil? ? :unknown : value
           end
 
           def apply_setter(procedure, cursor)
@@ -187,9 +189,7 @@ module Eikogram
           branches = Array.new(word == "ifelse" ? 2 : 1) { operand }.reverse
           return unless branches.all? { |body| body in ["{", *] }
 
-          condition = operand
-          condition = nil if @bindings[condition]
-          [condition, *branches]
+          [@bindings[operand], *branches]
         end
 
         # Only trust the key once the entire value has been consumed. In
@@ -201,7 +201,7 @@ module Eikogram
             value = dimension
           else
             value = binding_value(value)
-            return unless value
+            return if value.nil?
 
             key = operand
           end
@@ -228,8 +228,12 @@ module Eikogram
           return :unknown if literal_name?(value)
           return :unknown if value == "string" && dimension
 
-          number = dimension(value)
-          number if integer?(number)
+          resolved = dimension(value)
+          resolved if scalar?(resolved)
+        end
+
+        def scalar?(value)
+          integer?(value) || [true, false].include?(value)
         end
 
         # Repeated definitions can reuse the same integer on both sides.

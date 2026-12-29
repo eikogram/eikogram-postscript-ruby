@@ -37,6 +37,11 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       "/w 300 def true { /w 3 store } { /w 400 def } ifelse",
     "the second ifelse branch" =>
       "/w 300 def false { /w 400 def } { /w 3 def } ifelse",
+    "a redefined false" => "/false true def /w 300 def false { /w 3 def } if",
+    "a redefined true" =>
+      "/true false def true { /w 300 def } { /w 3 def } ifelse",
+    "a restored boolean" =>
+      "/true false def save /true 1 def restore /w 3 def true {/w 300 def} if",
     "addition" => "/w 300 def /w 1 2 add def",
     "subtraction" => "/w 300 def /w 10 7 sub def",
     "integer division" => "/w 300 def /w 6 2 idiv def",
@@ -50,6 +55,8 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "/w 9 sqrt cvi store",
     "1 1 eq { /w 3 def } if",
     "1 2 eq {} { /w 3 def } ifelse",
+    "/true 1 2 eq def /w 3 def true { /w 300 def } if",
+    "/false true def /x 9 sqrt cvi def /w 300 def false { /w 3 def } if",
     "true { /w 1 2 add def } if",
     "/setw { /w 3 def } def true /setw load if",
     "/setw { /w 9 sqrt cvi def } def setw",
