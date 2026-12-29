@@ -31,6 +31,12 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "store" => "/w 300 def /w 3 store",
     "a setter procedure" => "/w 300 def /setw { /w 3 def } def setw",
     "a setter argument" => "/w 300 def /setw { /w exch def } def 3 setw",
+    "a taken if" => "/w 300 def true { /w 3 def } if",
+    "a skipped if" => "/w 3 def false { /w 300 def } if",
+    "the first ifelse branch" =>
+      "/w 300 def true { /w 3 store } { /w 400 def } ifelse",
+    "the second ifelse branch" =>
+      "/w 300 def false { /w 400 def } { /w 3 def } ifelse",
     "addition" => "/w 300 def /w 1 2 add def",
     "subtraction" => "/w 300 def /w 10 7 sub def",
     "integer division" => "/w 300 def /w 6 2 idiv def",
@@ -42,6 +48,10 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "/v 3 def /w /v load def",
     "/w 9 sqrt cvi def",
     "/w 9 sqrt cvi store",
+    "1 1 eq { /w 3 def } if",
+    "1 2 eq {} { /w 3 def } ifelse",
+    "true { /w 1 2 add def } if",
+    "/setw { /w 3 def } def true /setw load if",
     "/setw { /w 9 sqrt cvi def } def setw",
     "userdict /w 9 sqrt cvi put",
     "/d << /w 3 >> def d begin",
@@ -53,6 +63,7 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "a product" => "1 3 mul #{image_args}",
     "a difference" => "4 1 sub #{image_args}",
     "a named width" => "/w 3 def w 2 8 [3 0 0 2 0 0] #{reader_proc} image",
+    "a read-only conditional" => "/w 3 def 1 1 eq { 0 pop } if w #{image_args}",
     "a computed height" => "3 1 1 add 8 [3 0 0 2 0 0] #{reader_proc} image",
     "a loaded reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] " \
                          "/r load image",

@@ -9,12 +9,11 @@ module Eikogram
       class InlineImage
         HexData = Struct.new(:byte_count)
 
-        # Track simple bindings once, in source order. Procedure bodies are
-        # operands until their names are invoked, so their defs stay local
-        # to the procedure text during scanning.
+        # Track simple bindings once, in source order. A procedure's writes
+        # matter when it is invoked or selected by a conditional.
         class Bindings
           SCOPES = %w[begin end save restore].freeze
-          MUTATIONS = (SCOPES + %w[def store put undef]).freeze
+          MUTATIONS = (SCOPES + %w[def store put undef if ifelse]).freeze
 
           def initialize
             @dictionaries = [{}]
@@ -53,7 +52,20 @@ module Eikogram
             when *SCOPES then scope(word, cursor)
             when "undef" then invalidate
             when "def", "store", "put" then write(cursor, word)
+            when "if", "ifelse" then conditional(cursor, word)
             else apply_setter(procedure, cursor)
+            end
+          end
+
+          def conditional(cursor, word)
+            condition, if_true, if_false = cursor.conditional_operands(word)
+            return invalidate unless if_true
+
+            case condition
+            when "true" then apply_setter(if_true, cursor)
+            when "false" then apply_setter(if_false, cursor) if if_false
+            else
+              invalidate if may_write?([if_true, if_false])
             end
           end
 
@@ -167,6 +179,17 @@ module Eikogram
         def put_target
           target = operand
           target if %w[userdict currentdict].include?(target)
+        end
+
+        # Only literal procedures give us a reliable position for the test.
+        # A computed test leaves both branches possible.
+        def conditional_operands(word)
+          branches = Array.new(word == "ifelse" ? 2 : 1) { operand }.reverse
+          return unless branches.all? { |body| body in ["{", *] }
+
+          condition = operand
+          condition = nil if @bindings[condition]
+          [condition, *branches]
         end
 
         # Only trust the key once the entire value has been consumed. In
