@@ -101,24 +101,48 @@ module Eikogram
             end
           end
 
-          class Transform < Operator
-            register_as "transform"
-            def self.from_operands(stack); end
+          class CoordinateTransform < Operator
+            attr_reader :x, :y, :matrix
+
+            def initialize(x:, y:, matrix: nil)
+              @x = x
+              @y = y
+              @matrix = matrix
+              freeze
+            end
+
+            def operand_values
+              [x, y, matrix].compact
+            end
+
+            def self.from_operands(stack)
+              matrix = stack.pop if matrix?(stack.peek)
+              y = stack.pop_number
+              new(x: stack.pop_number, y: y, matrix: matrix)
+            end
+
+            def self.matrix?(value)
+              return value.operator_keyword == "matrix" if value.is_a?(Computed)
+
+              value.is_a?(Literals::ArrayLiteral) || value.is_a?(Array)
+            end
+            private_class_method :matrix?
           end
 
-          class Dtransform < Operator
-            register_as "dtransform"
-            def self.from_operands(stack); end
+          class Transform < CoordinateTransform
+            register_as "transform", consumes: nil, produces: 2
           end
 
-          class Itransform < Operator
-            register_as "itransform"
-            def self.from_operands(stack); end
+          class Dtransform < CoordinateTransform
+            register_as "dtransform", consumes: nil, produces: 2
           end
 
-          class Idtransform < Operator
-            register_as "idtransform"
-            def self.from_operands(stack); end
+          class Itransform < CoordinateTransform
+            register_as "itransform", consumes: nil, produces: 2
+          end
+
+          class Idtransform < CoordinateTransform
+            register_as "idtransform", consumes: nil, produces: 2
           end
         end
       end
