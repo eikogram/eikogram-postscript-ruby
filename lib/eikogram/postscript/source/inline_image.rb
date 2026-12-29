@@ -10,25 +10,52 @@ module Eikogram
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
-        def initialize(tokens, end_index: tokens.length)
+        READERS = %w[image imagemask colorimage readstring].freeze
+
+        def initialize(tokens)
           @tokens = tokens
-          @index = end_index
+          @definitions = {}
+        end
+
+        # Only top-level words can define or invoke an image reader. Keep
+        # literal bindings without executing the PostScript program.
+        def extent_at(end_index)
+          @index = end_index - 1
+          @procedure = nil
+          word = @tokens[@index].value
+          binding = @definitions[word]
+          if word == "def" || binding == ["{", "bind", "def"]
+            record_definition
+            return
+          end
+
+          @operator = word
+          if drawing_procedure?(binding)
+            @procedure = binding.drop(1)
+            @operator = @procedure.pop
+          end
+          extent if READERS.include?(@operator)
+        end
+
+        private
+
+        def drawing_procedure?(value)
+          value.is_a?(Array) && value.first == "{" &&
+            READERS.include?(value.last)
         end
 
         def extent
-          @operator = operand
           return string_length if @operator == "readstring"
 
           components = component_count
           return unless components
 
-          source = operand
+          source = data_source
+          return unless source
           return dictionary_extent(source) if dictionary?(source)
 
           image_extent(source) { positional_extent(components) }
         end
-
-        private
 
         def image_extent(source)
           file = data_file(source)
@@ -46,20 +73,19 @@ module Eikogram
           return true if file == :hex
           return false unless file in ["{", String => name]
 
-          data_file(definition(name)) == :hex
+          data_file(@definitions[name]) == :hex
         end
 
-        # Resolve a single call such as {r} against an earlier /r {...} def.
-        # Walk whole operands so definitions inside other procedures do not
-        # leak out, and stop at the most recent binding.
-        def definition(name)
-          while peek_token
-            next unless operand == "def"
+        def record_definition
+          value = operand
+          key = take_token
+          @definitions[key.value] = value if key&.type == :name
+        end
 
-            value = operand
-            return value if token_value(peek_token) == "/#{name}"
-          end
-          nil
+        def data_source
+          return operand if @planes == 1
+
+          :hex if @planes.times.all? { hex_reader?(data_file(operand)) }
         end
 
         def string_length
@@ -71,10 +97,18 @@ module Eikogram
         end
 
         def component_count
+          @planes = 1
           return 1 unless @operator == "colorimage"
 
           count = operand
-          count if [1, 3, 4].include?(count) && operand == "false"
+          return unless [1, 3, 4].include?(count)
+
+          case operand
+          when "false" then count
+          when "true"
+            @planes = count
+            1
+          end
         end
 
         def positional_extent(components)
@@ -125,11 +159,14 @@ module Eikogram
 
         def byte_count(width, height, bits, components)
           bits = 1 if @operator == "imagemask"
+          width, height, bits = [width, height, bits].map do |value|
+            @definitions.fetch(value, value)
+          end
           dimensions = [width, height, bits, components]
           return unless dimensions.all? { |n| n.is_a?(Integer) && n.positive? }
 
           row_bits = width * components * bits
-          ((row_bits + 7) / 8) * height
+          ((row_bits + 7) / 8) * height * @planes
         end
 
         # DSC comments remain in the token stream for the AST builder, but
@@ -156,6 +193,8 @@ module Eikogram
         # A composite counts as one operand. Preserve literal slashes and
         # ignore string contents, even when they spell an operator name.
         def operand(depth = 0)
+          return @procedure.pop if @procedure
+
           token = operand_token
           return unless token
 
@@ -163,7 +202,12 @@ module Eikogram
           return composite(opener, depth + 1) if opener
 
           value = token_value(token)
-          value == "filter" ? filtered_source : value
+          return filtered_source if value == "filter"
+          if value == "load" && peek_token&.type == :name
+            return @definitions[take_token.value]
+          end
+
+          value
         end
 
         def token_value(token)

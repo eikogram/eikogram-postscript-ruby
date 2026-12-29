@@ -25,6 +25,7 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
+          @inline_image = InlineImage.new(tokens)
           @dict_stack = [{}] # global dictionary
           @header = Model::Program::Header.new
           @recursion_depth = depth
@@ -55,9 +56,7 @@ module Eikogram
             break if terminators.include?(token&.type)
 
             i += consume_token(token, collected)
-            if token.type == :operator && Lexer::DATA_READERS.include?(token.value)
-              record_reader_boundary(i)
-            end
+            record_reader_boundary(i) if token.type == :operator
           end
           collected
         end
@@ -67,7 +66,7 @@ module Eikogram
         def record_reader_boundary(index)
           return unless recursion_depth.zero?
           return if tokens[index]&.type == :inline_data
-          return unless InlineImage.new(tokens, end_index: index).extent
+          return unless @inline_image.extent_at(index)
 
           @delimited_readers[@body.last] = true
         end

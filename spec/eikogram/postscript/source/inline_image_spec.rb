@@ -15,6 +15,9 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   suffixes = ["<6162>", "/name", "[1]", "{1}", "<< /x 1 >>", "% comment\n",
               "%%Marker\n"]
   short_image_tails = { "showpage" => "showpage\n", "EOF" => "" }
+  short_rows = %w[00001020 00001020000000]
+  named_dimensions = "/s 4 string def /w 4 def /h 2 def w h 8 " \
+                     "[w 0 0 h 0 0] {currentfile s readhexstring pop} image"
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -101,6 +104,25 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "leading zeros read by a named procedure" =>
           ["/r {currentfile 4 string readhexstring pop} def " \
            "4 2 8 [4 0 0 2 0 0] {r} image", "00001020\n00000001"],
+        "exponent-like hex rows with named dimensions" =>
+          [named_dimensions, "1234e567\n00000000"],
+        "leading zeros with named dimensions" =>
+          [named_dimensions, "00001020\n00000001"],
+        "a hex procedure defined through bind def shorthand" =>
+          ["/s 4 string def /bd {bind def} bind def " \
+           "/r {currentfile s readhexstring pop} bd " \
+           "4 2 8 [4 0 0 2 0 0] {r} image", "1234e567\n00000000"],
+        "a hex procedure supplied by load" =>
+          ["/r {currentfile 4 string readhexstring pop} bind def " \
+           "4 2 8 [4 0 0 2 0 0] /r load image", "1234e567\n00000000"],
+        "three planar hex sources" =>
+          ["/r {currentfile 4 string readhexstring pop} def " \
+           "4 2 8 [4 0 0 2 0 0] {r} {r} {r} true 3 colorimage",
+           "1234e567\n00000000\n00000000\n00000000\n00000000\n00000000"],
+        "hex rows after a call to a drawing procedure" =>
+          ["/s 4 string def /draw { 4 2 8 [4 0 0 2 0 0] " \
+           "{currentfile s readhexstring pop} image } def draw",
+           "1234e567\n00000000"],
         "a bound binary row procedure" =>
           ["1 1 8 [1 0 0 -1 0 1] " \
            "{currentfile 1 string readstring pop} bind image", "}"],
@@ -164,6 +186,20 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           output = ps.serialize(program)
           expect(output).to include("image\n00001020\nshowpage\n")
           expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
+        end
+      end
+
+      short_rows.each do |samples|
+        it "keeps the drawing code intact after a short row of #{samples}" do
+          source = "/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+                   "{currentfile s readhexstring pop} image\n#{samples}\n" \
+                   "0 0 moveto 10 10 lineto stroke\n"
+          program = ps.parse(source, engine: engine)
+          data = program.body.grep(ps::Model::Program::InlineData)
+          expect(data.map(&:bytes)).to eq([samples])
+          expect(ps.serialize(program)).to include(
+            "image\n#{samples}\n0\n0\nmoveto\n10\n10\nlineto\nstroke\n",
+          )
         end
       end
 

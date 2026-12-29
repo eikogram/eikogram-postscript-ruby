@@ -24,6 +24,7 @@ module Eikogram
           @line = 1
           @column = 1
           @tokens = []
+          @inline_image = InlineImage.new(@tokens)
           @state = :top
         end
 
@@ -370,18 +371,14 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          if @saw_currentfile && @composite_depth.zero? && DATA_READERS.include?(bytes)
-            scan_inline_data
-          end
+          return unless @composite_depth.zero? && type == :operator
+
+          extent = @inline_image.extent_at(@tokens.length)
+          scan_inline_data(extent) if extent && @saw_currentfile
         end
 
-        DATA_READERS = %w[image imagemask colorimage readstring].freeze
-
-        def scan_inline_data
+        def scan_inline_data(extent)
           return unless whitespace_byte?(peek)
-
-          extent = InlineImage.new(@tokens).extent
-          return unless extent
 
           # Only the operator's delimiter is consumed by the scanner. The
           # very first sample may itself be whitespace, NUL or a percent.
@@ -413,24 +410,34 @@ module Eikogram
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
-        # Count runs of digits, keeping separators and intervening comments
-        # verbatim. A short image can end at showpage, a DSC marker or EOF.
-        HEX_PART = /(?<boundary>%%|(?<!\S)showpage\b)|(?<!\S)%[^\r\n]*|[0-9a-fA-F]+/
-
+        # Count digits in the original bytes, keeping intervening separators
+        # and comments. If a line contains code, leave its numeric operands
+        # with it. A complete payload may end directly against an operator.
         def hex_data_length(size)
           bytes = @source.b
           remaining = size * 2
           cursor = finish = @position
-          while (part = HEX_PART.match(bytes, cursor))
-            cursor = part.end(0)
-            break if part[:boundary]
-            next if part[0].start_with?("%")
+          while (line = /[^\r\n]+/.match(bytes, cursor))
+            cursor = line.end(0)
+            break if line[0].start_with?("%%")
 
-            finish = cursor
-            remaining -= part[0].bytesize
-            return finish + remaining - @position if remaining <= 0
+            samples = line[0].partition(/(?<!\S)%/).first
+            break if code_after_image?(samples, remaining)
+
+            samples.scan(/[0-9a-fA-F]+/) do |digits|
+              finish = line.begin(0) + Regexp.last_match.end(0)
+              remaining -= digits.bytesize
+              return finish + remaining - @position if remaining <= 0
+            end
           end
           finish - @position
+        end
+
+        def code_after_image?(line, remaining)
+          return false unless line.match?(/[g-zG-Z]/)
+
+          prefix = line[/\A\s*\S+/].to_s.partition(/[g-zG-Z]/).first
+          prefix.count("0-9a-fA-F") < remaining
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
