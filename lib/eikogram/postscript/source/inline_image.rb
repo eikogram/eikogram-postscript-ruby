@@ -33,12 +33,33 @@ module Eikogram
         def image_extent(source)
           file = data_file(source)
           return :ascii85 if file == :ascii85
-          return unless ["currentfile", :hex].include?(file)
 
           size = yield
           return unless size
 
-          file == :hex ? [:hex, size] : size
+          return size if file == "currentfile"
+
+          [:hex, size] if hex_reader?(file)
+        end
+
+        def hex_reader?(file)
+          return true if file == :hex
+          return false unless file in ["{", String => name]
+
+          data_file(definition(name)) == :hex
+        end
+
+        # Resolve a single call such as {r} against an earlier /r {...} def.
+        # Walk whole operands so definitions inside other procedures do not
+        # leak out, and stop at the most recent binding.
+        def definition(name)
+          while peek_token
+            next unless operand == "def"
+
+            value = operand
+            return value if token_value(peek_token) == "/#{name}"
+          end
+          nil
         end
 
         def string_length

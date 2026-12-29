@@ -14,6 +14,7 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   }
   suffixes = ["<6162>", "/name", "[1]", "{1}", "<< /x 1 >>", "% comment\n",
               "%%Marker\n"]
+  short_image_tails = { "showpage" => "showpage\n", "EOF" => "" }
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -84,6 +85,22 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "wrapped hex samples with an explicit buffer size" =>
           ["2 1 8 [2 0 0 1 0 0] {currentfile 2 string readhexstring pop} image",
            " aB\t0\nF"],
+        "colon-separated hex samples" =>
+          ["4 2 8 [4 0 0 2 0 0] {currentfile 4 string readhexstring pop} image",
+           "00:00:10:20\n00:00:00:01"],
+        "hyphen-separated hex samples" =>
+          ["4 2 8 [4 0 0 2 0 0] {currentfile 4 string readhexstring pop} image",
+           "0000-1020\n0000-0001"],
+        "a comment between hex rows" =>
+          ["/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+           "{currentfile s readhexstring pop} image",
+           "00001020\n% row two\n00000001"],
+        "exponent-like samples read by a named procedure" =>
+          ["/r {currentfile 4 string readhexstring pop} def " \
+           "4 2 8 [4 0 0 2 0 0] {r} image", "1234e567\n00000000"],
+        "leading zeros read by a named procedure" =>
+          ["/r {currentfile 4 string readhexstring pop} def " \
+           "4 2 8 [4 0 0 2 0 0] {r} image", "00001020\n00000001"],
         "a bound binary row procedure" =>
           ["1 1 8 [1 0 0 -1 0 1] " \
            "{currentfile 1 string readstring pop} bind image", "}"],
@@ -135,6 +152,18 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           output = ps.serialize(program)
           expect(output).to include("\n#{bytes}\n")
           expect(ps.parse(output, engine: engine).body[-2].bytes).to eq(bytes)
+        end
+      end
+
+      short_image_tails.each do |boundary, tail|
+        it "preserves a short hex image before #{boundary}" do
+          source = "/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+                   "{currentfile s readhexstring pop} image\n00001020\n#{tail}"
+          program = ps.parse(source, engine: engine)
+          expect(program.body.last.keyword).to eq("showpage") unless tail.empty?
+          output = ps.serialize(program)
+          expect(output).to include("image\n00001020\nshowpage\n")
+          expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
         end
       end
 

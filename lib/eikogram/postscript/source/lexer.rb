@@ -405,8 +405,7 @@ module Eikogram
             finish = @source.b.index("~>", @position)
             return finish + 2 - @position if finish
           in [:hex, size]
-            length = hex_data_length(size)
-            return length if length
+            return hex_data_length(size)
           in Integer
             return extent if extent <= @source.bytesize - @position
           end
@@ -414,20 +413,24 @@ module Eikogram
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
-        # readhexstring consumes two digits per sample byte, regardless of
-        # line wrapping. Leave the delimiter after the last digit to scan_top.
-        def hex_data_length(size)
-          remaining = size * 2
-          length = 0
-          while (byte = peek(length))
-            length += 1
-            next if whitespace_byte?(byte)
-            return unless byte.chr.match?(/[0-9a-fA-F]/)
+        # Count runs of digits, keeping separators and intervening comments
+        # verbatim. A short image can end at showpage, a DSC marker or EOF.
+        HEX_PART = /(?<boundary>%%|(?<!\S)showpage\b)|(?<!\S)%[^\r\n]*|[0-9a-fA-F]+/
 
-            remaining -= 1
-            return length if remaining.zero?
+        def hex_data_length(size)
+          bytes = @source.b
+          remaining = size * 2
+          cursor = finish = @position
+          while (part = HEX_PART.match(bytes, cursor))
+            cursor = part.end(0)
+            break if part[:boundary]
+            next if part[0].start_with?("%")
+
+            finish = cursor
+            remaining -= part[0].bytesize
+            return finish + remaining - @position if remaining <= 0
           end
-          nil
+          finish - @position
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
