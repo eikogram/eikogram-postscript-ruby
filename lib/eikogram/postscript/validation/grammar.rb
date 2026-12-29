@@ -44,7 +44,7 @@ module Eikogram
           def byte_offset(source, line, column)
             return unless line && column
 
-            source.each_line("\n").take(line - 1).sum(&:bytesize) + column - 1
+            Source::NativeLexer::Lines.new(source.b).offset(line, column)
           end
         end
       end

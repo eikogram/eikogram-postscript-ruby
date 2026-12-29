@@ -3,6 +3,28 @@
 require "spec_helper"
 
 RSpec.describe Eikogram::Postscript do
+  describe ".parse" do
+    it "keeps the operands and operator after a CR-terminated comment" do
+      program = described_class.parse("%comment\r1 2 moveto")
+
+      number = described_class::Model::Literals::Number
+      moveto = described_class::Model::Operators::Path::Moveto
+      expect(program.body.map(&:class)).to eq([number, number, moveto])
+    end
+
+    it "preserves the DSC header and font selection in a CR-only EPS file" do
+      source = "%!PS-Adobe-3.0 EPSF-3.0\r%%BoundingBox: 0 0 10 10\r" \
+               "%%EndComments\r/Helvetica findfont 9 scalefont setfont\r"
+      program = described_class.parse(source)
+
+      expect(program.header.bounding_box).to eq([0, 0, 10, 10])
+      fonts = described_class::FontInventory.call(program)
+      expect(fonts.map(&:name)).to eq(["Helvetica"])
+      expect(described_class.serialize(program).split.join(" "))
+        .to include("/Helvetica findfont 9 scalefont setfont")
+    end
+  end
+
   describe ".level_violations" do
     let(:program) { described_class.parse("0 0 moveto shfill") }
     let(:header_program) do
