@@ -80,6 +80,7 @@ RSpec.describe Eikogram::Postscript::Source::NativeLexer do
       "a hex string with whitespace" => "< 4f\n4B\t00 >",
       "DSC comments inside composites" => "{ %%Page: 1\n 1 } [ %%A\n ]",
       "a DSC comment ending at CR" => "%%A\rB 1\n2",
+      "CR in strings after comments" => "% é\r%%Title: é\r(a\rb\r\nc) show",
       "an empty DSC comment" => "%%\n1",
       "a %% ending the source" => "1 %%",
       "VT and NUL as whitespace" => "1\v2\x003",

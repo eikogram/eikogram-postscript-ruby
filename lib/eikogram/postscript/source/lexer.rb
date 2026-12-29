@@ -102,7 +102,7 @@ module Eikogram
         def advance
           byte = @source.getbyte(@position)
           @position += 1
-          if byte == 10 # \n
+          if byte == 10 || (byte == 13 && peek != 10) # LF, CRLF or lone CR
             @line += 1
             @column = 1
           else
@@ -191,24 +191,14 @@ module Eikogram
           start_pos = @position
           start_line = @line
           start_col = @column
-          # Deviation, deliberate: only LF ends a DSC comment, while the
-          # Guide ends lines at CR, LF and CRLF (guide:
-          # docs/syntax/tokens.adoc, "Whitespace"/"Comments"). It matches
-          # the PARG grammar's dsc_comment rule ("Only LF ends it, as for
-          # comment"), and NativeLexer must produce exactly Lexer's tokens.
-          # Needs the same grammar change first (issue #26).
-          advance until eos? || @source.getbyte(@position) == 10
+          scan_comment_body
           text = @source.byteslice(start_pos, @position - start_pos)
-          @tokens << Model::Token.new(:dsc, text.chomp, line: start_line,
-                                                        column: start_col)
-          @state = :top
+          @tokens << Model::Token.new(:dsc, text, line: start_line,
+                                                  column: start_col)
         end
 
         def scan_comment_body
-          # Deviation, deliberate: only LF ends a comment — see
-          # scan_dsc_body for the Guide citation and the grammar-parity
-          # rationale (issue #26).
-          advance until eos? || @source.getbyte(@position) == 10
+          advance until eos? || peek == 10 || peek == 13
           @state = :top
         end
 

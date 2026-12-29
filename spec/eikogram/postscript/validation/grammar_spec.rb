@@ -21,12 +21,12 @@ RSpec.describe Eikogram::Postscript::Validation::Grammar do
       )
     end
 
-    it "counts byte columns and LF lines for #{source.inspect}" do
-      prefix = "% é\r\n\n(é) \r"
+    it "counts byte columns across CRLF, LF and CR for #{source.inspect}" do
+      prefix = "% é\r\n\n\r(é)  "
       diagnostic = described_class.check(prefix + source, engine: :ruby).first
 
       expect(diagnostic.to_h).to include(offset: prefix.bytesize + offset,
-                                         line: 3, column: column + 6)
+                                         line: 4, column: column + 6)
     end
   end
 
@@ -77,26 +77,26 @@ RSpec.describe Eikogram::Postscript::Validation::Grammar do
       end
 
       it "reports multiline byte positions for #{source.inspect}" do
-        prefix = "% é\r\n\n(é) \r"
+        prefix = "% é\r\n\n\r(é)  "
         diagnostic = described_class.check(prefix + source,
                                            engine: :native).first
 
         expect(diagnostic.to_h).to include(
           code: :syntax, kind: :grammar, severity: :error,
-          offset: prefix.bytesize + offset, line: 3, column: 7 + offset,
+          offset: prefix.bytesize + offset, line: 4, column: 7 + offset,
           rule: "main", message: a_string_matching(/expected/),
           expected: a_collection_including(expected)
         )
       end
     end
 
-    it "maps UTF-8 text offsets to source bytes, LF lines and byte columns" do
-      prefix = "% é\r\n\n(é) \r"
+    it "maps UTF-8 text offsets to source bytes across CRLF, LF and CR" do
+      prefix = "% é\r\n\n\r(é)  "
       source = "#{prefix}<hex"
       diagnostic = described_class.check(source, engine: :native).first
 
       expect(diagnostic.to_h).to include(offset: prefix.bytesize + 1,
-                                         line: 3, column: 8)
+                                         line: 4, column: 8)
       expect(source.b.byteslice(diagnostic.offset, 1)).to eq("h")
     end
 

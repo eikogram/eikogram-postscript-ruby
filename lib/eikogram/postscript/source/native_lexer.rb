@@ -157,6 +157,9 @@ module Eikogram
               @text = latin1.encode(Encoding::UTF_8)
               @widened = widened_offsets(bytes)
             end
+            # The grammar ends comments at LF. Translate CR byte for byte
+            # so captures still index the original source, including strings.
+            @text.tr!("\r", "\n")
           end
 
           # The source byte offset of +text+ byte offset +offset+.
@@ -192,12 +195,18 @@ module Eikogram
           end
         end
 
-        # Lexer's positions: lines end at LF; columns count bytes from 1.
+        # CR, LF and CRLF end lines. Columns count bytes from 1.
         class Lines
           def initialize(bytes)
             @newlines = []
-            index = -1
-            @newlines << index while (index = bytes.index("\n", index + 1))
+            bytes.scan(/\r\n?|\n/) do
+              @newlines << (Regexp.last_match.end(0) - 1)
+            end
+          end
+
+          def offset(line, column)
+            start = line == 1 ? 0 : @newlines.fetch(line - 2) + 1
+            start + column - 1
           end
 
           def position(offset)
