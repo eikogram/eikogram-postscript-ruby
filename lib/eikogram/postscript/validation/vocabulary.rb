@@ -32,8 +32,8 @@ module Eikogram
           def children(node)
             case node
             when Model::Literals::Procedure then node.body
-            when Model::Literals::ArrayLiteral then node.elements
-            when Model::Literals::Dictionary then node.entries.to_a.flatten(1)
+            when Model::Literals::ArrayLiteral, Model::Literals::Dictionary
+              node.elements
             else []
             end
           end
