@@ -63,6 +63,14 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "userdict /w 9 sqrt cvi put",
     "/d << /w 3 >> def d begin",
   ]
+  executed_writes = [
+    "{ /w 3 def } exec",
+    "1 { /w 3 def } repeat",
+    "3 1 3 { /w exch def } for",
+    "[3] { /w exch def } forall",
+    "{ /w 3 def exit } loop",
+    "{ /w 3 def } stopped pop",
+  ]
   hex_sources = {
     "an image procedure" => "/go { 3 #{image_args} } def go",
     "a wrapped reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] {r} image",
@@ -70,6 +78,8 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "a product" => "1 3 mul #{image_args}",
     "a difference" => "4 1 sub #{image_args}",
     "a named width" => "/w 3 def w 2 8 [3 0 0 2 0 0] #{reader_proc} image",
+    "a computed width" => "/w 9 sqrt cvi def w #{image_args}",
+    "an inline width expression" => "6 2 div cvi #{image_args}",
     "a read-only conditional" => "/w 3 def 1 1 eq { 0 pop } if w #{image_args}",
     "a computed height" => "3 1 1 add 8 [3 0 0 2 0 0] #{reader_proc} image",
     "a loaded reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] " \
@@ -252,6 +262,45 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
             .to eq(%w[moveto lineto stroke showpage])
         end
+      end
+
+      executed_writes.each do |write|
+        it "keeps drawing commands after a width set by #{write}" do
+          source = "/w 300 def /s 3 string def #{write} #{named_image}\n" \
+                   "00ff00\n00ff00\n0 0 moveto 10 10 lineto stroke\nshowpage\n"
+          body = ps.parse(source, engine: engine).body
+          expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+            .to eq(%w[moveto lineto stroke showpage])
+          expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+            .to eq(["00ff00\n00ff00"])
+        end
+      end
+
+      it "keeps code out of an incomplete set of unknown-width hex rows" do
+        source = "/s 3 string def /w 9 sqrt cvi def #{named_image}\n" \
+                 "00ff00\n0 0 moveto 10 10 lineto stroke\nshowpage\n"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+          .to eq(%w[moveto lineto stroke showpage])
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+      end
+
+      it "requires equal row lengths before inferring an unknown width" do
+        source = "/s 3 string def /w 9 sqrt cvi def #{named_image}\n" \
+                 "00ff00\n1234\npop showpage"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(body[-3].value).to eq(1234)
+      end
+
+      it "round-trips only the declared number of unknown-width hex rows" do
+        rows = "00ff00\r\n5E9999"
+        source = "/s 3 string def /w 9 sqrt cvi def #{named_image}\r\n" \
+                 "#{rows}\r\n123456\npop showpage"
+        program = ps.parse(source, engine: engine)
+        reparsed = ps.parse(ps.serialize(program), engine: engine)
+        expect(reparsed.body[-4].bytes).to eq(rows)
+        expect(reparsed.body[-3].value).to eq(123456)
       end
 
       it "keeps drawing commands after a binary image with a redefined width" do

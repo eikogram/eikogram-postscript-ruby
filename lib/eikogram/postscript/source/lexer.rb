@@ -382,7 +382,7 @@ module Eikogram
         DATA_READERS = %w[image imagemask colorimage readstring].freeze
 
         def scan_inline_data(reader)
-          extent = reader.extent
+          extent = reader.extent { |height| infer_hex_bytes(height) }
           return unless extent
 
           # Only the operator's delimiter is consumed by the scanner. The
@@ -410,6 +410,25 @@ module Eikogram
           end
 
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
+        end
+
+        # With a dynamic width, only accept a complete set of equally sized
+        # hex lines. Look ahead without consuming any code on a mismatch.
+        def infer_hex_bytes(height)
+          return unless height.is_a?(Integer) && height.positive?
+
+          offset = 0
+          digits = nil
+          height.times do
+            offset += 1 while whitespace_byte?(peek(offset))
+            start = offset
+            offset += 1 while hex_digit_byte?(peek(offset))
+            digits ||= offset - start
+            return unless digits.positive? && digits.even?
+            return unless offset - start == digits
+            return unless [nil, 10, 13].include?(peek(offset))
+          end
+          height * (digits / 2)
         end
 
         # readhexstring skips all non-hex bytes. Keep them in the source span.

@@ -13,7 +13,9 @@ module Eikogram
         # matter when it is invoked or selected by a conditional.
         class Bindings
           SCOPES = %w[begin end save restore].freeze
-          MUTATIONS = (SCOPES + %w[def store put undef if ifelse]).freeze
+          EXECUTORS = %w[exec repeat for forall loop stopped].freeze
+          MUTATIONS = (SCOPES + EXECUTORS +
+            %w[def store put undef if ifelse]).freeze
 
           def initialize
             # Boolean names can be redefined. An unknown write must also
@@ -52,11 +54,21 @@ module Eikogram
           def update(word, procedure, cursor)
             case word
             when *SCOPES then scope(word, cursor)
-            when "undef" then invalidate
-            when "def", "store", "put" then write(cursor, word)
+            when "def", "store", "put", "undef" then write(cursor, word)
             when "if", "ifelse" then conditional(cursor, word)
+            when *EXECUTORS then execute(cursor, word)
             else apply_setter(procedure, cursor)
             end
+          end
+
+          # Only exec supplies the caller's operands exactly once. A loop
+          # may skip its body or supply different operands on each pass.
+          def execute(cursor, word)
+            procedure = cursor.procedure_operand
+            return invalidate unless procedure
+            return apply_setter(procedure, cursor) if word == "exec"
+
+            invalidate if may_write?(procedure)
           end
 
           def conditional(cursor, word)
@@ -81,6 +93,8 @@ module Eikogram
           end
 
           def write(cursor, word)
+            return invalidate if word == "undef"
+
             pair = cursor.binding_pair
             return invalidate unless pair
 
@@ -149,7 +163,7 @@ module Eikogram
           @bindings = bindings
         end
 
-        def extent
+        def extent(&infer_hex_bytes)
           @operator = image_operator
           return string_length if @operator == "readstring"
           return unless %w[image imagemask colorimage].include?(@operator)
@@ -161,7 +175,9 @@ module Eikogram
           return dictionary_extent(source) if dictionary?(source)
           return planar_extent(source, components) if @planar
 
-          image_extent(source) { positional_extent(components) }
+          image_extent(source, infer_hex_bytes) do |infer|
+            positional_extent(components, infer)
+          end
         end
 
         # A literal dictionary can shadow a previously known dimension.
@@ -183,13 +199,18 @@ module Eikogram
           target if %w[userdict currentdict].include?(target)
         end
 
+        def procedure_operand
+          body = operand
+          body if body in ["{", *]
+        end
+
         # Only literal procedures give us a reliable position for the test.
         # A computed test leaves both branches possible.
         def conditional_operands(word)
-          branches = Array.new(word == "ifelse" ? 2 : 1) { operand }.reverse
-          return unless branches.all? { |body| body in ["{", *] }
+          branches = Array.new(word == "ifelse" ? 2 : 1) { procedure_operand }
+          return unless branches.all?
 
-          [@bindings[operand], *branches]
+          [@bindings[operand], *branches.reverse]
         end
 
         # Only trust the key once the entire value has been consumed. In
@@ -299,11 +320,15 @@ module Eikogram
           end
         end
 
-        def positional_extent(components)
+        def positional_extent(components, infer_hex_bytes = nil)
           operand # image matrix
           bits = dimension
           height = dimension
           width = dimension
+          if width.nil? || width == :unknown
+            return infer_hex_bytes&.call(height)
+          end
+
           byte_count(width, height, bits, components)
         end
 
@@ -316,12 +341,12 @@ module Eikogram
           end
         end
 
-        def image_extent(source)
+        def image_extent(source, infer_hex_bytes = nil)
           case data_file(source)
           when :ascii85 then :ascii85
           when "currentfile" then yield
           when :hex
-            count = yield
+            count = yield(infer_hex_bytes)
             HexData.new(count) if count
           end
         end
