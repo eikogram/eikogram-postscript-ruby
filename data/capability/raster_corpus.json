@@ -762,6 +762,13 @@
           "status": "full"
         },
         {
+          "count": 1,
+          "keyword": "dtransform",
+          "reason": "Applied to the current transformation matrix.",
+          "source": "lib/postsvg/visitors/ps_visitor/transformations.rb",
+          "status": "full"
+        },
+        {
           "count": 4,
           "keyword": "dup",
           "reason": "Evaluated on the visitor's operand stack.",
@@ -1179,7 +1186,7 @@
       "totals": {
         "approximate": 12,
         "dropped": 68,
-        "full": 149,
+        "full": 150,
         "unknown": 0
       }
     },
@@ -2654,7 +2661,7 @@
   "totals": {
     "approximate": 224,
     "dropped": 95,
-    "full": 1129,
+    "full": 1130,
     "unknown": 0
   }
 }
