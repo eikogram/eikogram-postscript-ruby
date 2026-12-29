@@ -94,6 +94,22 @@ RSpec.describe "postscript round-trip property" do
     end
   end
 
+  {
+    "]" => "mark 1 2 counttomark ] pop",
+    ">>" => "1 >> 2",
+    "}" => "}",
+  }.each do |closer, source|
+    it "preserves a stray #{closer} as an operator in source order" do
+      program = Eikogram::Postscript.parse(source)
+      words = source.split
+      operator = program.body.fetch(words.index(closer))
+      expect(operator).to be_a(Eikogram::Postscript::Model::UnknownOperator)
+      expect(operator.keyword).to eq(closer)
+      serialized = Eikogram::Postscript.serialize(program)
+      expect(serialized).to include(words.join("\n"))
+    end
+  end
+
   it "preserves BoundingBox across round-trip" do
     src = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 150\nshowpage\n"
     program = Eikogram::Postscript.parse(src)
