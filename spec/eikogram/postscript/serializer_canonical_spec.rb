@@ -62,6 +62,20 @@ RSpec.describe Eikogram::Postscript::Serializer do
     end
   end
 
+  [
+    "/café % note\n%%Title: café\n",
+    "%%Title: café\n/café\n",
+    "%%DocumentFonts: café\n/café\n",
+  ].each do |source|
+    it "preserves name and DSC bytes for #{source.inspect}" do
+      output = serialize(Eikogram::Postscript.parse(source))
+      expect(output.encoding).to eq(Encoding::BINARY)
+      expect(output).to include("/café\n".b, source.lines.grep(/^%%/).first.b)
+      expect(output).to eq(serialize(Eikogram::Postscript.parse(source.b)))
+      expect(serialize(Eikogram::Postscript.parse(output))).to eq(output)
+    end
+  end
+
   it "returns binary output even with a UTF-8 header" do
     output = described_class.call(Eikogram::Postscript.parse(""),
                                   creator: "Café")
