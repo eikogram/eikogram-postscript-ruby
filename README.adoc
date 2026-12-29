@@ -43,6 +43,9 @@ ps_text = Eikogram::Postscript::Serializer.call(program)
 puts ps_text
 ----
 
+`program.font_resources` lists each font, CIDFont and CMap by name and category.
+Only literally written operands are reported; computed operands are not resolved (no stack emulation).
+
 === Inline image data
 
 Both lexers preserve bytes read from `currentfile` as an `:inline_data`

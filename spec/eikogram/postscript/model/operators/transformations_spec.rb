@@ -5,6 +5,41 @@ require "spec_helper"
 RSpec.describe Eikogram::Postscript::Model::Operators::Transformations do
   let(:stack) { Eikogram::Postscript::Source::OperandStack.new }
 
+  matrices = ["", " [1 0 0 1 5 7]"]
+  %w[transform itransform dtransform idtransform].each do |keyword|
+    describe keyword do
+      let(:operator_class) { described_class.const_get(keyword.capitalize) }
+
+      it "consumes two coordinates and a computed matrix and returns a pair" do
+        matrix = Eikogram::Postscript::Model::Computed.new(
+          operator_keyword: "matrix",
+        )
+        stack << 42 << 1 << 2 << matrix
+        op = operator_class.from_operands(stack)
+        expect(op.operand_values).to eq([1, 2, matrix])
+        expect(stack.to_a).to eq([42])
+        expect(op.class.produces).to eq(2)
+      end
+
+      matrices.each do |matrix|
+        it "preserves 1 2#{matrix} #{keyword} in the body, report and output" do
+          program = Eikogram::Postscript.parse("1 2#{matrix} #{keyword}")
+          op = program.body.last
+          expect(op).to be_a(operator_class)
+          expect(op).to have_attributes(x: 1, y: 2)
+          expect(op.matrix).to equal(matrix.empty? ? nil : program.body[2])
+          expect(program.unknown_operators).to be_empty
+          report = Eikogram::Postscript::Capability::Report.call(
+            program, target: "svg"
+          )
+          expect(report.entries.map(&:keyword)).to eq([keyword])
+          output = Eikogram::Postscript.serialize(program)
+          expect(output.lines).to include("#{keyword}\n")
+        end
+      end
+    end
+  end
+
   describe "::Translate" do
     it "pops ty then tx" do
       stack.push(10)

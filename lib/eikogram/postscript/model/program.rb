@@ -8,6 +8,8 @@ module Eikogram
       # literal (Number/Name/String/Array/Procedure/Dictionary) or an
       # Operator instance, with DSC markers and inline data in source order.
       class Program
+        include LiteralFontOperands
+
         attr_reader :header, :body, :dsc_comments
 
         def initialize(header: Header.new, body: [], dsc_comments: [],
@@ -61,19 +63,33 @@ module Eikogram
           end
         end
 
+        FontResource = Struct.new(:name, :category, keyword_init: true)
+
+        # Each statically named resource appears once per category, in order
+        # of first use or definition. Procedure bodies are inspected as stored.
+        # Only literally written operands are reported; computed operands are
+        # not resolved (no stack emulation).
+        # A name or string must precede its operator in the same sequence,
+        # separated only by that operator's other literal operands. Descendants
+        # must be a literal array consisting entirely of names or strings.
+        def font_resources
+          resources = []
+          each_font_reference do |name, category|
+            next unless name
+
+            resources << FontResource.new(
+              name: name.dup.freeze, category: category.dup.freeze,
+            ).freeze
+          end
+          resources.uniq.freeze
+        end
+
         # Counts stored unknown-operator nodes, including literal containers.
         # Procedure calls do not count their referenced body again.
         def unknown_operators
           counts = Hash.new(0)
-          pending = body.dup
-          until pending.empty?
-            node = pending.pop
-            case node
-            when UnknownOperator
-              counts[node.keyword] += 1
-            else
-              pending.concat(unknown_operator_children(node))
-            end
+          each_stored_node do |node|
+            counts[node.keyword] += 1 if node.is_a?(UnknownOperator)
           end
           counts
         end
@@ -93,7 +109,21 @@ module Eikogram
           counts
         end
 
-        def unknown_operator_children(node)
+        def each_stored_node
+          pending = [[body, 0]]
+          until pending.empty?
+            siblings, index = pending.pop
+            next if index == siblings.length
+
+            node = siblings[index]
+            yield node, siblings, index
+            pending << [siblings, index + 1]
+            children = stored_children(node)
+            pending << [children, 0] unless children.empty?
+          end
+        end
+
+        def stored_children(node)
           case node
           when Literals::Procedure then node.body
           when Literals::ArrayLiteral then node.elements
@@ -101,7 +131,55 @@ module Eikogram
           else []
           end
         end
-        private :unknown_operator_children
+
+        def each_font_reference(&block)
+          each_stored_node do |node, nodes, index|
+            case node
+            when Operators::Font::Findfont, Operators::Font::Selectfont,
+                 Operators::Font::Definefont
+              next unless direct_reference?(node, nodes, index)
+
+              yield literal_name(node.name), "Font"
+            when Operators::Font::Findresource, Operators::Font::Defineresource
+              named_resource(node, nodes, index, &block)
+            when Operators::Font::Composefont
+              composite_operands(node, nodes, index, &block)
+            end
+          end
+        end
+
+        def named_resource(node, nodes, index)
+          return unless direct_reference?(node, nodes, index)
+
+          category = literal_name(node.category)
+          return unless %w[Font CIDFont CMap].include?(category)
+
+          yield literal_name(node.name), category
+        end
+
+        def composite_operands(node, nodes, index, &block)
+          return unless adjacent?(nodes, index, node.cid_fonts)
+
+          children = descendant_names(node.cid_fonts)
+          return unless children
+
+          composite_names(node, nodes, index - 1, &block)
+          children.each { |name| yield name, "CIDFont" }
+        end
+
+        def composite_names(node, nodes, index)
+          return unless adjacent?(nodes, index, node.cmap)
+
+          cmap = literal_name(node.cmap)
+          return unless cmap
+
+          if adjacent?(nodes, index - 1, node.name)
+            yield literal_name(node.name), "Font"
+          end
+          yield cmap, "CMap"
+        end
+        private :each_stored_node, :stored_children, :each_font_reference,
+                :named_resource, :composite_operands, :composite_names
 
         # Body DSC markers retain their source spelling, including spacing.
         class DSCMarker

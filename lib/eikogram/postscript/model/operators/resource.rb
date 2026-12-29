@@ -23,6 +23,9 @@ module Eikogram
 
           class Findresource < KeyedResource
             register_as "findresource", consumes: 2, produces: 1
+            alias name key
+
+            def operand_values = [key, category]
           end
 
           class Undefineresource < KeyedResource
@@ -45,6 +48,10 @@ module Eikogram
               @category = category
               freeze
             end
+
+            alias name key
+
+            def operand_values = [key, instance, category]
 
             def self.from_operands(stack)
               category = stack.pop

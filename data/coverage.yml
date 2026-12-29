@@ -55,18 +55,18 @@
       unknown: 35
 0.2.5:
   total: 313
-  modeled: 166
-  unknown: 147
+  modeled: 168
+  unknown: 145
   levels:
     level_1:
       total: 161
-      modeled: 118
-      unknown: 43
+      modeled: 119
+      unknown: 42
     level_2:
       total: 113
       modeled: 44
       unknown: 69
     level_3:
       total: 39
-      modeled: 4
-      unknown: 35
+      modeled: 5
+      unknown: 34
