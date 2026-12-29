@@ -7,7 +7,44 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     Eikogram::Postscript::Source.parse(src)
   end
 
+  let(:ps) { Eikogram::Postscript }
+
+  scopes = {
+    "userdict" => ["userdict begin", "end", ""],
+    "a dictionary opened with dup def begin" =>
+      ["/P 9 dict dup def begin", "end P begin", "end"],
+    "a dictionary reopened by a helper" =>
+      ["/F 20 dict def F begin", "end /B {F begin} def B", "end"],
+  }
+
   %i[ruby native].each do |engine|
+    context "with the #{engine} lexer" do
+      before do
+        skip "parsanol native engine unavailable" if engine == :native &&
+          !ps::Source::NativeEngine.available?
+      end
+
+      it "retains ordinary procedures defined in userdict" do
+        source = "userdict begin /foo {newpath} def end foo"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.last).to be_a(ps::Model::InvokeProcedure)
+        expect(program.body.last.name).to eq("foo")
+      end
+
+      scopes.each do |name, (open, reopen, close)|
+        it "resolves rectfill defined in #{name}", :aggregate_failures do
+          source = "#{open} /rectfill {newpath pop pop pop pop} def " \
+                   "#{reopen} 0 0 1 1 rectfill #{close} showpage\n"
+          program = ps.parse(source, engine: engine)
+          calls = program.body.grep(ps::Model::InvokeProcedure)
+          expect(calls.map(&:name)).to include("rectfill")
+          expect(ps::Validation::Levels.violations(program, level: 1)).to be_empty
+          report = ps::Capability::Report.call(program, target: :svg)
+          expect(report.entries.map(&:keyword)).not_to include("rectfill")
+        end
+      end
+    end
+
     it "rejects a stray closing procedure delimiter with the #{engine} lexer" do
       skip "parsanol native engine unavailable" if engine == :native &&
         !Eikogram::Postscript::Source::NativeEngine.available?

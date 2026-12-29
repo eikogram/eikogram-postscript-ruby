@@ -15,8 +15,9 @@ module Eikogram
         Scope = Struct.new(:bindings, :duplicate_index)
         private_constant :Scope
 
-        def initialize(tokens)
+        def initialize(tokens, &on_scope)
           @tokens = tokens
+          @on_scope = on_scope
           @dictionaries = [Scope.new({})]
           @literal_bindings = {}.compare_by_identity
           @locals = {}
@@ -51,16 +52,22 @@ module Eikogram
 
         def change_scope(word)
           if word == "begin"
-            value = operand
-            duplicate = value == "dup"
-            value = operand if duplicate
-            dictionary = dictionary_bindings(value)
-            @dictionaries << Scope.new(dictionary, duplicate && @index)
+            open_scope
           elsif @dictionaries.size > 1
             @closed_scope = @dictionaries.pop
             @duplicate_at = @closed_scope.duplicate_index && @index
+            @on_scope&.call(nil)
           end
           nil
+        end
+
+        def open_scope
+          value = operand
+          duplicate = value == "dup"
+          value = operand if duplicate
+          dictionary = dictionary_bindings(value)
+          @dictionaries << Scope.new(dictionary, duplicate && @index)
+          @on_scope&.call(dictionary)
         end
 
         # Keep a literal dictionary's entries intact for /name load image.
@@ -72,6 +79,8 @@ module Eikogram
         end
 
         def dictionary_value(value)
+          return @dictionaries.first.bindings if value == "userdict"
+
           if value == "dict"
             operand # capacity
             return {}
@@ -88,26 +97,52 @@ module Eikogram
           fallback
         end
 
+        # In /P n dict dup def begin the following begin uses the same
+        # dictionary as a later P begin.
         def define_operand(end_index)
-          record_definition(current_dictionary, definition_value(operand))
+          value = operand
+          duplicate = value == "dup"
+          value = definition_value(duplicate ? operand : value)
+          record_definition(current_dictionary, value)
+          @duplicate_definition = duplicate && value
           @after_definition = end_index
           @before_definition = @index
           nil
         end
 
-        # A drawing procedure reads at the call site, even if it restores
-        # graphics state or draws more afterwards. Nested procedures are
-        # single operands, so their readers stay dormant.
-        def procedure_extent(body)
+        # Follow executable names only. A nested literal procedure stays an
+        # operand until called. Bound the total expansions, including cycles
+        # and repeated calls, independently for each top-level invocation.
+        def each_instruction(body, budget = AstBuilder::MAX_PROC_DEPTH, &block)
+          budget -= 1
           body.drop(1).each do |item|
+            target = item.is_a?(String) && resolve(item)
+            if target in ["{", *]
+              return 0 if budget.zero?
+
+              budget = each_instruction(target, budget, &block)
+              return 0 if budget.zero?
+            else
+              yield item
+            end
+          end
+          budget
+        end
+
+        # A drawing procedure reads at its call site. Continue tracking
+        # dictionary changes after the image, e.g. /draw { F begin a end }.
+        def procedure_extent(body)
+          result = nil
+          each_instruction(body) do |item|
             case item
-            when *READERS then return extent(item)
+            when *READERS then result ||= extent(item)
+            when "begin", "end" then change_scope(item)
             when "def" then record_definition(@locals)
             when "gsave", "grestore" then next
             else @operands << item
             end
           end
-          nil
+          result
         end
 
         def extent(operator)
@@ -133,14 +168,7 @@ module Eikogram
 
           return size if file == "currentfile"
 
-          [:hex, size] if hex_reader?(file)
-        end
-
-        def hex_reader?(file)
-          return true if file == :hex
-          return false unless file in ["{", String => name]
-
-          data_file(resolve(name)) == :hex
+          [:hex, size] if file == :hex
         end
 
         def resolve(value)
@@ -169,7 +197,7 @@ module Eikogram
         def data_source
           return operand if @planes == 1
 
-          :hex if @planes.times.all? { hex_reader?(data_file(operand)) }
+          :hex if @planes.times.all? { data_file(operand) == :hex }
         end
 
         def string_length
@@ -197,24 +225,62 @@ module Eikogram
 
         def positional_extent(components)
           operand # image matrix
-          bits = operand
-          height = operand
-          width = operand
+          bits = dimension
+          height = dimension
+          width = dimension
           byte_count(width, height, bits, components)
+        end
+
+        # Fold only literal integer expressions in image dimensions. The AST
+        # still contains the original operands and arithmetic operators.
+        def dimension(depth = 0)
+          return if depth >= AstBuilder::MAX_PROC_DEPTH
+
+          value = resolve(operand)
+          return value unless %w[add sub mul idiv].include?(value)
+
+          right = dimension(depth + 1)
+          left = dimension(depth + 1)
+          return unless left.is_a?(Integer) && right.is_a?(Integer)
+
+          calculate(value, left, right)
+        end
+
+        def calculate(operator, left, right)
+          case operator
+          when "add" then left + right
+          when "sub" then left - right
+          when "mul" then left * right
+          when "idiv" then left.quo(right).to_i unless right.zero?
+          end
         end
 
         # Match the file and buffer consumed by the reader. The read has
         # already happened by the time the procedure handles its boolean.
         def data_file(source)
-          case source
-          in ["{", _, _, "readstring", *] |
-             ["{", _, _, "string", "readstring", *]
-            source[1] unless source[2] == "pop"
-          in ["{", "currentfile", _, "readhexstring", *] |
-             ["{", "currentfile", _, "string", "readhexstring", *]
-            :hex unless source[2] == "pop"
+          return source unless source in ["{", *]
+
+          words = []
+          each_instruction(source) do |item|
+            words << item
+            break if words.length == 4
+            break if %w[readstring readhexstring].include?(item)
+          end
+          reader = words.pop
+          file = reader_file(words)
+          return file if reader == "readstring"
+
+          :hex if reader == "readhexstring" && file == "currentfile"
+        end
+
+        def reader_file(words)
+          case words
+          in [buffer, file, "exch"]
+            resolve(file) unless buffer == "pop"
+          in [_, _] | [_, _, "string"]
+            resolve(words[0]) unless words[1] == "pop"
           else
-            source
+            nil
           end
         end
 
@@ -281,6 +347,7 @@ module Eikogram
           # bindings. Continue below the operands used by the previous def.
           if depth.zero? && peek_token && @index == @after_definition
             @index = @before_definition
+            return @duplicate_definition if @duplicate_definition
           end
 
           token = operand_token

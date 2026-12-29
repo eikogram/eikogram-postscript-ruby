@@ -25,9 +25,10 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
-          @inline_image = InlineImage.new(tokens)
-          @dict_stack = [{}] # global dictionary
+          @inline_image = InlineImage.new(tokens) { |scope| change_scope(scope) }
+          @dict_stack = [{}] # userdict
           @dictionary_bindings = {}.compare_by_identity
+          @dictionary_bindings[@inline_image.current_dictionary] = @dict_stack.first
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -56,20 +57,20 @@ module Eikogram
             token = tokens[i]
             break if terminators.include?(token&.type)
 
-            reader = token.type == :operator && reader_extent_at(i)
             i += consume_token(token, collected)
-            @delimited_readers[@body.last] = true if reader
+            record_reader_boundary(i) if token.type == :operator
           end
           collected
         end
 
-        # Track dictionary changes before resolving the operator. Readers
-        # followed by a delimiter or EOF must keep that boundary on output.
-        def reader_extent_at(index)
+        # Resolve a call in the caller's scope before applying any dictionary
+        # changes it makes. Readers ending at a delimiter must keep it on output.
+        def record_reader_boundary(index)
           return unless recursion_depth.zero?
-          return if tokens[index + 1]&.type == :inline_data
+          return unless @inline_image.extent_at(index)
+          return if tokens[index]&.type == :inline_data
 
-          @inline_image.extent_at(index + 1)
+          @delimited_readers[@body.last] = true
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
@@ -294,23 +295,26 @@ module Eikogram
           1
         end
 
-        # Resolve calls against the same active dictionaries as the lexer.
+        # Nested builders see literal bodies, not calls into those bodies.
+        # At top level InlineImage reports both direct and indirect begin/end.
         def apply_side_effects(operator)
           case operator
           when Model::Operators::Dictionary::Begin
-            @dict_stack << dictionary_bindings
+            @dict_stack << {} unless recursion_depth.zero?
           when Model::Operators::Dictionary::End
-            @dict_stack.pop if @dict_stack.size > 1
+            change_scope(nil) unless recursion_depth.zero?
           when Model::Operators::Dictionary::Def
             @dict_stack.last[operator.key.to_s.delete_prefix("/")] =
               operator.value
           end
         end
 
-        def dictionary_bindings
-          return {} unless recursion_depth.zero?
-
-          @dictionary_bindings[@inline_image.current_dictionary] ||= {}
+        def change_scope(dictionary)
+          if dictionary
+            @dict_stack << (@dictionary_bindings[dictionary] ||= {})
+          elsif @dict_stack.size > 1
+            @dict_stack.pop
+          end
         end
 
         def lookup_user_definition(name)

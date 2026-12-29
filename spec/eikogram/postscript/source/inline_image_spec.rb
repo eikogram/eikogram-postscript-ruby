@@ -214,6 +214,22 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       {
+        "a drawing procedure defined in userdict" =>
+          "userdict begin /s 4 string def " \
+          "/draw {4 2 #{hex_image}} def end draw",
+        "a second drawing procedure" =>
+          "/a {4 2 #{hex_image}} def /b {gsave a grestore} def b",
+        "a computed height" =>
+          "4 1 1 add #{hex_image}",
+        "integer expressions for width and height" =>
+          "2 2 mul 9 1 sub 4 idiv #{hex_image}",
+        "a named currentfile" =>
+          "/f currentfile def 4 2 8 [4 0 0 2 0 0] " \
+          "{f s readhexstring pop} image",
+        "a reader taking its buffer from the stack" =>
+          "/rp 4 string def " \
+          "/readstring2 {currentfile exch readhexstring pop} bind def " \
+          "4 2 8 [4 0 0 2 0 0] {rp readstring2} image",
         "a graphics state wrapper" =>
           "/d { gsave 4 2 #{hex_image} grestore } def d",
         "dimensions assigned by exch def" =>
@@ -246,6 +262,25 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         data = program.body.grep(ps::Model::Program::InlineData)
         expect(data.map(&:bytes)).to eq(["1234e567", "00001020 00000001"])
         expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "keeps recursive calls from reaching a later reader in the body" do
+        source = "/a { b #{hex_reader} } def /b { a } def a\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "restores the caller's scope after a wrapped image" do
+        source = "/draw {newpath} def /P 9 dict dup def begin " \
+                 "/draw { #{hex_reader} } def end " \
+                 "/B { P begin } def /paint { B draw end } def " \
+                 "paint\n1234e567\n00000000\ndraw 0 0 moveto showpage\n"
+        program = ps.parse(source, engine: engine)
+        data = program.body.grep(ps::Model::Program::InlineData)
+        expect(data.map(&:bytes)).to eq(["1234e567\n00000000"])
+        expect(program.body[-5].procedure).to equal(program.body[1])
+        expect(ps.serialize(program)).to include("draw\n0\n0\nmoveto\nshowpage")
       end
 
       it "restores the outer procedure after a local binary reader" do
