@@ -71,6 +71,16 @@ RSpec.describe Eikogram::Postscript::Source::Lexer do
     expect(tokens[0].value).to eq("DEADBEEF")
   end
 
+  it "keeps two-byte CID codes in order, including leading zeros" do
+    token = lex("<0001 80FF>").first
+    expect(token.value.encoding).to eq(Encoding::BINARY)
+    expect(token.value).to eq("000180FF")
+
+    literal = Eikogram::Postscript::Model::Literals::HexLiteral.new(token.value)
+    expect(literal.bytes.encoding).to eq(Encoding::BINARY)
+    expect(literal.bytes.unpack("n*")).to eq([1, 0x80FF])
+  end
+
   it "rejects a ')' outside a string literal" do
     expect { lex("1 2\n  ) add") }.to raise_error(
       Eikogram::Postscript::LexError, "unbalanced ')' outside a string literal"
