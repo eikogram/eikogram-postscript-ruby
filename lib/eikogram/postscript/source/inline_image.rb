@@ -24,8 +24,9 @@ module Eikogram
           components = component_count
           return unless components
 
-          source = operand
+          source = reader
           return dictionary_extent(source) if dictionary?(source)
+          return planar_extent(source, components) if @planar
 
           image_extent(source) { positional_extent(components) }
         end
@@ -44,15 +45,67 @@ module Eikogram
           return 1 unless @operator == "colorimage"
 
           count = operand
-          count if [1, 3, 4].include?(count) && operand == "false"
+          return unless [1, 3, 4].include?(count)
+
+          flag = operand
+          @planar = flag == "true"
+          count if @planar || flag == "false"
+        end
+
+        # Each plane is padded to a byte boundary independently.
+        def planar_extent(source, components)
+          return unless data_file(source) == :hex
+
+          (components - 1).times do
+            return unless data_file(reader) == :hex
+          end
+
+          size = positional_extent(1)
+          HexData.new(size * components) if size
+        end
+
+        def reader
+          source = operand
+          return source unless source == "load"
+
+          name = operand
+          definition(name) if name.is_a?(String) && name.start_with?("/")
         end
 
         def positional_extent(components)
           operand # image matrix
-          bits = operand
-          height = operand
-          width = operand
+          bits = dimension
+          height = dimension
+          width = dimension
           byte_count(width, height, bits, components)
+        end
+
+        # Resolve simple integer expressions without executing PostScript.
+        def dimension(depth = 0)
+          return if depth >= AstBuilder::MAX_PROC_DEPTH
+
+          value = operand
+          return value unless value.is_a?(String)
+          return definition("/#{value}") unless value == "add"
+
+          right = dimension(depth + 1)
+          left = dimension(depth + 1)
+          left + right if left.is_a?(Integer) && right.is_a?(Integer)
+        end
+
+        # Walk top-level operands so a def inside a procedure cannot shadow
+        # a binding. Restore the cursor before reading the next image operand.
+        def definition(name)
+          saved_index = @index
+          while peek_token
+            next unless operand == "def"
+
+            value = operand
+            return value if operand == name
+          end
+          nil
+        ensure
+          @index = saved_index
         end
 
         def image_extent(source)

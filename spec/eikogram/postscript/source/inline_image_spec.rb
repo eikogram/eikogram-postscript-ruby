@@ -4,6 +4,10 @@ require "spec_helper"
 
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
+  let(:hex_image) do
+    "/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
+      "{currentfile s readhexstring pop} image"
+  end
 
   literal_sources = {
     "readstring" => "currentfile 2 string readstring(ab)pop",
@@ -16,6 +20,16 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
               "%%Marker\n"]
 
   hex_rows = %w[5e9999 5E9999]
+  reader_proc = "{currentfile s readhexstring pop}"
+  hex_sources = {
+    "a named width" => "/w 3 def w 2 8 [3 0 0 2 0 0] #{reader_proc} image",
+    "a computed height" => "3 1 1 add 8 [3 0 0 2 0 0] #{reader_proc} image",
+    "a loaded reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] " \
+                         "/r load image",
+    "separate color readers" => "1 2 8 [3 0 0 2 0 0] " \
+                                "#{reader_proc} #{reader_proc} " \
+                                "#{reader_proc} true 3 colorimage",
+  }
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -138,10 +152,29 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         end
       end
 
+      it "counts CR-only lines inside hex image data" do
+        source = "#{hex_image}\r00ff00\r00ff00\rshowpage\r"
+        expect(ps.tokenize(source, engine: engine).last)
+          .to have_attributes(value: "showpage", position: [4, 1])
+      end
+
+      hex_sources.each do |description, operands|
+        it "preserves numeric-looking hex rows with #{description}" do
+          source = "/s 3 string def #{operands}\n00ff00\n5e9999\nshowpage"
+          program = ps.parse(source, engine: engine)
+          expect(program.body[-2].bytes).to eq("00ff00\n5e9999")
+          expect(program.body.last.keyword).to eq("showpage")
+        end
+      end
+
+      it "accepts a short hex image at EOF" do
+        program = ps.parse("#{hex_image}\n00ff00\n", engine: engine)
+        expect(program.body.last.bytes).to eq("00ff00\n")
+      end
+
       hex_rows.each do |row|
         it "keeps #{row} as hex image data through serialization" do
-          source = "/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
-                   "{currentfile s readhexstring pop} image\n00ff00\n#{row}\n"
+          source = "#{hex_image}\n00ff00\n#{row}\n"
           program = ps.parse(source, engine: engine)
           expect(program.body.last).to be_a(ps::Model::Program::InlineData)
           expect(program.body.last.bytes).to eq("00ff00\n#{row}")

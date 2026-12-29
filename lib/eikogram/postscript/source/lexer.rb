@@ -393,17 +393,13 @@ module Eikogram
           token = Model::Token.new(:inline_data, data, line: @line, column: @column)
           @on_data&.call(operator_offset, @position, token)
           @tokens << token
-          @position += length
-          @line += data.count("\n")
-          last_lf = data.rindex("\n")
-          @column = last_lf ? length - last_lf : @column + length
+          length.times { advance }
         end
 
         def image_data_length(extent)
           case extent
           when InlineImage::HexData
-            length = hex_data_length(extent.byte_count)
-            return length if length
+            return hex_data_length(extent.byte_count)
           when :ascii85
             finish = @source.b.index("~>", @position)
             return finish + 2 - @position if finish
@@ -425,7 +421,8 @@ module Eikogram
             remaining -= 1
             return offset if remaining.zero?
           end
-          nil
+          # A short read at EOF returns the available data and a false flag.
+          offset
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
