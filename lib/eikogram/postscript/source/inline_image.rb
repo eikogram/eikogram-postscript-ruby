@@ -57,15 +57,13 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        # Creating a filter does not consume any bytes. For a procedure,
-        # require a read from that filter into a buffer or a new string.
+        # Match the file and buffer consumed by readstring. The read has
+        # already happened by the time the procedure handles its boolean.
         def data_file(source)
           case source
-          in ["{", :ascii85, _, "readstring", "pop"] |
-             ["{", :ascii85, _, "string", "readstring", "pop"]
-            :ascii85
-          in ["{", "currentfile", *, "readstring", "pop"]
-            "currentfile"
+          in ["{", _, _, "readstring", *] |
+             ["{", _, _, "string", "readstring", *]
+            source[1] unless source[2] == "pop"
           else
             source
           end

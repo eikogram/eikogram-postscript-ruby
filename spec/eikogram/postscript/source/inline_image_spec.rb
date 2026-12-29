@@ -26,6 +26,12 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           ["1 1 8 [1 0 0 -1 0 1] " \
            "{currentfile /ASCII85Decode filter 1 string readstring pop} image",
            "!!~>"],
+        "an ASCII85 reader that tests the readstring flag" =>
+          ["1 1 8 [1 0 0 -1 0 1] {currentfile /ASCII85Decode filter " \
+           "1 string readstring {} if} image", "!!~>"],
+        "a binary reader that branches on the readstring flag" =>
+          ["/row 1 string def 1 1 8 [1 0 0 -1 0 1] " \
+           "{currentfile row readstring {} {} ifelse} bind image", "}"],
         "a bound ASCII85 procedure that reads into a named buffer" =>
           ["/row 1 string def 1 1 8 [1 0 0 -1 0 1] " \
            "{currentfile /ASCII85Decode filter row readstring pop} bind image",
@@ -110,6 +116,26 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         source = "/other (78>) /ASCIIHexDecode filter def " \
                  "1 1 8 [1 0 0 -1 0 1] {currentfile /ASCII85Decode filter " \
                  "pop other 1 string readstring pop} image\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.last.keyword).to eq("showpage")
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+      end
+
+      it "reports a stray brace after a bound reader discards currentfile" do
+        source = "/other (78>) /ASCIIHexDecode filter def " \
+                 "1 1 8 [1 0 0 -1 0 1] {currentfile pop other 1 string " \
+                 "readstring pop} bind image\n}"
+        expect(ps.tokenize(source, engine: engine).last.type).to eq(:proc_close)
+        expect { ps.parse(source, engine: engine) }
+          .to raise_error(ps::SyntaxError) { |error|
+            expect(error.source_position).to eq([2, 1])
+          }
+      end
+
+      it "keeps code after a read from a file already on the stack" do
+        source = "(78>) /ASCIIHexDecode filter 1 string " \
+                 "1 1 8 [1 0 0 -1 0 1] {currentfile pop readstring pop} " \
+                 "bind image\nshowpage"
         program = ps.parse(source, engine: engine)
         expect(program.body.last.keyword).to eq("showpage")
         expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
