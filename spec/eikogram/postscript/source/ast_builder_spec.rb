@@ -11,6 +11,22 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
 
   scopes = {
     "userdict" => ["userdict begin", "end", ""],
+    "a dictionary guarded by known not" =>
+      ["userdict /P known not {userdict /P 10 dict put} if P begin",
+       "end P begin", "end"],
+    "a dictionary guarded by where" =>
+      ["/P where {pop} {/P 9 dict def} ifelse P begin", "end P begin", "end"],
+    "an existing dictionary protected by prolog guards" =>
+      ["/P 9 dict def P begin",
+       "end userdict /P known not {userdict /P 10 dict put} if " \
+       "/P where {pop} {/P 9 dict def} ifelse P begin", "end"],
+    "a readonly dictionary" =>
+      ["/P 9 dict dup begin", "end readonly def P begin", "end"],
+    "statusdict" => ["statusdict begin", "end statusdict begin", "end"],
+    "an immediately evaluated dictionary" =>
+      ["/P 9 dict def P begin", "end //P begin", "end"],
+    "an externally supplied dictionary" =>
+      ["ExternalProlog begin", "end ExternalProlog begin", "end"],
     "a dictionary saved by put" =>
       ["userdict /P 9 dict dup begin", "end put P begin", "end"],
     "a dictionary saved by exch def" =>
@@ -40,6 +56,29 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
         program = ps.parse(source, engine: engine)
         expect(program.body.last).to be_a(ps::Model::InvokeProcedure)
         expect(program.body.last.name).to eq("foo")
+      end
+
+      it "keeps globaldict procedures distinct from built-in operators" do
+        source = "globaldict begin /rectfill {newpath pop pop pop pop} def " \
+                 "/box {0 0 moveto} def end globaldict begin " \
+                 "0 0 1 1 rectfill box end showpage"
+        program = ps.parse(source, engine: engine)
+        calls = program.body.grep(ps::Model::InvokeProcedure)
+        expect(calls.map(&:name)).to eq(%w[rectfill box])
+        violations = ps::Validation::Levels.violations(program, level: 1)
+        expect(violations.map(&:keyword)).not_to include("rectfill")
+        report = ps::Capability::Report.call(program, target: :svg)
+        expect(report.entries.map(&:keyword)).not_to include("rectfill")
+      end
+
+      it "finds global procedures below userdict after end" do
+        source = "globaldict begin /box {newpath} def end box " \
+                 "/box {closepath} def box"
+        program = ps.parse(source, engine: engine)
+        calls = program.body.grep(ps::Model::InvokeProcedure)
+        expect(calls.map(&:procedure)).to eq(
+          program.body.grep(ps::Model::Literals::Procedure),
+        )
       end
 
       scopes.each do |name, (open, reopen, close)|

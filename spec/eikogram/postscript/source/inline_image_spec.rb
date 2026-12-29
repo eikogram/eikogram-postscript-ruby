@@ -26,6 +26,10 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   draw = "/draw {4 2 8 [4 0 0 2 0 0] " \
          "{currentfile 4 string readhexstring pop} image} def"
   hex_rows = ["1234e567\n00000000", "00001020\n00000001"]
+  hex_filter = "currentfile /ASCIIHexDecode filter"
+  hex_dictionary = "<< /ImageType 1 /Width 4 /Height 2 /BitsPerComponent 8 " \
+                   "/ImageMatrix [4 0 0 2 0 0] /Decode [0 1] " \
+                   "/DataSource #{hex_filter} >> image"
   same_line_tails = {
     "a short exponent-like row before showpage" => ["1234e567", "showpage"],
     "a short zero-padded row before showpage" => ["00001020", "showpage"],
@@ -95,6 +99,17 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       {
+        "a binary image wrapped by a bound image procedure" =>
+          ["/image {gsave image grestore} bind def 4 1 8 [4 0 0 1 0 0] " \
+           "{currentfile 4 string readstring pop} image", "\x00}\n%".b],
+        "a terminated ASCIIHexDecode image" =>
+          ["4 2 8 [4 0 0 2 0 0] #{hex_filter} image", "1234e567\n00000000>"],
+        "a terminated ASCIIHexDecode dictionary" =>
+          [hex_dictionary, "00001020\n00000001\n>"],
+        "a short ASCIIHexDecode stream" =>
+          [hex_dictionary, "0000102>"],
+        "a direct readhexstring with a four-byte buffer" =>
+          ["/s 4 string def currentfile s readhexstring", "1234e567"],
         "a binary payload starting with a string delimiter" =>
           ["currentfile 4 string readstring", "(ab)"],
         "a raw row procedure" =>
@@ -216,6 +231,20 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       {
+        "a filtered image" => "4 2 8 [4 0 0 2 0 0] #{hex_filter} image",
+        "a filtered image dictionary" => hex_dictionary,
+        "a dictionary built with currentdict" =>
+          "8 dict begin /ImageType 1 def /Width 4 def /Height 2 def " \
+          "/BitsPerComponent 8 def /Decode [0 1] def " \
+          "/ImageMatrix [4 0 0 2 0 0] def " \
+          "/DataSource {currentfile s readhexstring pop} def " \
+          "currentdict end image",
+        "an image run by exec" => "{4 2 #{hex_image}} exec",
+        "an image run by repeat" => "1 {4 2 #{hex_image}} repeat",
+        "a direct readhexstring" =>
+          "/s 8 string def currentfile s readhexstring",
+        "a bound image wrapper" =>
+          "/image {gsave image grestore} bind def 4 2 #{hex_image}",
         "an image in an if" => "true {4 2 #{hex_image}} if",
         "an image in the first ifelse branch" =>
           "true {4 2 #{hex_image}} {newpath} ifelse",
@@ -292,6 +321,13 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         program = ps.parse(source, engine: engine)
         expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
         expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "leaves code alone after zero repetitions" do
+        source = "0 {#{hex_reader}} repeat 0 0 moveto showpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(ps.serialize(program)).to include("repeat\n0\n0\nmoveto\n")
       end
 
       it "uses the dimensions supplied for each call" do

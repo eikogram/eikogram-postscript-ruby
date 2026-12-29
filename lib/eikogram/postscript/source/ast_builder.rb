@@ -25,10 +25,9 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
-          @inline_image = InlineImage.new(tokens) { |scope| change_scope(scope) }
-          @dict_stack = [{}] # userdict
+          @dict_stack = []
           @dictionary_bindings = {}.compare_by_identity
-          @dictionary_bindings[@inline_image.current_dictionary] = @dict_stack.first
+          @inline_image = InlineImage.new(tokens) { |scope| change_scope(scope) }
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -312,7 +311,7 @@ module Eikogram
         def change_scope(dictionary)
           if dictionary
             @dict_stack << (@dictionary_bindings[dictionary] ||= {})
-          elsif @dict_stack.size > 1
+          elsif @dict_stack.size > InlineImage::INITIAL_DICTIONARIES.size
             @dict_stack.pop
           end
         end

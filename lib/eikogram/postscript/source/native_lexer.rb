@@ -146,7 +146,8 @@ module Eikogram
 
           def initialize(bytes)
             @inline_data = {}
-            if bytes.include?("currentfile") && bytes.match?(/image|readstring/)
+            if bytes.include?("currentfile") &&
+                bytes.match?(/image|read(?:hex)?string/)
               bytes = mask_data(bytes)
             end
             if bytes.ascii_only?

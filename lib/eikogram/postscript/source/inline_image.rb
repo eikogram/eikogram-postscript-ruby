@@ -9,16 +9,23 @@ module Eikogram
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
-        READERS = %w[image imagemask colorimage readstring].freeze
+        STRING_READERS = %w[readstring readhexstring].freeze
+        READERS = (%w[image imagemask colorimage] + STRING_READERS).freeze
+        CONTROL = %w[if ifelse exec repeat].freeze
         NON_OPERANDS = %i[dsc inline_data].freeze
+        INITIAL_DICTIONARIES = %w[globaldict userdict].freeze
 
         Buffer = Struct.new(:bytesize)
-        private_constant :Buffer
+        BoundReader = Struct.new(:name)
+        private_constant :Buffer, :BoundReader
 
         def initialize(tokens, &on_scope)
           @tokens = tokens
           @on_scope = on_scope
-          @dictionaries = [{}]
+          @named_dictionaries = { "userdict" => {}, "globaldict" => {},
+                                  "statusdict" => {}, "systemdict" => {} }
+          @dictionaries = @named_dictionaries.values_at(*INITIAL_DICTIONARIES)
+          @dictionaries.each { |dictionary| @on_scope&.call(dictionary) }
           @literal_bindings = {}.compare_by_identity
           @operands = []
           @start = 0
@@ -31,7 +38,10 @@ module Eikogram
           collect_literals(end_index - 1) if @start < end_index - 1
           @start = end_index
           @budget = AstBuilder::MAX_PROC_DEPTH
-          instruction(@tokens[end_index - 1].value)
+          value = resolve(@tokens[end_index - 1].value)
+          return procedure_extent(value) if value in ["{", *]
+
+          instruction(value)
         end
 
         # The AST builder keys its procedure bindings by this same identity.
@@ -52,13 +62,9 @@ module Eikogram
           @operands.pop
         end
 
-        def instruction(item)
-          value = resolve(item)
-          if item.is_a?(String) && (value in ["{", *])
-            return procedure_extent(value)
-          end
+        def instruction(value)
           return extent(value) if READERS.include?(value)
-          return conditional_extent(value) if %w[if ifelse].include?(value)
+          return control_extent(value) if CONTROL.include?(value)
 
           track(value)
           nil
@@ -68,7 +74,8 @@ module Eikogram
           case value
           when "begin", "end" then change_scope(value)
           when "def", "store", "put" then assign(value)
-          when "bind", "gsave", "grestore" then nil
+          when "bind" then bind_readers(@operands.last)
+          when "readonly", "gsave", "grestore" then nil
           when "dup", "exch", "pop" then rearrange(value)
           else @operands << result_of(value)
           end
@@ -83,9 +90,12 @@ module Eikogram
         end
 
         def result_of(value)
+          return value unless value.is_a?(String)
+
           case value
           when "string" then Buffer.new(operand)
           when "filter" then filter_file
+          when "known", "where", "not" then condition(value)
           when "add", "sub", "mul", "idiv" then arithmetic(value)
           else dictionary_operand(value)
           end
@@ -96,23 +106,65 @@ module Eikogram
           when "dict"
             operand # capacity
             {}
-          when "userdict" then @dictionaries.first
           when "currentdict" then current_dictionary
           when "get" then lookup_entry
           when "load" then load_name(operand)
-          else value
+          else @named_dictionaries.fetch(value, value)
           end
+        end
+
+        # Only choose a branch when its condition is known.
+        def condition(operator)
+          value = operand
+          case operator
+          when "not"
+            (value == "false").to_s if %w[true false].include?(value)
+          when "known" then known(name_key(value), operand)
+          when "where" then where(name_key(value))
+          end
+        end
+
+        def known(key, value)
+          dictionary = dictionary_bindings(value)
+          dictionary.key?(key).to_s if key && dictionary
+        end
+
+        def where(key)
+          return unless key
+
+          dictionary = defining_dictionary(key)
+          @operands << dictionary if dictionary
+          (!dictionary.nil?).to_s
         end
 
         def change_scope(word)
           if word == "begin"
-            dictionary = dictionary_bindings(operand) || {}
+            dictionary = scope_dictionary
             @dictionaries << dictionary
             @on_scope&.call(dictionary)
-          elsif @dictionaries.size > 1
+          elsif @dictionaries.size > INITIAL_DICTIONARIES.size
             @dictionaries.pop
             @on_scope&.call(nil)
           end
+        end
+
+        def scope_dictionary
+          value = operand
+          # Both tokenizers represent //P as an empty name followed by /P.
+          if @operands.last == "/" && name_key(value)
+            operand
+            value = load_name(value)
+          end
+          # A prolog supplied by the enclosing document can leave a name
+          # unresolved here. Reopening that name reuses its own dictionary.
+          return @named_dictionaries[value] ||= {} if external_name?(value)
+
+          dictionary_bindings(value) || {}
+        end
+
+        def external_name?(value)
+          value.is_a?(String) && !value.start_with?("/") &&
+            !Model::Vocabulary.entry(value)
         end
 
         # Keep a literal dictionary's entries intact for /name load image.
@@ -128,6 +180,7 @@ module Eikogram
         end
 
         def resolve(value)
+          return value.name if value.is_a?(BoundReader)
           return value unless value.is_a?(String)
 
           dictionary = defining_dictionary(value)
@@ -173,14 +226,38 @@ module Eikogram
           end
         end
 
-        def conditional_extent(operator)
+        def control_extent(operator)
+          case operator
+          when "exec" then branch = operand
+          when "repeat"
+            branch = operand
+            return unless operand == 1
+          else branch = selected_branch(operator)
+          end
+          procedure_extent(branch) if branch in ["{", *]
+        end
+
+        def selected_branch(operator)
           alternate = operand if operator == "ifelse"
           consequent = operand
-          branch = case operand
-                   when "true" then consequent
-                   when "false" then alternate
-                   end
-          procedure_extent(branch) if branch in ["{", *]
+          case operand
+          when "true" then consequent
+          when "false" then alternate
+          end
+        end
+
+        # A bound operator retains its meaning even if the procedure is
+        # subsequently installed under that operator's own name.
+        def bind_readers(body)
+          return unless body in ["{", *]
+          return if @budget.zero?
+
+          @budget -= 1
+          body.map! do |item|
+            bind_readers(item) if item.is_a?(Array)
+            reader = resolve(item)
+            READERS.include?(reader) ? BoundReader.new(reader) : item
+          end
         end
 
         # Bound the total number of expansions per call, including recursive
@@ -190,11 +267,11 @@ module Eikogram
 
           @budget -= 1
           body.drop(1).each do |item|
-            target = item.is_a?(String) && resolve(item)
-            if target in ["{", *]
+            target = resolve(item)
+            if item.is_a?(String) && (target in ["{", *])
               each_instruction(target, &block)
             else
-              yield item
+              yield target
             end
             break if @budget.zero?
           end
@@ -213,14 +290,21 @@ module Eikogram
         def filter_file
           filter = operand
           file = operand
-          return :ascii85 if file == :ascii85
+          return file if %i[ascii85 ascii_hex].include?(file)
 
-          :ascii85 if file == "currentfile" && filter == "/ASCII85Decode"
+          currentfile_filter(filter) if file == "currentfile"
+        end
+
+        def currentfile_filter(filter)
+          case filter
+          when "/ASCII85Decode" then :ascii85
+          when "/ASCIIHexDecode" then :ascii_hex
+          end
         end
 
         def extent(operator)
           @operator = operator
-          return string_length if @operator == "readstring"
+          return string_extent if STRING_READERS.include?(operator)
 
           components = component_count
           return unless components
@@ -239,6 +323,7 @@ module Eikogram
           size = yield
           return unless size
 
+          return [:ascii_hex, size] if file == :ascii_hex
           return size if file == "currentfile"
 
           [:hex, size] if file == :hex
@@ -250,12 +335,14 @@ module Eikogram
           :hex if @planes.times.all? { data_file(operand) == :hex }
         end
 
-        def string_length
+        def string_extent
           buffer = operand
           return unless buffer.is_a?(Buffer) && operand == "currentfile"
 
           length = buffer.bytesize
-          length if length.is_a?(Integer) && length.positive?
+          return unless length.is_a?(Integer) && length.positive?
+
+          @operator == "readhexstring" ? [:hex, length] : length
         end
 
         def component_count
@@ -309,7 +396,7 @@ module Eikogram
           each_instruction(source) do |item|
             words << item
             break if words.length == 4
-            break if %w[readstring readhexstring].include?(item)
+            break if STRING_READERS.include?(item)
           end
           reader = words.pop
           file = reader_file(words)
@@ -330,7 +417,7 @@ module Eikogram
         end
 
         def dictionary?(source)
-          source.is_a?(Array) && source.first == "<<"
+          source.is_a?(Hash) || (source.is_a?(Array) && source.first == "<<")
         end
 
         def dictionary_extent(entries)
@@ -348,6 +435,8 @@ module Eikogram
         end
 
         def field(entries, key)
+          return entries[key.delete_prefix("/")] if entries.is_a?(Hash)
+
           index = entries.index(key)
           entries[index + 1] if index
         end
@@ -420,8 +509,9 @@ module Eikogram
             source = token_value(take_token)
             next if source == "filter"
 
-            return :ascii85 if source == "currentfile" &&
-              filter.value == "ASCII85Decode"
+            if source == "currentfile"
+              return currentfile_filter("/#{filter.value}")
+            end
 
             break
           end

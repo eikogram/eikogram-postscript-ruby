@@ -401,6 +401,8 @@ module Eikogram
           in :ascii85
             finish = @source.b.index("~>", @position)
             return finish + 2 - @position if finish
+          in [:ascii_hex, size]
+            return ascii_hex_length(size)
           in [:hex, size]
             return hex_data_length(size)
           in Integer
@@ -408,6 +410,13 @@ module Eikogram
           end
 
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
+        end
+
+        # ASCIIHexDecode consumes its end marker, including any whitespace
+        # before it. Without one, use the declared image size as the boundary.
+        def ascii_hex_length(size)
+          stream = /\G[0-9a-fA-F\s\x00]*>/.match(@source.b, @position)
+          stream ? stream.end(0) - @position : hex_data_length(size)
         end
 
         # After a short row, plain decimal coordinates such as "0 0 moveto"
