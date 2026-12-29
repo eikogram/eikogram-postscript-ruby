@@ -20,8 +20,6 @@ module Eikogram
     # descendant CIDFont names. A FontSetInit "/Name length StartData" is an
     # embedded CFF font (font_type 2).
     class FontInventory
-      include LiteralFontOperands
-
       STANDARD_14 = %w[
         Courier Courier-Bold Courier-Oblique Courier-BoldOblique
         Helvetica Helvetica-Bold Helvetica-Oblique Helvetica-BoldOblique
@@ -44,8 +42,7 @@ module Eikogram
         new(program).call
       end
 
-      def initialize(program, &on_registration)
-        @on_registration = on_registration
+      def initialize(program)
         @program = program
         @fonts = {}
       end
@@ -210,23 +207,6 @@ module Eikogram
           value if value.is_a?(Hash)
         end
 
-        # Match only the written currentdict registration forms. An executable
-        # CIDFontName or CMapName must come from this same dictionary.
-        def current_resource_key(index, category)
-          operands = @nodes[[0, index - 5].max...(index - 1)]
-          case operands
-          in [*, Model::Operators::Dictionary::Currentdict,
-              Model::Operators::Dictionary::End, key, Model::Operators::Stack::Exch]
-            key
-          in [*, key, Model::Operators::Dictionary::Currentdict,
-              Model::Operators::Dictionary::End]
-            resource_key(key, category, closed)
-          in [*, key, Model::Operators::Dictionary::Currentdict]
-            resource_key(key, category, scopes.last)
-          else nil
-          end
-        end
-
         # The name precedes either a fresh dictionary or the source findfont.
         # A fresh dictionary can survive begin via dup or currentdict.
         def retained_name
@@ -240,13 +220,6 @@ module Eikogram
         end
 
         private
-
-        def resource_key(key, category, scope)
-          return key unless key.is_a?(Model::UnknownOperator)
-          return unless key.keyword == "#{category}Name"
-
-          scope&.bindings&.fetch(key.keyword, nil)
-        end
 
         def dictionary_index(index)
           index -= 1
@@ -312,7 +285,8 @@ module Eikogram
             name = resource if dictionaries.scopes.one?
             scan_font_dictionary(entries, resource: name) unless internal
           end
-          scan_composite_node(node, resource, internal || components.key?(node))
+          scan_node(node, resource,
+                    internal: internal || components.key?(node))
           scan_operator(nodes, index, dictionaries, resource)
         end
         scan_open_scopes(dictionaries, resource) unless internal
@@ -335,35 +309,17 @@ module Eikogram
         components
       end
 
-      def scan_reference(node, nodes, index)
+      def scan_node(node, resource = nil, internal: false)
         case node
         when Model::Operators::Font::Findfont
           record(literal_name(node.name))
         when Model::Operators::Font::Selectfont
-          record(selection_name(node, nodes, index))
+          record(literal_name(node.name)) if font_scale?(node.size)
         when Model::Operators::Resource::Findresource
-          return unless adjacent_operands?(node, nodes, index)
-
           record_resource(node.key, node.category)
+        else
+          scan_composite_node(node, resource, internal)
         end
-      end
-
-      # The parsed scale may precede discarded operands. A bare name
-      # immediately before that scale can hide the actual font name.
-      def selection_name(node, nodes, index)
-        scale = node.scale
-        return unless inventory_scale?(scale)
-
-        index -= 1 while index.positive? && !nodes[index - 1].equal?(scale)
-        return if index >= 2 && nodes[index - 2].is_a?(Model::UnknownOperator)
-
-        literal_name(node.name)
-      end
-
-      # The inventory identifies the font without evaluating its matrix.
-      def inventory_scale?(scale)
-        scale.is_a?(Model::Literals::Number) ||
-          scale.is_a?(Model::Literals::ArrayLiteral)
       end
 
       def scan_composite_node(node, resource, internal)
@@ -380,22 +336,17 @@ module Eikogram
 
       def scan_dictionary_values(entries, internal)
         entries.each do |key, value|
-          scan_composite_node(value, nil, internal || key == "FDArray")
+          scan_node(value, internal: internal || key == "FDArray")
         end
       end
 
       def scan_operator(nodes, index, dictionaries, resource = nil)
         node = nodes[index]
         case node
-        when Model::Operators::Font::Findfont, Model::Operators::Font::Selectfont,
-             Model::Operators::Resource::Findresource
-          scan_reference(node, nodes, index)
-        when Model::Operators::Resource::Defineresource
-          register_resource(nodes, index, dictionaries)
-        when Model::Operators::Font::Composefont
-          record_composite(node, nodes, index)
         when Model::Operators::Font::Definefont
-          register_font(nodes, index, dictionaries)
+          register_font(nodes, index, dictionaries) if index >= 2
+        when Model::Operators::Font::Composefont
+          record_composite(nodes, index) if index >= 3
         when Model::UnknownOperator
           scan_unknown_operator(node.keyword, nodes, index, resource)
         end
@@ -425,54 +376,22 @@ module Eikogram
       end
 
       # name CMapName [descendants] composefont
-      def record_composite(node, nodes, index)
-        key, map = inventory_composite_names(nodes, index)
-        name = literal_name(key)
+      def record_composite(nodes, index)
+        name = literal_name(nodes[index - 3])
         return unless name
 
-        cmap = literal_name(map)
-        descendants = inventory_descendants(node, nodes[index - 1])
-
+        cmap = literal_name(nodes[index - 2])
         record(cmap, kind: :cmap)
+        descendants = descendant_names(nodes[index - 1])
         descendants.each { |child| record(child, kind: :cidfont) }
         record(name, embedded: true, font_type: 0, cmap: cmap,
                      descendants: descendants)
       end
 
-      # A bare dictionary name occupies a source position even when the
-      # parser cannot supply its value to the typed operator.
-      def inventory_composite_names(nodes, index)
-        return if index < 3
+      def descendant_names(node)
+        return [] unless node.is_a?(Model::Literals::ArrayLiteral)
 
-        case nodes[index - 1]
-        when Model::Literals::ArrayLiteral, Model::UnknownOperator
-          if nodes[index - 2].is_a?(Model::Operators::Resource::Findresource)
-            cmap = lookup_key(nodes, index - 2, "CMap")
-            [nodes[index - 5], cmap] if cmap && index >= 5
-          else
-            nodes[index - 3, 2]
-          end
-        end
-      end
-
-      def inventory_descendants(node, operand)
-        return [] unless operand.is_a?(Model::Literals::ArrayLiteral)
-        return [] unless node.cid_fonts.equal?(operand)
-
-        excluded = non_descendant_operands(node.cid_fonts)
-        node.direct_cid_fonts.filter_map do |child|
-          literal_name(child) unless excluded.key?(child)
-        end
-      end
-
-      # Of a resource lookup's two operands, only a CIDFont key is a child.
-      def non_descendant_operands(array)
-        excluded = {}.compare_by_identity
-        array.grep(Model::Operators::Resource::Findresource).each do |op|
-          excluded[op.category] = true
-          excluded[op.key] = true unless literal_name(op.category) == "CIDFont"
-        end
-        excluded
+        node.elements.filter_map { |element| literal_name(element) }
       end
 
       # FontSetInit: /Name length StartData, followed by CFF data.
@@ -480,26 +399,7 @@ module Eikogram
         record(literal_name(name), embedded: true, font_type: 2)
       end
 
-      def register_resource(nodes, index, dictionaries)
-        return unless @on_registration
-
-        node = nodes[index]
-        return unless adjacent?(nodes, index, node.category)
-
-        category = literal_name(node.category)
-        return unless CATEGORIES.key?(category)
-
-        key = if direct_reference?(node, nodes, index)
-                node.key
-              else
-                dictionaries.current_resource_key(index, category)
-              end
-        @on_registration.call(node, literal_name(key))
-      end
-
       def register_font(nodes, index, dictionaries)
-        return if index < 2
-
         key = nodes[index - 2]
         operand = nodes[index - 1]
         case operand
@@ -511,29 +411,27 @@ module Eikogram
           operand = nodes[index - 3]
         end
         name = literal_name(key)
-        defined_font(nodes[index], name, operand, dictionaries) if name
+        defined_font(name, operand, dictionaries) if name
       end
 
-      def defined_font(node, name, operand, dictionaries)
-        entries, copied = definition_entries(operand, dictionaries)
-        return unless entries
-
-        @on_registration&.call(node, name)
-        return record(name) if copied
-
-        scan_font_dictionary(entries, name: name)
-      end
-
-      def definition_entries(operand, dictionaries)
+      def defined_font(name, operand, dictionaries)
         case operand
         when Model::Literals::Dictionary
-          [operand.entries, false]
+          entries = operand.entries
         when Model::Operators::Dictionary::End
           scope = dictionaries.closed
-          [scope.bindings, scope.copied] if scope
+          return record(name) if scope&.copied
+
+          entries = scope&.bindings
         else
-          [dictionaries.lookup(operand), false]
+          entries = dictionaries.lookup(operand)
         end
+        scan_font_dictionary(entries, name: name) if entries
+      end
+
+      def font_scale?(node)
+        node.is_a?(Model::Literals::Number) ||
+          node.is_a?(Model::Literals::ArrayLiteral)
       end
 
       def scan_font_dictionary(entries, name: nil, resource: nil)
@@ -549,6 +447,13 @@ module Eikogram
       def dictionary_name(entries)
         literal_name(entries["CIDFontName"]) ||
           literal_name(entries["FontName"])
+      end
+
+      def literal_name(node)
+        case node
+        when Model::Literals::Name then node.value if node.literal?
+        when Model::Literals::StringLiteral then node.value
+        end
       end
 
       def number(node)

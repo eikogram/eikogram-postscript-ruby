@@ -2,7 +2,7 @@
 
 module Eikogram
   module Postscript
-    # Source checks shared by Program and FontInventory. A typed operator
+    # Source checks for Program#font_resources. A typed operator
     # can hold an earlier literal across an intervening instruction, so
     # require the very same objects at the adjacent source positions.
     module LiteralFontOperands
@@ -15,19 +15,20 @@ module Eikogram
         end
       end
 
-      def adjacent_operands?(node, nodes, index)
+      def direct_reference?(node, nodes, index)
         if node.is_a?(Model::Operators::Font::Findfont)
           return adjacent?(nodes, index, node.name)
         end
 
-        adjacent?(nodes, index, *node.operand_values)
+        adjacent?(nodes, index, *node.operand_values) &&
+          literal_arguments?(node)
       end
 
-      def direct_reference?(node, nodes, index)
-        return false unless adjacent_operands?(node, nodes, index)
-
+      def literal_arguments?(node)
         case node
         when Model::Operators::Font::Selectfont then font_scale?(node.scale)
+        when Model::Operators::Font::Definefont
+          node.font.is_a?(Model::Literals::Dictionary)
         when Model::Operators::Resource::Defineresource
           node.instance.is_a?(Model::Literals::Dictionary)
         else true
@@ -47,51 +48,11 @@ module Eikogram
         end
       end
 
-      # Match /key /category findresource as one written operand.
-      def lookup_key(nodes, index, category)
-        return if index < 2
+      def descendant_names(node)
+        return unless node.is_a?(Model::Literals::ArrayLiteral)
 
-        lookup = nodes[index]
-        return unless lookup.is_a?(Model::Operators::Resource::Findresource)
-        return unless literal_name(lookup.category) == category
-        return unless adjacent_operands?(lookup, nodes, index)
-
-        lookup.key if literal_name(lookup.key)
-      end
-
-      def composite_names(node, nodes, index)
-        return unless adjacent?(nodes, index, node.cid_fonts)
-
-        cmap, start = composite_cmap(node, nodes, index)
-        return unless cmap
-
-        name = node.name if adjacent?(nodes, start, node.name)
-        [name, cmap]
-      end
-
-      def composite_cmap(node, nodes, index)
-        if adjacent?(nodes, index - 1, node.cmap)
-          [node.cmap, index - 2]
-        else
-          [lookup_key(nodes, index - 2, "CMap"), index - 4]
-        end
-      end
-
-      # Each descendant must be a name, a string, or a complete CIDFont lookup.
-      def descendant_operands(array)
-        return unless array.is_a?(Model::Literals::ArrayLiteral)
-
-        children = []
-        index = 0
-        while index < array.length
-          key = lookup_key(array, index + 2, "CIDFont")
-          child = key || array[index]
-          return unless literal_name(child)
-
-          children << child
-          index += key ? 3 : 1
-        end
-        children
+        names = node.map { |child| literal_name(child) }
+        names if names.all?
       end
     end
   end

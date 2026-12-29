@@ -43,6 +43,9 @@ ps_text = Eikogram::Postscript::Serializer.call(program)
 puts ps_text
 ----
 
+`program.font_resources` lists each font, CIDFont and CMap by name and category.
+Only literally written operands are reported; computed operands are not resolved (no stack emulation).
+
 === Native engine (optional)
 
 `engine: :native` tokenizes with the PostScript PARG grammar in
