@@ -30,7 +30,11 @@ RSpec.describe Eikogram::Postscript::Serializer do
 
     expect(serialized).to match(/^ucachestatus$/)
     expect(serialized).not_to include("unhandled operator")
-    expect(program.unknown_operators).to include("ucachestatus")
+    expect(program.unknown_operators(include_unmodeled: true))
+      .to eq("ucachestatus" => 1)
+    expect(reparsed.unknown_operators(include_unmodeled: true))
+      .to eq("ucachestatus" => 1)
+    expect(program.unknown_operators).to be_empty
     expect(reparsed.unknown_operators).to eq(program.unknown_operators)
     expect(serialize(reparsed)).to eq(serialized)
   end

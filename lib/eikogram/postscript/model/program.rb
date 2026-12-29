@@ -65,12 +65,17 @@ module Eikogram
           resources.uniq.freeze
         end
 
-        # Counts stored unknown-operator nodes, including literal containers.
+        # Counts stored operator names outside the vocabulary, including
+        # literal containers. Pass include_unmodeled: true to count every
+        # UnknownOperator node, including keywords without a registered class.
         # Procedure calls do not count their referenced body again.
-        def unknown_operators
+        def unknown_operators(include_unmodeled: false)
           counts = Hash.new(0)
           each_stored_node do |node|
-            counts[node.keyword] += 1 if node.is_a?(UnknownOperator)
+            next unless node.is_a?(UnknownOperator)
+            next if !include_unmodeled && Vocabulary.entry(node.keyword)
+
+            counts[node.keyword] += 1
           end
           counts
         end

@@ -54,14 +54,14 @@
       modeled: 4
       unknown: 35
 0.2.5:
-  total: 313
+  total: 381
   modeled: 168
-  unknown: 145
+  unknown: 213
   levels:
     level_1:
-      total: 161
+      total: 229
       modeled: 119
-      unknown: 42
+      unknown: 110
     level_2:
       total: 113
       modeled: 44

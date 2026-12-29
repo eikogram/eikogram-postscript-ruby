@@ -22,7 +22,9 @@ module OperatorInventory
           "`Eikogram::Postscript::Model::UnknownOperator`)."
   COVERAGE = "Coverage is grouped by introduction level, not cumulative " \
              "interpreter support; modeled/total counts registered gem " \
-             "classes against vocabulary entries. The Level 2/3 vocabulary " \
+             "classes against vocabulary entries. Level 1 includes core " \
+             "operators and predefined names from the PLRM section 8.1 " \
+             "operator summary. The Level 2/3 vocabulary " \
              "includes the operators listed in " \
              "https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM " \
              "3rd edition, Appendix A.1 and A.2], including compatibility " \

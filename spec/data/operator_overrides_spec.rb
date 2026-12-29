@@ -41,8 +41,8 @@ RSpec.describe "data/operator_overrides.yml" do
     expect(data).to include("operators" => be_a(Hash))
   end
 
-  it "contains exactly 163 operators" do
-    expect(operators.size).to eq(163)
+  it "contains exactly 231 operators" do
+    expect(operators.size).to eq(231)
   end
 
   it "sorts operator names alphabetically" do
@@ -85,6 +85,24 @@ RSpec.describe "data/operator_overrides.yml" do
     additions = additions.except("currentglobal", "setglobal")
 
     expect(additions.values).to all(include("categories" => be_an(Array)))
+  end
+
+  it "covers Level 1 operators and predefined names from PLRM section 8.1" do
+    names = %w[
+      $error = == FontDirectory StandardEncoding [ ] bind bytesavailable
+      cachestatus cleardictstack closefile countexecstack currentfile
+      currentflat currentscreen currenttransfer cvrs echo eexec erasepage
+      errordict execstack executeonly executive file flattenpath flush
+      flushfile image imagemask initclip initgraphics noaccess null pathbbox
+      pathforall print prompt pstack read readhexstring readline readonly
+      readstring resetfile restore reversepath run save setcachedevice
+      setcachelimit setcharwidth setflat setscreen settransfer stack start
+      status statusdict systemdict userdict usertime version vmstatus write
+      writehexstring writestring
+    ]
+
+    vocabulary = Eikogram::Postscript::Model::Vocabulary
+    expect(names.map { |name| vocabulary.level(name) }).to all(eq(1))
   end
 
   it "covers the PLRM Appendix A.2 Level 2 vocabulary" do
