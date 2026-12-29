@@ -24,7 +24,6 @@ module Eikogram
           @line = 1
           @column = 1
           @tokens = []
-          @image_bindings = InlineImage::Bindings.new
           @state = :top
         end
 
@@ -371,26 +370,32 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          return unless @composite_depth.zero? && type == :operator
-
-          reader = @image_bindings.observe(@tokens)
-          return unless reader && @saw_currentfile && whitespace_byte?(peek)
-
-          scan_inline_data(reader)
+          if @saw_currentfile && @composite_depth.zero? && DATA_READERS.include?(bytes)
+            scan_inline_data
+          end
         end
 
         DATA_READERS = %w[image imagemask colorimage readstring].freeze
 
-        def scan_inline_data(reader)
-          extent = reader.extent { |height| infer_hex_bytes(height) }
+        def scan_inline_data
+          return unless whitespace_byte?(peek)
+
+          extent = InlineImage.new(@tokens).extent
           return unless extent
 
           # Only the operator's delimiter is consumed by the scanner. The
           # very first sample may itself be whitespace, NUL or a percent.
+          delimiter_length = peek == 13 && peek(1) == 10 ? 2 : 1
+          length = image_data_length(extent, @position + delimiter_length)
+          return if length.nil? && extent.is_a?(InlineImage::HexData)
+
           operator_offset = @position - @tokens.last.value.bytesize
-          delimiter = advance
-          advance if delimiter == 13 && peek == 10
-          length = image_data_length(extent)
+          delimiter_length.times { advance }
+          unless length
+            raise LexError.new("truncated inline image data",
+                               source_position: [@line, @column])
+          end
+
           data = @source.byteslice(@position, length).b
           token = Model::Token.new(:inline_data, data, line: @line, column: @column)
           @on_data&.call(operator_offset, @position, token)
@@ -398,66 +403,33 @@ module Eikogram
           length.times { advance }
         end
 
-        def image_data_length(extent)
+        def image_data_length(extent, start)
           case extent
           when InlineImage::HexData
-            return hex_data_length(extent.byte_count)
+            hex_data_length(extent.byte_count, start)
           when :ascii85
-            finish = @source.b.index("~>", @position)
-            return finish + 2 - @position if finish
+            finish = @source.b.index("~>", start)
+            finish + 2 - start if finish
           else
-            return extent if extent <= @source.bytesize - @position
+            extent if extent <= @source.bytesize - start
           end
-
-          raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
-        # With a dynamic width, only accept a complete set of equally sized
-        # hex lines. Look ahead without consuming any code on a mismatch.
-        def infer_hex_bytes(height)
-          return unless height.is_a?(Integer) && height.positive?
-
-          offset = 0
-          digits = nil
-          height.times do
-            offset += 1 while whitespace_byte?(peek(offset))
-            start = offset
-            offset += 1 while hex_digit_byte?(peek(offset))
-            digits ||= offset - start
-            return unless digits.positive? && digits.even?
-            return unless offset - start == digits
-            return unless [nil, 10, 13].include?(peek(offset))
-          end
-          height * (digits / 2)
-        end
-
-        # readhexstring skips all non-hex bytes. Keep them in the source span.
-        def hex_data_length(byte_count)
+        # Only claim a complete payload of hex digits and whitespace.
+        # Non-hex separators and short reads leave the text as ordinary
+        # tokens so a following drawing command cannot become image data.
+        def hex_data_length(byte_count, start)
           remaining = byte_count * 2
-          offset = 0
-          limit = hex_data_limit
-          while offset < limit
-            byte = peek(offset)
-            offset += 1
-            next unless hex_digit_byte?(byte)
+          cursor = start
+          while (byte = @source.getbyte(cursor))
+            cursor += 1
+            next if whitespace_byte?(byte)
+            return unless hex_digit_byte?(byte)
 
             remaining -= 1
-            return offset if remaining.zero?
+            return cursor - start if remaining.zero?
           end
-          # A short read at EOF returns the available data and a false flag.
-          offset
-        end
-
-        # The serializer delimits the last payload with a newline and adds
-        # showpage if needed. Both showpage and %%EOF contain hex digits.
-        # Reserve only a final trailer, never a similar span inside a row.
-        def hex_data_limit
-          available = @source.bytesize - @position
-          trailer = "\nshowpage\n%%EOF\n"
-          trailer = "\n%%EOF\n" unless @source.end_with?(trailer)
-          return available unless @source.end_with?(trailer)
-
-          [available - trailer.bytesize, 0].max
+          nil
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
