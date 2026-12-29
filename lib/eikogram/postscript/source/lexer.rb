@@ -24,7 +24,7 @@ module Eikogram
           @line = 1
           @column = 1
           @tokens = []
-          @inline_image = InlineImage.new(@tokens)
+          @inline_image = InlineImage.new(@tokens) if @source.include?("currentfile")
           @state = :top
         end
 
@@ -371,7 +371,7 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          return unless @composite_depth.zero? && type == :operator
+          return unless @inline_image && @composite_depth.zero? && type == :operator
 
           extent = @inline_image.extent_at(@tokens.length)
           scan_inline_data(extent) if extent && @saw_currentfile

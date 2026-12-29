@@ -26,6 +26,11 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   draw = "/draw {4 2 8 [4 0 0 2 0 0] " \
          "{currentfile 4 string readhexstring pop} image} def"
   hex_rows = ["1234e567\n00000000", "00001020\n00000001"]
+  page_lines = "1 1 l " * 70
+  binary_tails = {
+    4 => "10 20 moveto 30 40 lineto stroke showpage",
+    400 => "showpage",
+  }
   hex_filter = "currentfile /ASCIIHexDecode filter"
   hex_dictionary = "<< /ImageType 1 /Width 4 /Height 2 /BitsPerComponent 8 " \
                    "/ImageMatrix [4 0 0 2 0 0] /Decode [0 1] " \
@@ -231,6 +236,18 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       {
+        "an image after many sibling calls" =>
+          "/l {lineto} def /page {0 0 moveto #{page_lines}stroke " \
+          "4 2 #{hex_image}} def page",
+        "an image under stopped" => "{4 2 #{hex_image}} stopped",
+        "a width computed by div and cvi" => "8 2 div cvi 2 #{hex_image}",
+        "rows read by repeat" =>
+          "2 {currentfile s readhexstring pop pop} repeat",
+        "rows read by for" =>
+          "0 1 1 {pop currentfile s readhexstring pop pop} for",
+        "one image per iteration" =>
+          "2 {4 1 8 [4 0 0 1 0 0] " \
+          "{currentfile s readhexstring pop} image} repeat",
         "a filtered image" => "4 2 8 [4 0 0 2 0 0] #{hex_filter} image",
         "a filtered image dictionary" => hex_dictionary,
         "a dictionary built with currentdict" =>
@@ -348,6 +365,23 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         expect(program.body.last.keyword).to eq("showpage")
       end
 
+      it "unwinds a dictionary opened by a recursive call" do
+        source = "/P 5 dict def P begin /draw { #{hex_reader} } def end " \
+                 "/draw {newpath} def /a { P begin a end } def " \
+                 "a draw\n10 20 moveto showpage"
+        program = ps.parse(source, engine: engine)
+        call = program.body.grep(ps::Model::InvokeProcedure).last
+        expect(call.procedure.body.map(&:keyword)).to eq(["newpath"])
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+      end
+
+      it "rechecks a previously neutral helper after redefining its callee" do
+        source = "/a {1 pop} def /b {a} def b /a {#{hex_reader}} def " \
+                 "b\n1234e567\n00000000\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body[-2].bytes).to eq("1234e567\n00000000")
+      end
+
       it "restores the caller's scope after a wrapped image" do
         source = "/draw {newpath} def /P 9 dict dup def begin " \
                  "/draw { #{hex_reader} } def end " \
@@ -358,6 +392,22 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         expect(data.map(&:bytes)).to eq(["1234e567\n00000000"])
         expect(program.body[-5].procedure).to equal(program.body[1])
         expect(ps.serialize(program)).to include("draw\n0\n0\nmoveto\nshowpage")
+      end
+
+      binary_tails.each do |size, tail|
+        it "closes the scope of a #{size}-byte reader after many calls" do
+          source = "/P 5 dict def P begin /l {lineto} def " \
+                   "/draw {#{size} 1 8 [4 0 0 1 0 0] " \
+                   "{currentfile #{size} string readstring pop} image} def " \
+                   "end /draw {newpath} def /page {P begin 0 0 moveto " \
+                   "#{'1 1 l ' * 70}stroke end} def page draw\n#{tail}\n"
+          program = ps.parse(source, engine: engine)
+          draw = program.body.grep(ps::Model::InvokeProcedure).last
+          expect(draw.procedure.body.map(&:keyword)).to eq(["newpath"])
+          expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+          output = ps.serialize(program)
+          expect(output).to include("draw\n#{tail.tr(' ', "\n")}\n")
+        end
       end
 
       it "restores the outer procedure after a local binary reader" do

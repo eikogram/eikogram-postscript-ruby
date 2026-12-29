@@ -11,13 +11,23 @@ module Eikogram
 
         STRING_READERS = %w[readstring readhexstring].freeze
         READERS = (%w[image imagemask colorimage] + STRING_READERS).freeze
-        CONTROL = %w[if ifelse exec repeat].freeze
+        CONTROL = %w[if ifelse exec stopped repeat for forall].freeze
+        TRACKED_EFFECTS = %w[currentfile begin forall].freeze
+        COMPARISONS = { "eq" => :==, "ne" => :!=, "ge" => :>=, "gt" => :>,
+                        "le" => :<=, "lt" => :< }.freeze
+        NUMERIC = (%w[add sub mul idiv div cvi] + COMPARISONS.keys).freeze
         NON_OPERANDS = %i[dsc inline_data].freeze
         INITIAL_DICTIONARIES = %w[globaldict userdict].freeze
 
         Buffer = Struct.new(:bytesize)
         BoundReader = Struct.new(:name)
         private_constant :Buffer, :BoundReader
+
+        # Ordinary calls are already resolved by AstBuilder. Only follow
+        # bodies if the document can read data or change visible scopes.
+        def self.tracking_needed?(tokens)
+          tokens.any? { |token| TRACKED_EFFECTS.include?(token.value) }
+        end
 
         def initialize(tokens, &on_scope)
           @tokens = tokens
@@ -28,6 +38,11 @@ module Eikogram
           @dictionaries.each { |dictionary| @on_scope&.call(dictionary) }
           @literal_bindings = {}.compare_by_identity
           @operands = []
+          @active = {}.compare_by_identity
+          @neutral = {}.compare_by_identity
+          @stack_base = 0
+          @revision = 0
+          @undo_scopes = []
           @start = 0
         end
 
@@ -37,11 +52,18 @@ module Eikogram
         def extent_at(end_index)
           collect_literals(end_index - 1) if @start < end_index - 1
           @start = end_index
-          @budget = AstBuilder::MAX_PROC_DEPTH
-          value = resolve(@tokens[end_index - 1].value)
-          return procedure_extent(value) if value in ["{", *]
+          @undo_scopes.clear
+          @bind_budget = AstBuilder::MAX_PROC_DEPTH
+          # Acyclic procedure graphs can also expand exponentially. Allow
+          # work proportional to source size, independently of nesting depth.
+          @work = end_index * AstBuilder::MAX_PROC_DEPTH
+          catch(:incomplete_call) do
+            value = resolve(@tokens[end_index - 1].value)
+            return procedure_extent(value) if value in ["{", *]
 
-          instruction(value)
+            return instruction(value)
+          end
+          abandon_call
         end
 
         # The AST builder keys its procedure bindings by this same identity.
@@ -51,6 +73,21 @@ module Eikogram
 
         private
 
+        def abandon_call
+          @operands.clear
+          @undo_scopes.reverse_each do |dictionary|
+            dictionary ? @dictionaries.push(dictionary) : @dictionaries.pop
+            @on_scope&.call(dictionary)
+          end
+          bindings_changed
+          nil
+        end
+
+        def bindings_changed
+          @neutral.clear
+          @revision += 1
+        end
+
         def collect_literals(index)
           @index = index
           items = []
@@ -59,6 +96,7 @@ module Eikogram
         end
 
         def operand
+          @revision += 1 if @operands.size <= @stack_base
           @operands.pop
         end
 
@@ -76,17 +114,23 @@ module Eikogram
           when "def", "store", "put" then assign(value)
           when "bind" then bind_readers(@operands.last)
           when "readonly", "gsave", "grestore" then nil
-          when "dup", "exch", "pop" then rearrange(value)
+          when "dup", "exch", "pop", "index" then rearrange(value)
           else @operands << result_of(value)
           end
         end
 
         def rearrange(value)
+          @revision += 1 unless value == "pop"
           case value
           when "dup" then @operands << @operands.last
           when "exch" then @operands.concat(@operands.pop(2).reverse)
           when "pop" then operand
+          when "index" then duplicate_at(operand)
           end
+        end
+
+        def duplicate_at(index)
+          @operands << @operands[-1 - index] if valid_index?(index, @operands)
         end
 
         def result_of(value)
@@ -96,7 +140,7 @@ module Eikogram
           when "string" then Buffer.new(operand)
           when "filter" then filter_file
           when "known", "where", "not" then condition(value)
-          when "add", "sub", "mul", "idiv" then arithmetic(value)
+          when *NUMERIC then numeric_result(value)
           else dictionary_operand(value)
           end
         end
@@ -138,12 +182,14 @@ module Eikogram
         end
 
         def change_scope(word)
+          bindings_changed
           if word == "begin"
             dictionary = scope_dictionary
+            @undo_scopes << nil
             @dictionaries << dictionary
             @on_scope&.call(dictionary)
           elsif @dictionaries.size > INITIAL_DICTIONARIES.size
-            @dictionaries.pop
+            @undo_scopes << @dictionaries.pop
             @on_scope&.call(nil)
           end
         end
@@ -194,8 +240,19 @@ module Eikogram
         end
 
         def lookup_entry
-          key = name_key(operand)
-          dictionary_bindings(operand)&.fetch(key, nil)
+          key = operand
+          container = operand
+          if container in ["[", *]
+            return resolve(container[key + 1]) if valid_index?(key, container)
+
+            return
+          end
+
+          dictionary_bindings(container)&.fetch(name_key(key), nil)
+        end
+
+        def valid_index?(index, items)
+          index.is_a?(Integer) && index >= 0 && index < items.size
         end
 
         def load_name(value)
@@ -204,6 +261,7 @@ module Eikogram
         end
 
         def assign(operator)
+          bindings_changed
           value = operand
           duplicate = duplicated_dictionary?(operator, value)
           operand if duplicate
@@ -227,22 +285,72 @@ module Eikogram
         end
 
         def control_extent(operator)
-          case operator
-          when "exec" then branch = operand
-          when "repeat"
-            branch = operand
-            return unless operand == 1
-          else branch = selected_branch(operator)
+          return copy_dictionary if operator == "forall"
+          return loop_extent(operator) if %w[repeat for].include?(operator)
+
+          branch = selected_branch(operator)
+          return unless branch in ["{", *]
+
+          result = procedure_extent(branch)
+          @operands << nil if operator == "stopped"
+          result
+        end
+
+        # A fixed-size row reader consumes one contiguous payload. Inspect
+        # one row and scale its byte count without running a PostScript loop.
+        def loop_extent(operator)
+          body = operand
+          count = operator == "for" ? for_count : operand
+          return unless count.is_a?(Integer) && count.positive?
+          return unless body in ["{", *]
+
+          repeated_extent(procedure_extent(body), count)
+        end
+
+        def repeated_extent(row, count)
+          return row if count == 1
+
+          case row
+          in [:hex, Integer => size] then [:hex, size * count]
+          in Integer then row * count
+          else nil
           end
-          procedure_extent(branch) if branch in ["{", *]
+        end
+
+        def for_count
+          last = operand
+          step = operand
+          first = operand
+          return unless [first, step, last].all?(Integer)
+          return if step.zero?
+
+          count = (last - first).div(step) + 1
+          @operands << first if count.positive?
+          count
+        end
+
+        # P {def} forall imports P's definitions into the current dictionary.
+        # The AST builder retains the matching typed procedure objects.
+        def copy_dictionary
+          body = operand
+          source = dictionary_bindings(operand)
+          return unless body == ["{", "def"] && source
+
+          bindings_changed
+          current_dictionary.merge!(source)
+          @on_scope&.call(source, :copy)
+          nil
         end
 
         def selected_branch(operator)
+          return operand if %w[exec stopped].include?(operator)
+
           alternate = operand if operator == "ifelse"
           consequent = operand
           case operand
           when "true" then consequent
           when "false" then alternate
+          else consequent if consequent == alternate
           end
         end
 
@@ -250,9 +358,10 @@ module Eikogram
         # subsequently installed under that operator's own name.
         def bind_readers(body)
           return unless body in ["{", *]
-          return if @budget.zero?
+          return if @bind_budget.zero?
 
-          @budget -= 1
+          bindings_changed
+          @bind_budget -= 1
           body.map! do |item|
             bind_readers(item) if item.is_a?(Array)
             reader = resolve(item)
@@ -260,21 +369,45 @@ module Eikogram
           end
         end
 
-        # Bound the total number of expansions per call, including recursive
-        # procedures and conditionals. Literal procedures remain operands.
-        def each_instruction(body, &block)
-          return if @budget.zero?
+        # Skip a repeated call only if it left the stack unchanged, never
+        # used a caller operand and had no reader or dictionary effects.
+        # Inspecting a reader always needs the actual words.
+        def each_instruction(body, inspect_reader: false, &block)
+          parent_base = @stack_base
+          return if !inspect_reader && @neutral.key?(body)
 
-          @budget -= 1
+          @stack_base = @operands.size
+          revision = @revision
+          expand(body, inspect_reader, &block)
+          return if inspect_reader || @revision != revision
+
+          @neutral[body] = true if @stack_base == @operands.size
+        ensure
+          @stack_base = parent_base
+        end
+
+        def enter_call(body)
+          @work -= body.size
+          if @work.negative? || @active.key?(body) ||
+              @active.size >= AstBuilder::MAX_PROC_DEPTH
+            throw :incomplete_call
+          end
+
+          @active[body] = true
+        end
+
+        def expand(body, inspect_reader, &block)
+          enter_call(body)
           body.drop(1).each do |item|
             target = resolve(item)
             if item.is_a?(String) && (target in ["{", *])
-              each_instruction(target, &block)
+              each_instruction(target, inspect_reader: inspect_reader, &block)
             else
               yield target
             end
-            break if @budget.zero?
           end
+        ensure
+          @active.delete(body)
         end
 
         def procedure_extent(body)
@@ -303,6 +436,7 @@ module Eikogram
         end
 
         def extent(operator)
+          @revision += 1
           @operator = operator
           return string_extent if STRING_READERS.include?(operator)
 
@@ -368,14 +502,27 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        # Keep the arithmetic bounded even in a long sequence of dup mul.
-        # The AST still contains the original operands and operators.
-        def arithmetic(value)
-          args = @operands.pop(2)
-          return unless args.size == 2
-          return unless args.all? { |n| n.is_a?(Integer) && n.bit_length <= 32 }
+        # Fold only known numeric operands. Keep the arithmetic bounded
+        # even in a long sequence of dup mul.
+        def numeric_result(value)
+          return integer_conversion(operand) if value == "cvi"
 
-          calculate(value, *args)
+          right = operand
+          left = operand
+          return unless bounded_number?(left) && bounded_number?(right)
+
+          test = COMPARISONS[value]
+          return left.public_send(test, right).to_s if test
+
+          calculate(value, left, right)
+        end
+
+        def bounded_number?(value)
+          value.is_a?(Numeric) && value.abs <= 2**32
+        end
+
+        def integer_conversion(value)
+          value.to_i if value.is_a?(Numeric) && value.finite?
         end
 
         def calculate(operator, left, right)
@@ -383,8 +530,14 @@ module Eikogram
           when "add" then left + right
           when "sub" then left - right
           when "mul" then left * right
-          when "idiv" then left.quo(right).to_i unless right.zero?
+          when "div", "idiv" then quotient(operator, left, right)
           end
+        end
+
+        def quotient(operator, left, right)
+          return if right.zero?
+
+          operator == "div" ? left.fdiv(right) : left.quo(right).to_i
         end
 
         # Match the file and buffer consumed by the reader. The read has
@@ -393,7 +546,7 @@ module Eikogram
           return source unless source in ["{", *]
 
           words = []
-          each_instruction(source) do |item|
+          each_instruction(source, inspect_reader: true) do |item|
             words << item
             break if words.length == 4
             break if STRING_READERS.include?(item)

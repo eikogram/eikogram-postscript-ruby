@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "eikogram/postscript"
+require "timeout"
 
 RSpec.describe Eikogram::Postscript::Source::AstBuilder do
   def parse(src)
@@ -11,6 +12,16 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
 
   scopes = {
     "userdict" => ["userdict begin", "end", ""],
+    "a dictionary opened conditionally" =>
+      ["/P 5 dict def P begin", "end 1 1 eq {P begin} if", "end"],
+    "a dictionary opened under stopped" =>
+      ["/P 5 dict def P begin", "end {P begin} stopped", "end"],
+    "an indexed dictionary" =>
+      ["/P 5 dict def P begin", "end P 0 index begin", "end"],
+    "a dictionary fetched from an array" =>
+      ["/P 5 dict def P begin", "end [P] 0 get begin", "end"],
+    "a dictionary copied with forall" =>
+      ["/P 5 dict def P begin", "end P {def} forall", ""],
     "a dictionary guarded by known not" =>
       ["userdict /P known not {userdict /P 10 dict put} if P begin",
        "end P begin", "end"],
@@ -44,6 +55,14 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
       ["/F 20 dict def F begin", "end /B {F begin} def B", "end"],
   }
 
+  it "parses repeated calls without expanding the entire call tree" do
+    source = "/a {#{'1 pop ' * 200}} def /b {#{'a ' * 63}} def " + ("b " * 500)
+    ["", "currentfile pop 1 "].each do |prefix|
+      program = Timeout.timeout(5) { parse(prefix + source) }
+      expect(program.body.grep(ps::Model::InvokeProcedure).size).to eq(500)
+    end
+  end
+
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       before do
@@ -56,6 +75,18 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
         program = ps.parse(source, engine: engine)
         expect(program.body.last).to be_a(ps::Model::InvokeProcedure)
         expect(program.body.last.name).to eq("foo")
+      end
+
+      it "retains a scope opened in both branches of a language level check" do
+        source = "/P 5 dict def P begin /rectfill {newpath pop pop pop pop} " \
+                 "def end /languagelevel where {pop languagelevel} {1} " \
+                 "ifelse 2 ge {P begin} {P begin} ifelse " \
+                 "0 0 1 1 rectfill end showpage"
+        program = ps.parse(source, engine: engine)
+        calls = program.body.grep(ps::Model::InvokeProcedure)
+        expect(calls.map(&:name)).to eq(["rectfill"])
+        violations = ps::Validation::Levels.violations(program, level: 1)
+        expect(violations.map(&:keyword)).to eq(["languagelevel"])
       end
 
       it "keeps globaldict procedures distinct from built-in operators" do

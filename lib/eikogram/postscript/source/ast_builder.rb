@@ -27,7 +27,10 @@ module Eikogram
           @delimited_readers = {}.compare_by_identity
           @dict_stack = []
           @dictionary_bindings = {}.compare_by_identity
-          @inline_image = InlineImage.new(tokens) { |scope| change_scope(scope) }
+          @inline_image = InlineImage.new(tokens) do |scope, action|
+            change_scope(scope, action)
+          end
+          @track_calls = depth.zero? && InlineImage.tracking_needed?(tokens)
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -65,7 +68,7 @@ module Eikogram
         # Resolve a call in the caller's scope before applying any dictionary
         # changes it makes. Readers ending at a delimiter must keep it on output.
         def record_reader_boundary(index)
-          return unless recursion_depth.zero?
+          return unless @track_calls
           return unless @inline_image.extent_at(index)
           return if tokens[index]&.type == :inline_data
 
@@ -308,8 +311,10 @@ module Eikogram
           end
         end
 
-        def change_scope(dictionary)
-          if dictionary
+        def change_scope(dictionary, action = nil)
+          if action == :copy
+            @dict_stack.last.merge!(@dictionary_bindings.fetch(dictionary, {}))
+          elsif dictionary
             @dict_stack << (@dictionary_bindings[dictionary] ||= {})
           elsif @dict_stack.size > InlineImage::INITIAL_DICTIONARIES.size
             @dict_stack.pop
