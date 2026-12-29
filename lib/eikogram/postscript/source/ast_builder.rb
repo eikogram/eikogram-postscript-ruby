@@ -24,6 +24,7 @@ module Eikogram
           @stack = OperandStack.new
           @body = []
           @dsc_comments = []
+          @delimited_readers = {}.compare_by_identity
           @dict_stack = [{}] # global dictionary
           @header = Model::Program::Header.new
           @recursion_depth = depth
@@ -40,7 +41,8 @@ module Eikogram
             @header = @header.with(**fields)
           end
           Model::Program.new(header: @header, body: @body,
-                             dsc_comments: @dsc_comments)
+                             dsc_comments: @dsc_comments,
+                             delimited_readers: @delimited_readers)
         end
 
         private
@@ -53,8 +55,21 @@ module Eikogram
             break if terminators.include?(token&.type)
 
             i += consume_token(token, collected)
+            if token.type == :operator && Lexer::DATA_READERS.include?(token.value)
+              record_reader_boundary(i)
+            end
           end
           collected
+        end
+
+        # When the reader was immediately followed by a delimiter or EOF,
+        # adding whitespace would make the lexer consume the next statement.
+        def record_reader_boundary(index)
+          return unless recursion_depth.zero?
+          return if tokens[index]&.type == :inline_data
+          return unless InlineImage.new(tokens, end_index: index).extent
+
+          @delimited_readers[@body.last] = true
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
@@ -84,6 +99,12 @@ module Eikogram
             1
           when :proc_open
             consume_procedure(after: token_position(token), collected: collected)
+          when :proc_close
+            raise SyntaxError.new("unbalanced procedure braces",
+                                  source_position: token.position)
+          when :inline_data
+            append_statement(Model::Program::InlineData.new(token.value), collected)
+            1
           when :array_open
             consume_array(after: token_position(token), collected: collected)
           when :dict_open

@@ -187,14 +187,35 @@ module Eikogram
       private :deferred_to_trailer?
 
       def emit_body(buffer, showpage_before: nil)
-        program.body.each do |statement|
+        program.body.each_with_index do |statement, index|
           buffer << "showpage\n" if statement.equal?(showpage_before)
-          emit_statement(statement, buffer)
+          if program.delimited_reader?(statement)
+            buffer << statement.keyword << reader_separator(program.body[index + 1])
+          else
+            emit_statement(statement, buffer)
+          end
         end
       end
 
+      # Keep a following delimiter adjacent to its reader. If an ordinary
+      # comment was dropped or the reader ended the source, an empty comment
+      # supplies the delimiter without starting a payload.
+      def reader_separator(statement)
+        case statement
+        when Model::Program::InlineData then "\n"
+        when Model::Literals::Name then statement.literal? ? "" : "%\n"
+        when Model::Literals::StringLiteral, Model::Literals::HexLiteral,
+             Model::Literals::ArrayLiteral, Model::Literals::Dictionary,
+             Model::Literals::Procedure then ""
+        else "%\n"
+        end
+      end
+      private :reader_separator
+
       def emit_statement(statement, buffer)
         case statement
+        when Model::Program::InlineData
+          buffer.force_encoding(Encoding::BINARY) << statement.bytes << "\n"
         when Model::Program::DSCMarker
           emit_body_marker(statement, buffer)
         when Model::Literals::Number

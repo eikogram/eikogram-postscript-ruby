@@ -14,6 +14,7 @@ module Eikogram
     # tokens.
     module Source
       autoload :Lexer, "eikogram/postscript/source/lexer"
+      autoload :InlineImage, "eikogram/postscript/source/inline_image"
       autoload :NativeLexer, "eikogram/postscript/source/native_lexer"
       autoload :NativeEngine, "eikogram/postscript/source/native_engine"
       autoload :AstBuilder, "eikogram/postscript/source/ast_builder"

@@ -46,6 +46,20 @@ puts ps_text
 `program.font_resources` lists each font, CIDFont and CMap by name and category.
 Only literally written operands are reported; computed operands are not resolved (no stack emulation).
 
+=== Inline image data
+
+Both lexers preserve bytes read from `currentfile` as an `:inline_data`
+token. In the program body, `Model::Program::InlineData#bytes` holds the
+original bytes, including the `~>` terminator for ASCII85. Serialization
+writes them back immediately after the reader.
+
+The parser recognises direct image sources and image dictionaries,
+including `currentfile /ASCII85Decode filter`, and raw image rows read
+with a `readstring` procedure. Binary lengths come from literal image
+dimensions and sample sizes or an explicit `currentfile N string readstring`.
+The parser does not execute PostScript to resolve computed lengths or
+user-defined readers.
+
 === Native engine (optional)
 
 `engine: :native` tokenizes with the PostScript PARG grammar in

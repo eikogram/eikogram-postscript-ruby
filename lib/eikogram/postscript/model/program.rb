@@ -6,22 +6,30 @@ module Eikogram
       # Top-level program node. Carries DSC header (BoundingBox, Title,
       # etc.) and the body — an ordered list of statements, each either a
       # literal (Number/Name/String/Array/Procedure/Dictionary) or an
-      # Operator instance.
+      # Operator instance, with DSC markers and inline data in source order.
       class Program
         include LiteralFontOperands
 
         attr_reader :header, :body, :dsc_comments
 
-        def initialize(header: Header.new, body: [], dsc_comments: [])
+        def initialize(header: Header.new, body: [], dsc_comments: [],
+                       delimited_readers: {})
           @header = header
           @body = body
           @dsc_comments = dsc_comments.dup.freeze
+          @delimited_readers = delimited_readers.dup.freeze
           freeze
+        end
+
+        # A whitespace separator after this operator would start inline data.
+        def delimited_reader?(statement)
+          @delimited_readers.key?(statement)
         end
 
         def with(header: nil, body: nil)
           Program.new(header: header || @header, body: body || @body,
-                      dsc_comments: @dsc_comments)
+                      dsc_comments: @dsc_comments,
+                      delimited_readers: @delimited_readers)
         end
 
         def append(statement)
@@ -30,6 +38,17 @@ module Eikogram
 
         def concat(statements)
           with(body: @body + statements)
+        end
+
+        # Bytes read by an image from currentfile, including any filter
+        # terminator. They are neither executable code nor a stack operand.
+        class InlineData
+          attr_reader :bytes
+
+          def initialize(bytes)
+            @bytes = bytes.b.freeze
+            freeze
+          end
         end
 
         # Index of the next top-level statement, or body.size at EOF.

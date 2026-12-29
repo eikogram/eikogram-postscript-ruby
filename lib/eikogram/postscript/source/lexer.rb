@@ -16,8 +16,10 @@ module Eikogram
       class Lexer
         attr_reader :source, :position, :line, :column
 
-        def initialize(source)
+        def initialize(source, &on_data)
           @source = source.to_s
+          @on_data = on_data
+          @composite_depth = 0
           @position = 0
           @line = 1
           @column = 1
@@ -377,11 +379,56 @@ module Eikogram
               :operator
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
+          @saw_currentfile = true if bytes == "currentfile"
+          if @saw_currentfile && @composite_depth.zero? && DATA_READERS.include?(bytes)
+            scan_inline_data
+          end
+        end
+
+        DATA_READERS = %w[image imagemask colorimage readstring].freeze
+
+        def scan_inline_data
+          return unless whitespace_byte?(peek)
+
+          extent = InlineImage.new(@tokens).extent
+          return unless extent
+
+          # Only the operator's delimiter is consumed by the scanner. The
+          # very first sample may itself be whitespace, NUL or a percent.
+          operator_offset = @position - @tokens.last.value.bytesize
+          delimiter = advance
+          advance if delimiter == 13 && peek == 10
+          length = image_data_length(extent)
+          data = @source.byteslice(@position, length).b
+          token = Model::Token.new(:inline_data, data, line: @line, column: @column)
+          @on_data&.call(operator_offset, @position, token)
+          @tokens << token
+          @position += length
+          @line += data.count("\n")
+          last_lf = data.rindex("\n")
+          @column = last_lf ? length - last_lf : @column + length
+        end
+
+        def image_data_length(extent)
+          if extent == :ascii85
+            finish = @source.b.index("~>", @position)
+            return finish + 2 - @position if finish
+          elsif extent <= @source.bytesize - @position
+            return extent
+          end
+
+          raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
 
         def emit(type, value)
+          case type
+          when :proc_open, :array_open, :dict_open
+            @composite_depth += 1
+          when :proc_close, :array_close, :dict_close
+            @composite_depth -= 1 if @composite_depth.positive?
+          end
           @tokens << Model::Token.new(type, value, line: @line, column: @column)
           value.bytesize.times { advance }
         end

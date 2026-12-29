@@ -25,7 +25,8 @@ Status labels used below:
   every platform and under every locale.
 . *Canonical is idempotent.*
   `serialize(parse(serialize(p))) == serialize(p)`.
-. Output is plain ASCII text with `\n` line endings and a trailing newline.
+. Output is plain ASCII text with `\n` line endings and a trailing newline,
+  except for inline file data, which retains its original bytes.
 
 == Rules
 
@@ -81,13 +82,22 @@ Status labels used below:
  normalized).
 |Implemented
 
+|Inline file data
+|Write the payload immediately after the reader's newline, with no escaping
+ or line wrapping. Preserve an ASCII85 end marker as part of the payload.
+ If the reader has no payload, keep the following literal's delimiter
+ adjacent to the reader. Where no literal follows, an empty `%` comment
+ prevents the newline from starting a payload.
+|Implemented
+
 |Names
 |Literal names get a leading `/`; executable names are written bare.
 |Implemented
 
 |Operators
-|An operator is written as its keyword on its own line; operands are separate
- preceding statements.
+|An operator is written as its keyword on its own line, except for the
+ inline file boundary described above. Operands are separate preceding
+ statements.
 |Implemented
 
 |Header lines
@@ -128,7 +138,9 @@ Status labels used below:
 |Implemented
 
 |Line endings
-|`\n` only, one statement per line; no time, locale or environment input.
+|`\n` only outside inline file data, one statement per line except at
+ the inline file boundary described above.
+ No time, locale or environment input.
 |Implemented
 |===
 
