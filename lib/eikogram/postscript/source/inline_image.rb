@@ -10,9 +10,9 @@ module Eikogram
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
-        def initialize(tokens)
+        def initialize(tokens, end_index: tokens.length)
           @tokens = tokens
-          @index = tokens.length
+          @index = end_index
         end
 
         def extent

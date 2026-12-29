@@ -10,16 +10,24 @@ module Eikogram
       class Program
         attr_reader :header, :body, :dsc_comments
 
-        def initialize(header: Header.new, body: [], dsc_comments: [])
+        def initialize(header: Header.new, body: [], dsc_comments: [],
+                       delimited_readers: {})
           @header = header
           @body = body
           @dsc_comments = dsc_comments.dup.freeze
+          @delimited_readers = delimited_readers.dup.freeze
           freeze
+        end
+
+        # A whitespace separator after this operator would start inline data.
+        def delimited_reader?(statement)
+          @delimited_readers.key?(statement)
         end
 
         def with(header: nil, body: nil)
           Program.new(header: header || @header, body: body || @body,
-                      dsc_comments: @dsc_comments)
+                      dsc_comments: @dsc_comments,
+                      delimited_readers: @delimited_readers)
         end
 
         def append(statement)

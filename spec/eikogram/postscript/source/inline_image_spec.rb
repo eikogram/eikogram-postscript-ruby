@@ -5,6 +5,16 @@ require "spec_helper"
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
 
+  literal_sources = {
+    "readstring" => "currentfile 2 string readstring(ab)pop",
+    "image" => "1 1 8 [1 0 0 -1 0 1] currentfile image(a)pop",
+    "imagemask" => "1 1 true [1 0 0 -1 0 1] currentfile imagemask(a)pop",
+    "colorimage" => "1 1 8 [1 0 0 -1 0 1] currentfile false 3 " \
+                    "colorimage(abc)pop",
+  }
+  suffixes = ["<6162>", "/name", "[1]", "{1}", "<< /x 1 >>", "% comment\n",
+              "%%Marker\n"]
+
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       before do
@@ -12,7 +22,56 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           !Eikogram::Postscript::Source::NativeEngine.available?
       end
 
+      literal_sources.each do |reader, source|
+        it "round-trips a string immediately after #{reader} as a literal" do
+          program = ps.parse(source, engine: engine)
+          literal = program.body[-2]
+          expect(literal).to be_a(ps::Model::Literals::StringLiteral)
+          output = ps.serialize(program)
+          reparsed = ps.parse(output, engine: engine)
+          expect(reparsed.body[-3]).to eq(literal)
+          expect(reparsed.body[-2].keyword).to eq("pop")
+          expect(reparsed.body.grep(ps::Model::Program::InlineData)).to be_empty
+          expect(ps.serialize(reparsed)).to eq(output)
+        end
+      end
+
+      suffixes.each do |suffix|
+        it "keeps #{suffix.inspect} after readstring out of inline data" do
+          source = "currentfile 2 string readstring#{suffix} pop showpage"
+          program = ps.parse(source, engine: engine)
+          output = ps.serialize(program)
+          reparsed = ps.parse(output, engine: engine)
+          expect(reparsed.body.map(&:class)).to eq(program.body.map(&:class))
+          expect(reparsed.body[-2].keyword).to eq("pop")
+          expect(ps.serialize(reparsed)).to eq(output)
+        end
+      end
+
+      it "keeps the added showpage out of a reader at EOF" do
+        program = ps.parse("currentfile 2 string readstring", engine: engine)
+        output = ps.serialize(program)
+        reparsed = ps.parse(output, engine: engine)
+        expect(reparsed.body.last.keyword).to eq("showpage")
+        expect(ps.serialize(reparsed)).to eq(output)
+      end
+
+      it "allows a copied program to supply the reader's payload" do
+        program = ps.parse("currentfile 2 string readstring", engine: engine)
+        data = ps::Model::Program::InlineData.new("()")
+        output = ps.serialize(program.append(data))
+        expect(ps.parse(output, engine: engine).body[-2].bytes).to eq("()")
+      end
+
+      it "keeps normal line breaks for an image with a literal source" do
+        source = "currentfile pop 1 1 8 [1 0 0 -1 0 1] (x) image(a)pop"
+        output = ps.serialize(ps.parse(source, engine: engine))
+        expect(output).to include("image\n(a)\npop\n")
+      end
+
       {
+        "a binary payload starting with a string delimiter" =>
+          ["currentfile 4 string readstring", "(ab)"],
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],

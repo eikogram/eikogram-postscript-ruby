@@ -85,6 +85,9 @@ Status labels used below:
 |Inline file data
 |Write the payload immediately after the reader's newline, with no escaping
  or line wrapping. Preserve an ASCII85 end marker as part of the payload.
+ If the reader has no payload, keep the following literal's delimiter
+ adjacent to the reader. Where no literal follows, an empty `%` comment
+ prevents the newline from starting a payload.
 |Implemented
 
 |Names
@@ -92,8 +95,9 @@ Status labels used below:
 |Implemented
 
 |Operators
-|An operator is written as its keyword on its own line; operands are separate
- preceding statements.
+|An operator is written as its keyword on its own line, except for the
+ inline file boundary described above. Operands are separate preceding
+ statements.
 |Implemented
 
 |Header lines
@@ -134,7 +138,8 @@ Status labels used below:
 |Implemented
 
 |Line endings
-|`\n` only outside inline file data, one statement per line.
+|`\n` only outside inline file data, one statement per line except at
+ the inline file boundary described above.
  No time, locale or environment input.
 |Implemented
 |===
