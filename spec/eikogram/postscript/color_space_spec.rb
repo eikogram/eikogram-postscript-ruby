@@ -69,6 +69,12 @@ RSpec.describe Eikogram::Postscript::ColorSpace do
     expect(color_space.spot_colorants).to eq(["Spot"])
   end
 
+  it "reads DeviceN attributes after a bound tint procedure" do
+    color_space = space("[/DeviceN [/Spot] /DeviceGray {} bind " \
+                        "<< /Subtype /NChannel >>]")
+    expect(color_space.subtype).to eq("NChannel")
+  end
+
   it "reads minimal NChannel attributes and defaults to none" do
     color_space = space("[/DeviceN [/Cyan /Spot] /DeviceCMYK {pop} " \
                         "<< /Subtype /NChannel >>]")
@@ -79,6 +85,8 @@ RSpec.describe Eikogram::Postscript::ColorSpace do
   end
 
   it "keeps Separation at exactly four entries" do
+    expect { space("[/Separation /Spot /DeviceGray {} /bind]") }
+      .to raise_error(ArgumentError)
     expect { space("[/Separation /Spot /DeviceGray {} << >>]") }
       .to raise_error(ArgumentError)
     expect { space("[/DeviceN [/Spot] /DeviceGray {} 1]") }

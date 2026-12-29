@@ -133,6 +133,10 @@ module Eikogram
       end
 
       def read_tint_space(values)
+        # bind leaves the procedure on the stack. Keep it in the source literal.
+        if values[4].is_a?(Model::Operator) && values[4].keyword == "bind"
+          values = values.take(4) + values.drop(5)
+        end
         read_tint_length(values)
         @colorants = read_colorants(values[1])
         @components = colorants.length
