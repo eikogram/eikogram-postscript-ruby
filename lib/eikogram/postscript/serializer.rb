@@ -44,7 +44,7 @@ module Eikogram
           buffer << "showpage\n" if showpage
           buffer << "%%EOF\n"
         end
-        # Appending a non-ASCII DSC field can give the buffer its encoding.
+        # Hand-built programs can also supply UTF-8 names.
         buffer.force_encoding(Encoding::BINARY)
       end
 
@@ -106,9 +106,9 @@ module Eikogram
           if keyword == "+"
             # A colon-less comment or another orphan cannot absorb this line.
             buffer << "\n" unless orphan_safe
-            buffer << "%%+ #{value}\n"
+            buffer << "%%+ #{value}\n".b
           elsif value.nil?
-            buffer << "%%#{keyword}\n"
+            buffer << "%%#{keyword}\n".b
           else
             emit_dsc_text(buffer, keyword, value)
           end
@@ -120,8 +120,9 @@ module Eikogram
         # Each line break becomes a %%+ continuation, so no raw CR or LF
         # can end the comment early.
         first, *continuations = value.to_s.split(/\r\n|[\r\n]/, -1)
-        buffer << "%%#{keyword}: #{first}\n"
-        continuations.each { |line| buffer << "%%+ #{line}\n" }
+        # Keep DSC bytes compatible with binary PostScript names.
+        buffer << "%%#{keyword}: #{first}\n".b
+        continuations.each { |line| buffer << "%%+ #{line}\n".b }
       end
       private :emit_dsc_text
 
@@ -143,12 +144,12 @@ module Eikogram
         line = initial.dup
         items.each do |item|
           if line != continuation && line.bytesize + 1 + item.bytesize > 255
-            buffer << (line == initial ? prefix : line) << "\n"
+            buffer << (line == initial ? prefix : line).b << "\n"
             line = continuation.dup
           end
           line << " " << item
         end
-        buffer << line << "\n"
+        buffer << line.b << "\n"
       end
       private :emit_dsc_list
 
@@ -254,7 +255,7 @@ module Eikogram
       def emit_body_marker(statement, buffer)
         # Keep an orphan continuation detached after whitespace is normalized.
         buffer << "\n" if statement.text.lstrip.start_with?("+")
-        buffer << "%%" << statement.text << "\n"
+        buffer << "%%" << statement.text.b << "\n"
       end
       private :emit_body_marker
 

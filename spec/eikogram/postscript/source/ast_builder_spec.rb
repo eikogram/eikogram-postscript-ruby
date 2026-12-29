@@ -315,6 +315,8 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
   end
 
   [
+    "1e400",
+    "-1e400",
     "1e99999 pop",
     "-1e999",
     "[1e999] pop",
