@@ -236,13 +236,8 @@ module Eikogram
           statement.body.each { |s| emit_statement(s, buffer) }
           buffer << "}\n"
         when Model::Literals::Dictionary
-          buffer << "<<\n"
-          statement.entries.each do |k, v|
-            buffer << "/#{k} "
-            emit_inline(v, buffer)
-            buffer << "\n"
-          end
-          buffer << ">>\n"
+          emit_dictionary(statement, buffer, "\n")
+          buffer << "\n"
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
@@ -299,13 +294,7 @@ module Eikogram
           end
           buffer << "]"
         when Model::Literals::Dictionary
-          buffer << "<< "
-          statement.entries.each do |key, value|
-            buffer << "/" << key << " "
-            emit_inline(value, buffer)
-            buffer << " "
-          end
-          buffer << ">>"
+          emit_dictionary(statement, buffer, " ")
         when Model::Literals::Procedure
           buffer << "{ "
           statement.body.each do |inner|
@@ -314,6 +303,19 @@ module Eikogram
           end
           buffer << "}"
         end
+      end
+
+      def emit_dictionary(dictionary, buffer, separator)
+        buffer << "<<" << separator
+        pending_key = false
+        dictionary.body.each_with_index do |node, index|
+          key = !pending_key && node.is_a?(Model::Literals::Name) && node.literal?
+          buffer << (key ? separator : " ") unless index.zero?
+          emit_inline(node, buffer)
+          pending_key = key
+        end
+        buffer << separator unless dictionary.body.empty?
+        buffer << ">>"
       end
 
       # Dispatch: just emit the keyword. Operands are already in the

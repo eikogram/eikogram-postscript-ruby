@@ -174,18 +174,8 @@ module Eikogram
           start_index = find_index(after)
           body_tokens, end_index = match_until(start_index + 1, :dict_close,
                                                :dict_open)
-          entries = {}
-          pending_key = nil
           sub_nodes = sub_build(body_tokens, collected: collected)
-          sub_nodes.each do |node|
-            if pending_key
-              entries[pending_key] = node
-              pending_key = nil
-            elsif node.is_a?(Model::Literals::Name) && node.literal?
-              pending_key = node.value
-            end
-          end
-          dict = Model::Literals::Dictionary.new(entries)
+          dict = Model::Literals::Dictionary.from_body(sub_nodes)
           @stack.push(dict)
           append_statement(dict, collected)
           end_index - start_index + 1
