@@ -56,6 +56,28 @@ RSpec.describe Eikogram::Postscript::Model::Operators::Color do
       expect(space.tint_transform).to be_a(Eikogram::Postscript::Model::Literals::Procedure)
     end
 
+    it "reads a bound Separation tint and preserves bind on serialization" do
+      source = "[/Separation (Spot) /DeviceCMYK {0 0 0} bind] setcolorspace"
+      program = Eikogram::Postscript.parse(source)
+      space = program.body.last.space
+      expect(space.family).to eq("Separation")
+      expect(space.colorants).to eq(["Spot"])
+      expect(space.alternate.family).to eq("DeviceCMYK")
+      expect(space.tint_transform).to equal(program.body.first[3])
+      expect(Eikogram::Postscript.serialize(program)).to include("bind")
+    end
+
+    it "reads a bound DeviceN tint without attributes" do
+      source = "[/DeviceN [(Cyan) (Spot)] /DeviceCMYK {0 0} bind] setcolorspace"
+      program = Eikogram::Postscript.parse(source)
+      space = program.body.last.space
+      expect(space.family).to eq("DeviceN")
+      expect(space.colorants).to eq(%w[Cyan Spot])
+      expect(space.alternate.family).to eq("DeviceCMYK")
+      expect(space.tint_transform).to equal(program.body.first[3])
+      expect(space.attributes).to be_nil
+    end
+
     it "parses a Separation and preserves its operands through serialization" do
       source = "[/Separation /Spot /DeviceCMYK {0 exch 0 0}] " \
                "setcolorspace showpage"
