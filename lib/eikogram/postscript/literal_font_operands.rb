@@ -45,6 +45,7 @@ module Eikogram
         case node
         when Model::Literals::Name then node.value if node.literal?
         when Model::Literals::StringLiteral then node.value
+        when Model::Literals::HexLiteral then node.bytes
         end
       end
 

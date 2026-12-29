@@ -83,6 +83,20 @@ RSpec.describe Eikogram::Postscript::Model do
         expect(reparsed.font_resources).to eq(composite.font_resources)
       end
 
+      it "decodes a hexadecimal font name for findfont" do
+        program = Eikogram::Postscript.parse("<48656C766574696361> findfont")
+        expect(program.font_resources.map(&:to_a)).to eq([%w[Helvetica Font]])
+      end
+
+      it "keeps the composite and CMap with a hexadecimal descendant" do
+        program = Eikogram::Postscript.parse(
+          "/Comp /Map [/First <53 65 63 6F 6E 64>] composefont",
+        )
+        expect(program.font_resources.map(&:to_a)).to eq(
+          [%w[Comp Font], %w[Map CMap], %w[First CIDFont], %w[Second CIDFont]],
+        )
+      end
+
       it "distinguishes categories and lists each named resource once" do
         program = Eikogram::Postscript.parse(<<~PS)
           /Face << >> definefont pop
