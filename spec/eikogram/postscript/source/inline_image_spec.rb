@@ -5,6 +5,9 @@ require "timeout"
 
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
+  let(:named_image) do
+    "w 2 8 [3 0 0 2 0 0] {currentfile s readhexstring pop} image"
+  end
   let(:hex_image) do
     "/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
       "{currentfile s readhexstring pop} image"
@@ -27,8 +30,22 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "a local dictionary" => "/w 3 def 1 dict begin /w 300 def end",
     "store" => "/w 300 def /w 3 store",
     "a setter procedure" => "/w 300 def /setw { /w 3 def } def setw",
+    "a setter argument" => "/w 300 def /setw { /w exch def } def 3 setw",
+    "addition" => "/w 300 def /w 1 2 add def",
+    "subtraction" => "/w 300 def /w 10 7 sub def",
+    "integer division" => "/w 300 def /w 6 2 idiv def",
+    "a userdict write" => "/w 300 def userdict /w 3 put",
     "restore" => "/w 3 def save /w 300 def restore",
   }
+  unresolved_writes = [
+    "3 /w 1 index def pop",
+    "/v 3 def /w /v load def",
+    "/w 9 sqrt cvi def",
+    "/w 9 sqrt cvi store",
+    "/setw { /w 9 sqrt cvi def } def setw",
+    "userdict /w 9 sqrt cvi put",
+    "/d << /w 3 >> def d begin",
+  ]
   hex_sources = {
     "an image procedure" => "/go { 3 #{image_args} } def go",
     "a wrapped reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] {r} image",
@@ -189,8 +206,7 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
 
       bindings.each do |context, setup|
         it "keeps drawing commands after a width changed by #{context}" do
-          source = "#{setup} /s 3 string def w 2 8 [3 0 0 2 0 0] " \
-                   "{currentfile s readhexstring pop} image\n00ff00\n00ff00\n" \
+          source = "#{setup} /s 3 string def #{named_image}\n00ff00\n00ff00\n" \
                    "0 0 moveto 10 10 lineto stroke\nshowpage\n"
           body = ps.parse(source, engine: engine).body
           expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
@@ -198,6 +214,37 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
             .to eq(%w[moveto lineto stroke showpage])
         end
+      end
+
+      it "uses the width in a dictionary literal only until end" do
+        source = "/s 3 string def /w 1 def << /w 3 >> begin #{named_image}\n" \
+                 "00ff00\n00ff00\nend #{named_image}\nffff\nshowpage"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq(["00ff00\n00ff00", "ffff"])
+        expect(body.grep(ps::Model::Operator).map(&:keyword))
+          .to include("end", "showpage")
+      end
+
+      unresolved_writes.each do |write|
+        it "discards the old width after an unresolved write with #{write}" do
+          source = "/w 300 def #{write} /s 3 string def #{named_image}\n" \
+                   "00ff00\n00ff00\n0 0 moveto 10 10 lineto stroke\nshowpage\n"
+          body = ps.parse(source, engine: engine).body
+          expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+            .to eq(%w[moveto lineto stroke showpage])
+        end
+      end
+
+      it "keeps drawing commands after a binary image with a redefined width" do
+        source = "/w 300 def /w 1 2 add def /s 3 string def w 2 8 " \
+                 "[3 0 0 2 0 0] {currentfile s readstring pop} image\n" \
+                 "abcdef\n0 0 moveto 10 10 lineto stroke\nshowpage\n"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq(["abcdef"])
+        expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+          .to eq(%w[moveto lineto stroke showpage])
       end
 
       it "accepts a short hex image at EOF" do

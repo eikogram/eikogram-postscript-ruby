@@ -13,6 +13,9 @@ module Eikogram
         # operands until their names are invoked, so their defs stay local
         # to the procedure text during scanning.
         class Bindings
+          SCOPES = %w[begin end save restore].freeze
+          MUTATIONS = (SCOPES + %w[def store put undef]).freeze
+
           def initialize
             @dictionaries = [{}]
             @saves = []
@@ -20,42 +23,65 @@ module Eikogram
           end
 
           def [](name)
-            dictionary(name)&.fetch(name)
+            dictionary(name)&.[](name)
           end
 
           # Process each top-level operator once. Give the lexer and AST
           # builder the same reader even when a delimiter prevents a read.
           def observe(tokens, end_index = tokens.length)
             word = tokens[end_index - 1].value
-            procedure = self[word]
-            update(word, procedure, tokens, end_index)
-            return unless Lexer::DATA_READERS.include?(word) ||
-              (procedure.is_a?(Array) && procedure.first == "{")
+            procedure = procedure_for(word)
+            if procedure || MUTATIONS.include?(word)
+              cursor = InlineImage.new(tokens, end_index: end_index - 1,
+                                               bindings: self)
+              update(word, procedure, cursor)
+            end
+            return unless Lexer::DATA_READERS.include?(word) || procedure
 
             InlineImage.new(tokens, end_index: end_index, bindings: self)
           end
 
           private
 
-          def update(word, procedure, tokens, end_index)
+          def procedure_for(word)
+            value = self[word]
+            value if value.is_a?(Array) && value.first == "{"
+          end
+
+          def update(word, procedure, cursor)
             case word
-            when "begin", "end", "save", "restore" then scope(word)
-            when "def", "store"
-              cursor = InlineImage.new(tokens, end_index: end_index - 1)
-              pair = cursor.binding_pair
-              assign(*pair, word) if pair
-            else
-              apply_setter(procedure)
+            when *SCOPES then scope(word, cursor)
+            when "undef" then invalidate
+            when "def", "store", "put" then write(cursor, word)
+            else apply_setter(procedure, cursor)
             end
           end
 
-          def scope(word)
+          def scope(word, cursor)
             case word
-            when "begin" then @dictionaries.push({})
+            when "begin" then @dictionaries.push(cursor.scope)
             when "end" then @dictionaries.pop if @dictionaries.size > 1
             when "save" then @saves.push(@changes.size)
             when "restore" then restore
             end
+          end
+
+          def write(cursor, word)
+            pair = cursor.binding_pair
+            return invalidate unless pair
+
+            target = word == "put" ? cursor.put_target : word
+            return invalidate unless target
+
+            assign(*pair, target)
+          end
+
+          # A write with an unknown key can supersede any previous size or
+          # reader. Fall back to ordinary tokens until a new definition.
+          def invalidate
+            @dictionaries.each(&:clear)
+            @changes.clear
+            @saves.fill(0)
           end
 
           def restore
@@ -69,23 +95,33 @@ module Eikogram
           end
 
           def dictionary(name)
-            @dictionaries.reverse_each { |dict| return dict if dict.key?(name) }
-            nil
+            @dictionaries.reverse_each.find do |dict|
+              dict.key?(name) || dict.default
+            end
           end
 
           def assign(name, value, operation)
+            target = @dictionaries.first if operation == "userdict"
             target = dictionary(name) if operation == "store"
             target ||= @dictionaries.last
             @changes << [target, name, target[name]] unless @saves.empty?
-            target[name] = value
+            target[name] = value || :unknown
           end
 
-          def apply_setter(procedure)
+          def apply_setter(procedure, cursor)
             case procedure
-            in ["{", String => key, Integer => value, "def" | "store" => op]
-              assign(key.delete_prefix("/"), value, op) if key.start_with?("/")
+            in ["{", %r{\A/} => key, Integer | "exch" => value,
+                "def" | "store" => op]
+              value = cursor.dimension if value == "exch"
+              assign(key.delete_prefix("/"), value, op)
             else
-              nil
+              invalidate if may_write?(procedure)
+            end
+          end
+
+          def may_write?(procedure)
+            procedure.flatten.any? do |op|
+              MUTATIONS.include?(op) || procedure_for(op)
             end
           end
         end
@@ -114,17 +150,74 @@ module Eikogram
           image_extent(source) { positional_extent(components) }
         end
 
-        # Only inspect the operands immediately before def or store.
+        # A literal dictionary can shadow a previously known dimension.
+        # An opaque dictionary may shadow any name until the matching end.
+        def scope
+          entries = operand
+          return {} if entries == "dict"
+          return Hash.new(:unknown) unless dictionary?(entries)
+
+          entries.drop(1).each_slice(2).with_object({}) do |(key, value), dict|
+            return Hash.new(:unknown) unless literal_name?(key)
+
+            dict[key.delete_prefix("/")] = value || :unknown
+          end
+        end
+
+        def put_target
+          target = operand
+          target if %w[userdict currentdict].include?(target)
+        end
+
+        # Only trust the key once the entire value has been consumed. In
+        # /w /v load def, for example, /v belongs to the expression for w.
         def binding_pair
-          value = operand
-          key = operand
-          value = operand if value == "exch"
-          return unless key.is_a?(String) && key.start_with?("/")
+          value = operand || :unknown
+          if value == "exch"
+            key = operand
+            value = dimension
+          else
+            value = binding_value(value)
+            return unless value
+
+            key = operand
+          end
+          return unless literal_name?(key)
 
           [key.delete_prefix("/"), value]
         end
 
+        # Resolve simple integer expressions without executing PostScript.
+        def dimension(value = operand, depth = 0)
+          return if depth >= AstBuilder::MAX_PROC_DEPTH
+          return value unless value.is_a?(String)
+          return @bindings[value] unless %w[add sub mul idiv].include?(value)
+
+          right = dimension(operand, depth + 1)
+          left = dimension(operand, depth + 1)
+          calculate(value, left, right) if integer?(left) && integer?(right)
+        end
+
         private
+
+        def binding_value(value)
+          return value unless value.is_a?(String)
+          return :unknown if literal_name?(value)
+          return :unknown if value == "string" && dimension
+
+          number = dimension(value)
+          number if integer?(number)
+        end
+
+        # Repeated definitions can reuse the same integer on both sides.
+        # Only fold arithmetic within the PostScript integer range.
+        def integer?(value)
+          value.is_a?(Integer) && value.bit_length <= 31
+        end
+
+        def literal_name?(value)
+          value.is_a?(String) && value.start_with?("/")
+        end
 
         def image_operator
           word = operand
@@ -171,8 +264,7 @@ module Eikogram
           case source
           in "load"
             name = operand
-            @bindings[name.delete_prefix("/")] if name.is_a?(String) &&
-              name.start_with?("/")
+            @bindings[name.delete_prefix("/")] if literal_name?(name)
           in ["{", String => name]
             @bindings[name]
           else
@@ -188,26 +280,12 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        # Resolve simple integer expressions without executing PostScript.
-        def dimension(depth = 0)
-          return if depth >= AstBuilder::MAX_PROC_DEPTH
-
-          value = operand
-          return value unless value.is_a?(String)
-          return @bindings[value] unless %w[add sub mul].include?(value)
-
-          right = dimension(depth + 1)
-          left = dimension(depth + 1)
-          calculate(value, left, right)
-        end
-
         def calculate(value, left, right)
-          return unless left.is_a?(Integer) && right.is_a?(Integer)
-
           case value
           when "add" then left + right
           when "sub" then left - right
           when "mul" then left * right
+          when "idiv" then left.quo(right).truncate unless right.zero?
           end
         end
 
