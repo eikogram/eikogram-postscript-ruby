@@ -400,14 +400,33 @@ module Eikogram
         end
 
         def image_data_length(extent)
-          if extent == :ascii85
+          case extent
+          when InlineImage::HexData
+            length = hex_data_length(extent.byte_count)
+            return length if length
+          when :ascii85
             finish = @source.b.index("~>", @position)
             return finish + 2 - @position if finish
-          elsif extent <= @source.bytesize - @position
-            return extent
+          else
+            return extent if extent <= @source.bytesize - @position
           end
 
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
+        end
+
+        # readhexstring consumes two digits per sample byte, ignoring whitespace.
+        def hex_data_length(byte_count)
+          remaining = byte_count * 2
+          offset = 0
+          while (byte = peek(offset))
+            offset += 1
+            next if whitespace_byte?(byte)
+            break unless hex_digit_byte?(byte)
+
+            remaining -= 1
+            return offset if remaining.zero?
+          end
+          nil
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/

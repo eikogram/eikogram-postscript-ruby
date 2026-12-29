@@ -15,6 +15,8 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   suffixes = ["<6162>", "/name", "[1]", "{1}", "<< /x 1 >>", "% comment\n",
               "%%Marker\n"]
 
+  hex_rows = %w[5e9999 5E9999]
+
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       before do
@@ -72,6 +74,9 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       {
         "a binary payload starting with a string delimiter" =>
           ["currentfile 4 string readstring", "(ab)"],
+        "hex rows with whitespace between digits" =>
+          ["2 2 8 [2 0 0 2 0 0] {currentfile 2 string readhexstring pop} image",
+           "0 aFF\n5E99"],
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],
@@ -126,6 +131,18 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           output = ps.serialize(program)
           expect(output).to include("\n#{bytes}\n")
           expect(ps.parse(output, engine: engine).body[-2].bytes).to eq(bytes)
+        end
+      end
+
+      hex_rows.each do |row|
+        it "keeps #{row} as hex image data through serialization" do
+          source = "/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
+                   "{currentfile s readhexstring pop} image\n00ff00\n#{row}\n"
+          program = ps.parse(source, engine: engine)
+          expect(program.body.last).to be_a(ps::Model::Program::InlineData)
+          expect(program.body.last.bytes).to eq("00ff00\n#{row}")
+          reparsed = ps.parse(ps.serialize(program), engine: engine)
+          expect(reparsed.body[-2].bytes).to eq(program.body.last.bytes)
         end
       end
 

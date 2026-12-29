@@ -7,6 +7,8 @@ module Eikogram
       # ASCII85 streams. Work backwards from the image operator so an
       # unrelated currentfile elsewhere cannot turn later code into data.
       class InlineImage
+        HexData = Struct.new(:byte_count)
+
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
@@ -25,11 +27,7 @@ module Eikogram
           source = operand
           return dictionary_extent(source) if dictionary?(source)
 
-          file = data_file(source)
-          return :ascii85 if file == :ascii85
-          return unless file == "currentfile"
-
-          positional_extent(components)
+          image_extent(source) { positional_extent(components) }
         end
 
         private
@@ -57,10 +55,23 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        # Match the file and buffer consumed by readstring. The read has
+        def image_extent(source)
+          case data_file(source)
+          when :ascii85 then :ascii85
+          when "currentfile" then yield
+          when :hex
+            count = yield
+            HexData.new(count) if count
+          end
+        end
+
+        # Match the file and buffer consumed by the reader. The read has
         # already happened by the time the procedure handles its boolean.
         def data_file(source)
           case source
+          in ["{", "currentfile", _, "readhexstring", *] |
+             ["{", "currentfile", _, "string", "readhexstring", *]
+            :hex unless source[2] == "pop"
           in ["{", _, _, "readstring", *] |
              ["{", _, _, "string", "readstring", *]
             source[1] unless source[2] == "pop"
@@ -74,13 +85,11 @@ module Eikogram
         end
 
         def dictionary_extent(entries)
-          file = data_file(field(entries, "/DataSource"))
-          return :ascii85 if file == :ascii85
-          return unless file == "currentfile"
-
-          byte_count(field(entries, "/Width"), field(entries, "/Height"),
-                     field(entries, "/BitsPerComponent"),
-                     decode_components(field(entries, "/Decode")))
+          image_extent(field(entries, "/DataSource")) do
+            byte_count(field(entries, "/Width"), field(entries, "/Height"),
+                       field(entries, "/BitsPerComponent"),
+                       decode_components(field(entries, "/Decode")))
+          end
         end
 
         def decode_components(decode)
