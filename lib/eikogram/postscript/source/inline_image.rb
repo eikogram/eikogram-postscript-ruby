@@ -12,9 +12,13 @@ module Eikogram
 
         READERS = %w[image imagemask colorimage readstring].freeze
 
+        Scope = Struct.new(:bindings, :duplicate_index)
+        private_constant :Scope
+
         def initialize(tokens)
           @tokens = tokens
-          @dictionaries = [{}]
+          @dictionaries = [Scope.new({})]
+          @literal_bindings = {}.compare_by_identity
           @locals = {}
           @operands = []
         end
@@ -38,26 +42,54 @@ module Eikogram
           procedure_extent(binding) if binding in ["{", *]
         end
 
+        # The AST builder keys its procedure bindings by this same identity.
+        def current_dictionary
+          @dictionaries.last.bindings
+        end
+
         private
 
         def change_scope(word)
           if word == "begin"
-            @dictionaries << {}
+            value = operand
+            duplicate = value == "dup"
+            value = operand if duplicate
+            dictionary = dictionary_bindings(value)
+            @dictionaries << Scope.new(dictionary, duplicate && @index)
           elsif @dictionaries.size > 1
-            @dictionaries.pop
+            @closed_scope = @dictionaries.pop
+            @duplicate_at = @closed_scope.duplicate_index && @index
           end
           nil
         end
 
+        # Keep a literal dictionary's entries intact for /name load image.
+        def dictionary_bindings(value)
+          dictionary = dictionary_value(value)
+          return @literal_bindings[dictionary] ||= {} if dictionary?(dictionary)
+
+          dictionary || {}
+        end
+
+        def dictionary_value(value)
+          if value == "dict"
+            operand # capacity
+            return {}
+          end
+
+          value = resolve(value) if value.is_a?(String)
+          value if value.is_a?(Hash) || dictionary?(value)
+        end
+
         def definition(name, fallback = nil)
-          @dictionaries.reverse_each do |dictionary|
-            return dictionary[name] if dictionary.key?(name)
+          @dictionaries.reverse_each do |scope|
+            return scope.bindings[name] if scope.bindings.key?(name)
           end
           fallback
         end
 
         def define_operand(end_index)
-          record_definition(@dictionaries.last)
+          record_definition(current_dictionary, definition_value(operand))
           @after_definition = end_index
           @before_definition = @index
           nil
@@ -115,13 +147,23 @@ module Eikogram
           @locals.fetch(value) { definition(value, value) }
         end
 
-        def record_definition(bindings)
-          value = operand
+        def record_definition(bindings, value = operand)
           operand if value == "string" # buffer length
           key = operand
           return unless key.is_a?(String) && key.start_with?("/")
 
           bindings[key.delete_prefix("/")] = value == "exch" ? operand : value
+        end
+
+        # /P n dict dup begin ... end def leaves the original dictionary
+        # and its key on the operand stack while the duplicate is in use.
+        def definition_value(value)
+          if value == "end" && @duplicate_at == @index
+            @index = @closed_scope.duplicate_index
+            return @closed_scope.bindings
+          end
+
+          dictionary_value(value) || value
         end
 
         def data_source

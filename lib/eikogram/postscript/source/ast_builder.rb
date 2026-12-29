@@ -27,6 +27,7 @@ module Eikogram
           @delimited_readers = {}.compare_by_identity
           @inline_image = InlineImage.new(tokens)
           @dict_stack = [{}] # global dictionary
+          @dictionary_bindings = {}.compare_by_identity
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -55,20 +56,20 @@ module Eikogram
             token = tokens[i]
             break if terminators.include?(token&.type)
 
+            reader = token.type == :operator && reader_extent_at(i)
             i += consume_token(token, collected)
-            record_reader_boundary(i) if token.type == :operator
+            @delimited_readers[@body.last] = true if reader
           end
           collected
         end
 
-        # When the reader was immediately followed by a delimiter or EOF,
-        # adding whitespace would make the lexer consume the next statement.
-        def record_reader_boundary(index)
+        # Track dictionary changes before resolving the operator. Readers
+        # followed by a delimiter or EOF must keep that boundary on output.
+        def reader_extent_at(index)
           return unless recursion_depth.zero?
-          return if tokens[index]&.type == :inline_data
-          return unless @inline_image.extent_at(index)
+          return if tokens[index + 1]&.type == :inline_data
 
-          @delimited_readers[@body.last] = true
+          @inline_image.extent_at(index + 1)
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
@@ -297,13 +298,19 @@ module Eikogram
         def apply_side_effects(operator)
           case operator
           when Model::Operators::Dictionary::Begin
-            @dict_stack << {}
+            @dict_stack << dictionary_bindings
           when Model::Operators::Dictionary::End
             @dict_stack.pop if @dict_stack.size > 1
           when Model::Operators::Dictionary::Def
             @dict_stack.last[operator.key.to_s.delete_prefix("/")] =
               operator.value
           end
+        end
+
+        def dictionary_bindings
+          return {} unless recursion_depth.zero?
+
+          @dictionary_bindings[@inline_image.current_dictionary] ||= {}
         end
 
         def lookup_user_definition(name)

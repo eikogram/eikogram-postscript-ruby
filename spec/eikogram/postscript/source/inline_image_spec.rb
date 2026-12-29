@@ -134,6 +134,11 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "a hex procedure supplied by load" =>
           ["/r {currentfile 4 string readhexstring pop} bind def " \
            "4 2 8 [4 0 0 2 0 0] /r load image", "1234e567\n00000000"],
+        "a hex image dictionary supplied by load" =>
+          ["/img << /ImageType 1 /Width 4 /Height 2 /BitsPerComponent 8 " \
+           "/ImageMatrix [4 0 0 2 0 0] /Decode [0 1] " \
+           "/DataSource {currentfile 4 string readhexstring pop} >> def " \
+           "/img load image", "1234e567\n00000000"],
         "three planar hex sources" =>
           ["/r {currentfile 4 string readhexstring pop} def " \
            "4 2 8 [4 0 0 2 0 0] {r} {r} {r} true 3 colorimage",
@@ -278,6 +283,55 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         expect(data.map(&:bytes)).to eq(
           ["1234e567 00000000", "00001020 00000001"],
         )
+      end
+
+      hex_rows.each do |samples|
+        it "reads #{samples.inspect} after reopening a prolog dictionary" do
+          source = "%%BeginProlog\n/P 5 dict def P begin /s 4 string def " \
+                   "/w 4 def /h 2 def " \
+                   "/row {currentfile s readhexstring pop} def " \
+                   "/draw {w h 8 [w 0 0 h 0 0] {row} image} def end\n" \
+                   "%%EndProlog\nP begin draw\n#{samples}\nend showpage\n"
+          program = ps.parse(source, engine: engine)
+          expect(program.body[-4]).to be_a(ps::Model::InvokeProcedure)
+          expect(program.body[-3].bytes).to eq(samples)
+          output = ps.serialize(program)
+          expect(output).to include("draw\n#{samples}\nend\nshowpage\n")
+          expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
+        end
+      end
+
+      it "retains a dictionary populated before its def" do
+        source = "/P 2 dict dup begin /draw { #{hex_reader} } def end def " \
+                 "P begin draw\n1234e567 00000000\nend showpage\n"
+        program = ps.parse(source, engine: engine)
+        expect(program.body[-4]).to be_a(ps::Model::InvokeProcedure)
+        expect(program.body[-3].bytes).to eq("1234e567 00000000")
+      end
+
+      it "retains definitions only on the original dictionary object" do
+        source = "/P << >> def P begin /draw { #{hex_reader} } def end " \
+                 "/alias P def /P << >> def P begin /draw { newpath } def " \
+                 "draw 0 0 moveto end " \
+                 "alias begin draw\n1234e567 00000000\nend showpage\n"
+        program = ps.parse(source, engine: engine)
+        expect(program.body[-4]).to be_a(ps::Model::InvokeProcedure)
+        expect(program.body[-3].bytes).to eq("1234e567 00000000")
+        expect(ps.serialize(program)).to include("draw\n0\n0\nmoveto\nend\n")
+      end
+
+      it "keeps dictionaries with the same name in different scopes distinct" do
+        source = "/P 2 dict def P begin /draw { #{hex_reader} } def end " \
+                 "1 dict begin /P 1 dict def P begin /draw {newpath} def " \
+                 "end P begin draw 0 0 moveto end end " \
+                 "P begin draw\n00001020 00000001\nend showpage\n"
+        program = ps.parse(source, engine: engine)
+        calls = program.body.grep(ps::Model::InvokeProcedure)
+        expect(calls.map(&:procedure)).to eq(
+          program.body.grep(ps::Model::Literals::Procedure).reverse,
+        )
+        data = program.body.grep(ps::Model::Program::InlineData)
+        expect(data.map(&:bytes)).to eq(["00001020 00000001"])
       end
 
       short_image_tails.each do |boundary, tail|
