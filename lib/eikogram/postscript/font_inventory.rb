@@ -342,22 +342,20 @@ module Eikogram
 
       def scan_operator(nodes, index, dictionaries, resource = nil)
         node = nodes[index]
-        return unless node.is_a?(Model::UnknownOperator)
-
-        if node.keyword == "usecmap"
-          record_usecmap(nodes[index - 1], resource) if index >= 1
-        elsif index >= 2
-          scan_font_operator(node.keyword, nodes, index, dictionaries)
+        case node
+        when Model::Operators::Font::Definefont
+          register_font(nodes, index, dictionaries) if index >= 2
+        when Model::Operators::Font::Composefont
+          record_composite(nodes, index) if index >= 3
+        when Model::UnknownOperator
+          scan_unknown_operator(node.keyword, nodes, index, resource)
         end
       end
 
-      def scan_font_operator(keyword, nodes, index, dictionaries)
-        case keyword
-        when "definefont"
-          register_font(nodes, index, dictionaries)
-        when "composefont"
-          record_composite(nodes, index) if index >= 3
-        when "StartData"
+      def scan_unknown_operator(keyword, nodes, index, resource)
+        if keyword == "usecmap"
+          record_usecmap(nodes[index - 1], resource) if index >= 1
+        elsif keyword == "StartData" && index >= 2
           record_cff(nodes[index - 2]) if nodes[index - 1].is_a?(Model::Literals::Number)
         end
       end

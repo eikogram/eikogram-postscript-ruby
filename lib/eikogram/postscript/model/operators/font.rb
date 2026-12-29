@@ -26,6 +26,89 @@ module Eikogram
             end
           end
 
+          # Either keyword accepts a point size or transformation matrix.
+          class Selectfont < Operator
+            register_as "selectfont", consumes: 2, produces: 0
+            attr_reader :name, :scale
+            alias size scale
+
+            UNSET = Object.new.freeze
+            private_constant :UNSET
+
+            def initialize(name:, scale: UNSET, size: UNSET)
+              if scale.equal?(UNSET) == size.equal?(UNSET)
+                raise ArgumentError, "provide exactly one of scale: or size:"
+              end
+
+              @name = name
+              @scale = scale.equal?(UNSET) ? size : scale
+              freeze
+            end
+
+            def operand_values = [name, scale]
+
+            def self.from_operands(stack)
+              scale = stack.pop
+              new(name: stack.pop, scale: scale)
+            end
+          end
+
+          class Definefont < Operator
+            register_as "definefont", consumes: 2, produces: 1
+            attr_reader :name, :font
+
+            def initialize(name:, font:)
+              @name = name
+              @font = font
+              freeze
+            end
+
+            def operand_values = [name, font]
+
+            def self.from_operands(stack)
+              font = stack.pop
+              new(name: stack.pop, font: font)
+            end
+          end
+
+          # The resource operators are modeled in Resource; font code reaches
+          # them under these names.
+          Findresource = Resource::Findresource
+          Defineresource = Resource::Defineresource
+
+          class Composefont < Operator
+            register_as "composefont", consumes: 3, produces: 1
+            attr_reader :name, :cmap, :cid_fonts
+
+            def initialize(name:, cmap:, cid_fonts:)
+              @name = name
+              @cmap = cmap
+              @cid_fonts = cid_fonts
+              freeze
+            end
+
+            def operand_values = [name, cmap, cid_fonts]
+
+            def self.from_operands(stack)
+              cid_fonts = stack.pop
+              cmap = stack.pop
+              new(name: stack.pop, cmap: cmap, cid_fonts: cid_fonts)
+            end
+
+            # Names as written, without evaluating the array.
+            def direct_cid_fonts
+              return [] unless cid_fonts.is_a?(Literals::ArrayLiteral) ||
+                cid_fonts.is_a?(Array)
+
+              cid_fonts.select do |item|
+                case item
+                when Literals::Name then item.literal?
+                when Literals::StringLiteral, String then true
+                end
+              end
+            end
+          end
+
           # Returns a new font dictionary scaled to the given size.
           class Scalefont < Operator
             register_as "scalefont", consumes: 2, produces: 1
@@ -56,23 +139,6 @@ module Eikogram
 
             def self.from_operands(stack)
               new(font: stack.pop)
-            end
-          end
-
-          # The scale can be a point size or a transformation matrix.
-          class Selectfont < Operator
-            register_as "selectfont", consumes: 2
-            attr_reader :name, :size
-
-            def initialize(name:, size:)
-              @name = name
-              @size = size
-              freeze
-            end
-
-            def self.from_operands(stack)
-              size = stack.pop
-              new(name: stack.pop, size: size)
             end
           end
 
