@@ -25,14 +25,21 @@ module Eikogram
           source = operand
           return dictionary_extent(source) if dictionary?(source)
 
-          file = data_file(source)
-          return :ascii85 if file == :ascii85
-          return unless file == "currentfile"
-
-          positional_extent(components)
+          image_extent(source) { positional_extent(components) }
         end
 
         private
+
+        def image_extent(source)
+          file = data_file(source)
+          return :ascii85 if file == :ascii85
+          return unless ["currentfile", :hex].include?(file)
+
+          size = yield
+          return unless size
+
+          file == :hex ? [:hex, size] : size
+        end
 
         def string_length
           return unless operand == "string"
@@ -57,13 +64,16 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        # Match the file and buffer consumed by readstring. The read has
+        # Match the file and buffer consumed by the reader. The read has
         # already happened by the time the procedure handles its boolean.
         def data_file(source)
           case source
           in ["{", _, _, "readstring", *] |
              ["{", _, _, "string", "readstring", *]
             source[1] unless source[2] == "pop"
+          in ["{", "currentfile", _, "readhexstring", *] |
+             ["{", "currentfile", _, "string", "readhexstring", *]
+            :hex unless source[2] == "pop"
           else
             source
           end
@@ -74,13 +84,11 @@ module Eikogram
         end
 
         def dictionary_extent(entries)
-          file = data_file(field(entries, "/DataSource"))
-          return :ascii85 if file == :ascii85
-          return unless file == "currentfile"
-
-          byte_count(field(entries, "/Width"), field(entries, "/Height"),
-                     field(entries, "/BitsPerComponent"),
-                     decode_components(field(entries, "/Decode")))
+          image_extent(field(entries, "/DataSource")) do
+            byte_count(field(entries, "/Width"), field(entries, "/Height"),
+                       field(entries, "/BitsPerComponent"),
+                       decode_components(field(entries, "/Decode")))
+          end
         end
 
         def decode_components(decode)

@@ -75,6 +75,15 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],
+        "hex rows resembling an overflowing exponent" =>
+          ["/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+           "{currentfile s readhexstring pop} image", "1234e567\n00000000"],
+        "hex rows with leading zeros" =>
+          ["/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+           "{currentfile s readhexstring pop} image", "00001020\n00000001"],
+        "wrapped hex samples with an explicit buffer size" =>
+          ["2 1 8 [2 0 0 1 0 0] {currentfile 2 string readhexstring pop} image",
+           " aB\t0\nF"],
         "a bound binary row procedure" =>
           ["1 1 8 [1 0 0 -1 0 1] " \
            "{currentfile 1 string readstring pop} bind image", "}"],
