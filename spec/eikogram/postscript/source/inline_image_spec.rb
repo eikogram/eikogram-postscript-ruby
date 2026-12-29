@@ -30,6 +30,7 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
     "a local dictionary" => "/w 3 def 1 dict begin /w 300 def end",
     "store" => "/w 300 def /w 3 store",
     "a setter procedure" => "/w 300 def /setw { /w 3 def } def setw",
+    "a loaded setter" => "/a { /w 3 def } def /b /a load def /w 300 def b",
     "a setter argument" => "/w 300 def /setw { /w exch def } def 3 setw",
     "a taken if" => "/w 300 def true { /w 3 def } if",
     "a skipped if" => "/w 3 def false { /w 300 def } if",
@@ -73,6 +74,14 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   ]
   hex_sources = {
     "an image procedure" => "/go { 3 #{image_args} } def go",
+    "a procedure that restores graphics state after image" =>
+      "/go { gsave 3 #{image_args} grestore } def go",
+    "a named dictionary width" =>
+      "/w 3 def << /ImageType 1 /Width w /Height 2 /BitsPerComponent 8 " \
+      "/Decode [0 1] /ImageMatrix [3 0 0 2 0 0] " \
+      "/DataSource #{reader_proc} >> image",
+    "a named current file" =>
+      "/f currentfile def 3 2 8 [3 0 0 2 0 0] {f s readhexstring pop} image",
     "a wrapped reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] {r} image",
     "an exchanged width" => "3 /w exch def w #{image_args}",
     "a product" => "1 3 mul #{image_args}",
@@ -229,7 +238,25 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           program = ps.parse(source, engine: engine)
           expect(program.body[-2].bytes).to eq("00ff00\n5e9999")
           expect(program.body.last.keyword).to eq("showpage")
+          reparsed = ps.parse(ps.serialize(program), engine: engine)
+          expect(reparsed.body[-2].bytes).to eq("00ff00\n5e9999")
         end
+      end
+
+      it "ignores an image in a nested procedure that is discarded" do
+        source = "/go { { #{hex_image} } pop } def go\n0 0 moveto showpage"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(body.last.keyword).to eq("showpage")
+      end
+
+      it "stops treating a reassigned file name as currentfile" do
+        source = "/f currentfile def /f (00ff00>) /ASCIIHexDecode filter def " \
+                 "3 1 8 [3 0 0 1 0 0] {f 3 string readhexstring pop} image\n" \
+                 "0 0 moveto showpage"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(body.last.keyword).to eq("showpage")
       end
 
       bindings.each do |context, setup|
@@ -242,6 +269,20 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
             .to eq(%w[moveto lineto stroke showpage])
         end
+      end
+
+      it "applies a setter defined by bind def between two images" do
+        source = "/s 3 string def /bdef { bind def } bind def " \
+                 "/size { /w exch def } bdef /w 6 def " \
+                 "w 1 8 [3 0 0 2 0 0] {currentfile s readhexstring pop} " \
+                 "image\n00ff0000ff00\n3 size #{named_image}\n" \
+                 "00ff00\n00ff00\n" \
+                 "0 0 moveto 10 10 lineto stroke\nshowpage\n"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq(["00ff0000ff00", "00ff00\n00ff00"])
+        expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+          .to eq(%w[moveto lineto stroke showpage])
       end
 
       it "uses the width in a dictionary literal only until end" do

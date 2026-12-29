@@ -14,6 +14,7 @@ module Eikogram
         class Bindings
           SCOPES = %w[begin end save restore].freeze
           EXECUTORS = %w[exec repeat for forall loop stopped].freeze
+          PROCEDURE_MODIFIERS = %w[bind readonly executeonly].freeze
           MUTATIONS = (SCOPES + EXECUTORS +
             %w[def store put undef if ifelse]).freeze
 
@@ -41,7 +42,8 @@ module Eikogram
             end
             return unless Lexer::DATA_READERS.include?(word) || procedure
 
-            InlineImage.new(tokens, end_index: end_index, bindings: self)
+            InlineImage.new(tokens, end_index: end_index, bindings: self,
+                                    procedure: procedure)
           end
 
           private
@@ -142,6 +144,10 @@ module Eikogram
                 "def" | "store" => op]
               value = cursor.dimension if value == "exch"
               assign(key.delete_prefix("/"), value, op)
+            in ["{", *modifiers, "def" | "store" => op] if
+              modifiers.all? { |word| PROCEDURE_MODIFIERS.include?(word) }
+              # Helpers like { bind def } take both operands from the caller.
+              write(cursor, op)
             else
               invalidate if may_write?(procedure)
             end
@@ -157,10 +163,12 @@ module Eikogram
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
-        def initialize(tokens, end_index: tokens.length, bindings: {})
+        def initialize(tokens, end_index: tokens.length, bindings: {},
+                       procedure: nil)
           @tokens = tokens
           @index = end_index
           @bindings = bindings
+          @invoked = procedure
         end
 
         def extent(&infer_hex_bytes)
@@ -235,7 +243,7 @@ module Eikogram
         def dimension(value = operand, depth = 0)
           return if depth >= AstBuilder::MAX_PROC_DEPTH
           return value unless value.is_a?(String)
-          return @bindings[value] unless %w[add sub mul idiv].include?(value)
+          return resolve(value) unless %w[add sub mul idiv].include?(value)
 
           right = dimension(operand, depth + 1)
           left = dimension(operand, depth + 1)
@@ -244,17 +252,32 @@ module Eikogram
 
         private
 
+        def resolve(value)
+          return value unless value.is_a?(String)
+          return :currentfile if value == "currentfile"
+
+          @bindings[value]
+        end
+
+        def loaded_value
+          name = operand
+          @bindings[name.delete_prefix("/")] if literal_name?(name)
+        end
+
         def binding_value(value)
+          return loaded_value if value == "load"
           return value unless value.is_a?(String)
           return :unknown if literal_name?(value)
           return :unknown if value == "string" && dimension
 
-          resolved = dimension(value)
-          resolved if scalar?(resolved)
+          scalar_value(value)
         end
 
-        def scalar?(value)
-          integer?(value) || [true, false].include?(value)
+        def scalar_value(word)
+          value = dimension(word)
+          return value if integer?(value)
+
+          value if [true, false, :currentfile].include?(value)
         end
 
         # Repeated definitions can reuse the same integer on both sides.
@@ -268,12 +291,15 @@ module Eikogram
         end
 
         def image_operator
-          word = operand
-          procedure = @bindings[word]
-          return word unless procedure.is_a?(Array) && procedure.first == "{"
+          return operand unless @invoked
 
-          @procedure = procedure.drop(1)
-          operand
+          # A reader can be followed by cleanup such as grestore. Only
+          # direct operators execute here, not those in nested literals.
+          index = @invoked.index { |word| Lexer::DATA_READERS.include?(word) }
+          return unless index
+
+          @procedure = @invoked[1...index]
+          @invoked[index]
         end
 
         def string_length
@@ -281,7 +307,7 @@ module Eikogram
 
           length = operand
           length if length.is_a?(Integer) && length.positive? &&
-            operand == "currentfile"
+            resolve(operand) == :currentfile
         end
 
         def component_count
@@ -310,9 +336,7 @@ module Eikogram
         def reader
           source = operand
           case source
-          in "load"
-            name = operand
-            @bindings[name.delete_prefix("/")] if literal_name?(name)
+          in "load" then loaded_value
           in ["{", String => name]
             @bindings[name]
           else
@@ -344,7 +368,7 @@ module Eikogram
         def image_extent(source, infer_hex_bytes = nil)
           case data_file(source)
           when :ascii85 then :ascii85
-          when "currentfile" then yield
+          when :currentfile then yield
           when :hex
             count = yield(infer_hex_bytes)
             HexData.new(count) if count
@@ -355,14 +379,14 @@ module Eikogram
         # already happened by the time the procedure handles its boolean.
         def data_file(source)
           case source
-          in ["{", "currentfile", _, "readhexstring", *] |
-             ["{", "currentfile", _, "string", "readhexstring", *]
-            :hex unless source[2] == "pop"
+          in ["{", _, _, "readhexstring", *] |
+             ["{", _, _, "string", "readhexstring", *]
+            :hex if source[2] != "pop" && resolve(source[1]) == :currentfile
           in ["{", _, _, "readstring", *] |
              ["{", _, _, "string", "readstring", *]
-            source[1] unless source[2] == "pop"
+            resolve(source[1]) unless source[2] == "pop"
           else
-            source
+            resolve(source)
           end
         end
 
@@ -386,7 +410,7 @@ module Eikogram
 
         def field(entries, key)
           index = entries.index(key)
-          entries[index + 1] if index
+          resolve(entries[index + 1]) if index
         end
 
         def byte_count(width, height, bits, components)
