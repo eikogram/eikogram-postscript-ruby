@@ -77,6 +77,10 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "hex rows with whitespace between digits" =>
           ["2 2 8 [2 0 0 2 0 0] {currentfile 2 string readhexstring pop} image",
            "0 aFF\n5E99"],
+        "hex rows with non-hex separators" =>
+          ["/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
+           "{currentfile s readhexstring pop} image",
+           "00:ff:00\n5e9999"],
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],

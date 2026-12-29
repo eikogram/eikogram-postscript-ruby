@@ -414,14 +414,13 @@ module Eikogram
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
-        # readhexstring consumes two digits per sample byte, ignoring whitespace.
+        # readhexstring skips all non-hex bytes. Keep them in the source span.
         def hex_data_length(byte_count)
           remaining = byte_count * 2
           offset = 0
           while (byte = peek(offset))
             offset += 1
-            next if whitespace_byte?(byte)
-            break unless hex_digit_byte?(byte)
+            next unless hex_digit_byte?(byte)
 
             remaining -= 1
             return offset if remaining.zero?
