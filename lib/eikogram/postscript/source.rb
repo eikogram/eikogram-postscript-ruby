@@ -23,6 +23,13 @@ module Eikogram
 
       module_function
 
+      def finite_float(value)
+        number = value.to_f
+        raise SyntaxError, "numeric operand out of range" unless number.finite?
+
+        number
+      end
+
       # One-shot convenience: PS source -> Model::Program.
       def parse(source, engine: :ruby)
         AstBuilder.build(tokenize(source, engine: engine))

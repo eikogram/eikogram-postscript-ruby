@@ -53,7 +53,7 @@ module Eikogram
         when BOX
           keyword, coords = ::Regexp.last_match.captures
           field = keyword == "BoundingBox" ? :bounding_box : :hires_bounding_box
-          { field => coords.split.map(&:to_f) }
+          { field => coords.split.map { |coord| Source.finite_float(coord) } }
         when /\APages:\s*(\d+)(?:\s+(\d+))?\z/
           count, order = ::Regexp.last_match.captures
           { page_count: count.to_i, pages: order&.to_i }

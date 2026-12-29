@@ -302,6 +302,21 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     expect { parse("1e999 index") }.to raise_error(Eikogram::Postscript::SyntaxError)
   end
 
+  [
+    "1e99999 pop",
+    "-1e999",
+    "[1e999] pop",
+    "{ 1e999 } pop",
+    "<< /a 1e999 >> pop",
+    "%%BoundingBox: 0 0 1e999 1",
+    "%%HiResBoundingBox: (atend)\n%%Trailer\n%%HiResBoundingBox: 0 0 1 -1e999",
+  ].each do |source|
+    it "rejects numeric overflow while parsing #{source.inspect}" do
+      expect { parse(source) }
+        .to raise_error(Eikogram::Postscript::SyntaxError, "numeric operand out of range")
+    end
+  end
+
   it "reports an integer outside the operand float range inside a procedure" do
     expect { parse("{ #{'9' * 400} 1 roll }") }.to raise_error(Eikogram::Postscript::SyntaxError)
   end

@@ -26,12 +26,8 @@ module Eikogram
 
           value = pop
           if value.is_a?(Model::Literals::Number) || value.is_a?(Numeric)
-            # Integer operators call to_i on this result, which raises
-            # FloatDomainError if a real or a large integer overflowed.
-            number = value.to_f
-            raise SyntaxError, "numeric operand out of range" unless number.finite?
-
-            return number
+            # Even a finite integer can overflow when converted to a float.
+            return Source.finite_float(value)
           end
 
           # Parse-time fallback: a Name (e.g. /x defined via def) or a
