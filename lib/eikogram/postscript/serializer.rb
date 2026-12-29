@@ -195,6 +195,8 @@ module Eikogram
 
       def emit_statement(statement, buffer)
         case statement
+        when Model::Program::InlineData
+          buffer.force_encoding(Encoding::BINARY) << statement.bytes << "\n"
         when Model::Program::DSCMarker
           emit_body_marker(statement, buffer)
         when Model::Literals::Number

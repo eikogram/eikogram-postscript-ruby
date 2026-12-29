@@ -116,6 +116,8 @@ module Eikogram
           line, column = @lines.position(offset)
           @tokens << Model::Token.new(type, value, line: line, column: column,
                                                    literal: literal)
+          data = @input.inline_data[offset]
+          @tokens << data if data
         end
 
         # The source bytes a capture covers.
@@ -140,9 +142,13 @@ module Eikogram
         # the encoding, and offsets are mapped back to source bytes. Shared
         # with Validation::Grammar for native diagnostic coordinates.
         class Input
-          attr_reader :text
+          attr_reader :text, :inline_data
 
           def initialize(bytes)
+            @inline_data = {}
+            if bytes.include?("currentfile") && bytes.match?(/image|readstring/)
+              bytes = mask_data(bytes)
+            end
             if bytes.ascii_only?
               @text = bytes.dup.force_encoding(Encoding::UTF_8)
               @widened = []
@@ -160,6 +166,21 @@ module Eikogram
           end
 
           private
+
+          # The grammar has no currentfile state. Hide just the payload
+          # bytes from it (also for validation), keeping every byte offset
+          # intact. Lines still reads the original source.
+          def mask_data(bytes)
+            masked = nil
+            lexer = Lexer.new(bytes) do |operator_offset, start, token|
+              masked ||= bytes.dup
+              @inline_data[operator_offset] = token
+              length = token.value.bytesize
+              masked[start, length] = " " * length
+            end
+            lexer.tokenize
+            masked || bytes
+          end
 
           # Offsets in +text+ of the characters that take two bytes there.
           def widened_offsets(bytes)

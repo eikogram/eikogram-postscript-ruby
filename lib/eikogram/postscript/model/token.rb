@@ -6,7 +6,7 @@ module Eikogram
       # Lexical token. Type is one of:
       # +:number+, +:operator+, +:name+, +:string+, +:hexstring+,
       # +:proc_open+, +:proc_close+, +:array_open+, +:array_close+,
-      # +:dict_open+, +:dict_close+, +:dsc+.
+      # +:dict_open+, +:dict_close+, +:dsc+, +:inline_data+.
       #
       # +literal+ is true when a +:name+ was written with a leading slash
       # (i.e. it is a literal name, not an operator-style name reference).

@@ -84,6 +84,12 @@ module Eikogram
             1
           when :proc_open
             consume_procedure(after: token_position(token), collected: collected)
+          when :proc_close
+            raise SyntaxError.new("unbalanced procedure braces",
+                                  source_position: token.position)
+          when :inline_data
+            append_statement(Model::Program::InlineData.new(token.value), collected)
+            1
           when :array_open
             consume_array(after: token_position(token), collected: collected)
           when :dict_open

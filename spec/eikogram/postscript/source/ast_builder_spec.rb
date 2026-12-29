@@ -7,6 +7,18 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
     Eikogram::Postscript::Source.parse(src)
   end
 
+  %i[ruby native].each do |engine|
+    it "rejects a stray closing procedure delimiter with the #{engine} lexer" do
+      skip "parsanol native engine unavailable" if engine == :native &&
+        !Eikogram::Postscript::Source::NativeEngine.available?
+
+      expect { Eikogram::Postscript.parse("%!PS\n}\n", engine: engine) }
+        .to raise_error(Eikogram::Postscript::SyntaxError, "unbalanced procedure braces") { |error|
+          expect(error.source_position).to eq([2, 1])
+        }
+    end
+  end
+
   {
     "{ { 1 }" => [3, "unbalanced procedure braces"],
     "[ [1]" => [3, "unbalanced array_close"],
