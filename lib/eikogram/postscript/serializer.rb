@@ -237,9 +237,12 @@ module Eikogram
           buffer << "}\n"
         when Model::Literals::Dictionary
           buffer << "<<\n"
-          statement.entries.each do |k, v|
-            buffer << "/#{k} "
-            emit_inline(v, buffer)
+          statement.elements.each_slice(2) do |first, second|
+            emit_inline(first, buffer)
+            if second
+              buffer << " "
+              emit_inline(second, buffer)
+            end
             buffer << "\n"
           end
           buffer << ">>\n"
@@ -291,21 +294,14 @@ module Eikogram
       # Bracketed composites nest: elements recurse through emit_inline.
       def emit_inline_composite(statement, buffer)
         case statement
-        when Model::Literals::ArrayLiteral
-          buffer << "[ "
+        when Model::Literals::ArrayLiteral, Model::Literals::Dictionary
+          dictionary = statement.is_a?(Model::Literals::Dictionary)
+          buffer << (dictionary ? "<< " : "[ ")
           statement.elements.each do |element|
             emit_inline(element, buffer)
             buffer << " "
           end
-          buffer << "]"
-        when Model::Literals::Dictionary
-          buffer << "<< "
-          statement.entries.each do |key, value|
-            buffer << "/" << key << " "
-            emit_inline(value, buffer)
-            buffer << " "
-          end
-          buffer << ">>"
+          buffer << (dictionary ? ">>" : "]")
         when Model::Literals::Procedure
           buffer << "{ "
           statement.body.each do |inner|

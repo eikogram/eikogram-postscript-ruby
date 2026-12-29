@@ -39,6 +39,26 @@ RSpec.describe Eikogram::Postscript::Serializer do
     expect(serialize(reparsed)).to eq(serialized)
   end
 
+  it "keeps unknown operators after dictionary values in source order" do
+    program = Eikogram::Postscript.parse("<< /A 1 frob >> pop")
+    expect(program.unknown_operators).to eq("frob" => 1)
+    expect(serialize(program)).to match(%r{<<\s+/A 1\s+frob\s+>>\s+pop})
+    expect(Eikogram::Postscript.parse(serialize(program)).unknown_operators)
+      .to eq("frob" => 1)
+  end
+
+  it "keeps bind between a dictionary procedure and the next key" do
+    source = "<< /PageSize [612 792] /BeginPage { pop } bind /Copies 2 >> setpagedevice"
+    program = Eikogram::Postscript.parse(source)
+    expect(program.body.first["Copies"].value).to eq(2)
+    expect(serialize(program)).to match(%r{/BeginPage \{ pop \}\s+bind\s+/Copies\s+2})
+  end
+
+  it "keeps operators between entries of a nested dictionary" do
+    program = Eikogram::Postscript.parse("[ << /A 1 frob /B 2 >> ]")
+    expect(serialize(program)).to include("[ << /A 1 frob /B 2 >> ]")
+  end
+
   it "emits a header with EPSF-3.0 marker when eps: true" do
     program = Eikogram::Postscript::Model::Program.new(
       header: Eikogram::Postscript::Model::Program::Header.new(
