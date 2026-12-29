@@ -34,6 +34,9 @@ module Eikogram
             grammar = artifact
             begin
               grammar.parse(ENTRY, input)
+            rescue SystemStackError
+              # Parsanol can exhaust the stack before AstBuilder checks depth.
+              raise RecursionLimitError, "native grammar nesting too deep"
             rescue Parsanol::ParseFailed
               nil
             end
@@ -51,6 +54,8 @@ module Eikogram
             return if result["ok"]
 
             diagnostic(result)
+          rescue SystemStackError
+            raise RecursionLimitError, "native grammar nesting too deep"
           end
 
           # Raises NativeEngineUnavailable unless parsanol +version+ is
