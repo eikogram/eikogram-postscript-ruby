@@ -24,8 +24,10 @@ module Eikogram
 
           source = operand
           return dictionary_extent(source) if dictionary?(source)
-          return :ascii85 if ascii85?(source)
-          return unless binary_source?(source)
+
+          file = data_file(source)
+          return :ascii85 if file == :ascii85
+          return unless file == "currentfile"
 
           positional_extent(components)
         end
@@ -55,9 +57,18 @@ module Eikogram
           byte_count(width, height, bits, components)
         end
 
-        def ascii85?(source)
-          source == :ascii85 ||
-            (source.is_a?(Array) && source.first(2) == ["{", :ascii85])
+        # Creating a filter does not consume any bytes. For a procedure,
+        # require a read from that filter into a buffer or a new string.
+        def data_file(source)
+          case source
+          in ["{", :ascii85, _, "readstring", "pop"] |
+             ["{", :ascii85, _, "string", "readstring", "pop"]
+            :ascii85
+          in ["{", "currentfile", *, "readstring", "pop"]
+            "currentfile"
+          else
+            source
+          end
         end
 
         def dictionary?(source)
@@ -65,9 +76,9 @@ module Eikogram
         end
 
         def dictionary_extent(entries)
-          source = field(entries, "/DataSource")
-          return :ascii85 if ascii85?(source)
-          return unless binary_source?(source)
+          file = data_file(field(entries, "/DataSource"))
+          return :ascii85 if file == :ascii85
+          return unless file == "currentfile"
 
           byte_count(field(entries, "/Width"), field(entries, "/Height"),
                      field(entries, "/BitsPerComponent"),
@@ -85,12 +96,6 @@ module Eikogram
           entries[index + 1] if index
         end
 
-        def binary_source?(source)
-          source == "currentfile" ||
-            (source.is_a?(Array) && source.first(2) == %w[{ currentfile] &&
-             source.last(2) == %w[readstring pop])
-        end
-
         def byte_count(width, height, bits, components)
           bits = 1 if @operator == "imagemask"
           dimensions = [width, height, bits, components]
@@ -100,13 +105,33 @@ module Eikogram
           ((row_bits + 7) / 8) * height
         end
 
+        # DSC comments remain in the token stream for the AST builder, but
+        # never occupy an operand slot, including inside a composite.
+        def peek_token
+          @index -= 1 while @index.positive? && @tokens[@index - 1].type == :dsc
+          @tokens[@index - 1] if @index.positive?
+        end
+
+        def take_token
+          token = peek_token
+          @index -= 1 if token
+          token
+        end
+
+        # bind leaves the procedure on the stack as the same operand.
+        def operand_token
+          token = take_token
+          return token unless token&.type == :operator && token.value == "bind"
+
+          peek_token&.type == :proc_close ? take_token : token
+        end
+
         # A composite counts as one operand. Preserve literal slashes and
         # ignore string contents, even when they spell an operator name.
         def operand(depth = 0)
-          return if @index.zero?
+          token = operand_token
+          return unless token
 
-          @index -= 1
-          token = @tokens[@index]
           opener = OPENERS[token.type]
           return composite(opener, depth + 1) if opener
 
@@ -115,7 +140,7 @@ module Eikogram
         end
 
         def token_value(token)
-          case token.type
+          case token&.type
           when :number then Integer(token.value, 10, exception: false)
           when :name then "/#{token.value}"
           when :operator then token.value
@@ -125,12 +150,9 @@ module Eikogram
         # In a filter chain only the filter reading currentfile determines
         # the extent in the source. Never size compressed bytes as raw rows.
         def filtered_source
-          while @index >= 2
-            file, filter = @tokens[@index - 2, 2]
-            break unless filter.type == :name
-
-            @index -= 2
-            source = token_value(file)
+          while peek_token&.type == :name
+            filter = take_token
+            source = token_value(take_token)
             next if source == "filter"
 
             return :ascii85 if source == "currentfile" &&
@@ -147,12 +169,11 @@ module Eikogram
           end
 
           items = []
-          until @index.zero?
-            token = @tokens[@index - 1]
+          while (token = peek_token)
             if token.type == open_type
-              @index -= 1
-              return items.push(token.value).reverse
+              return items.push(take_token.value).reverse
             end
+
             items << operand(depth)
           end
           nil

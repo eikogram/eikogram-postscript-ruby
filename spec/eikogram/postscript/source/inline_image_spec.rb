@@ -16,6 +16,20 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],
+        "a bound binary row procedure" =>
+          ["1 1 8 [1 0 0 -1 0 1] " \
+           "{currentfile 1 string readstring pop} bind image", "}"],
+        "a bound colorimage procedure with a named buffer" =>
+          ["/row 3 string def 1 1 8 [1 0 0 -1 0 1] " \
+           "{currentfile row readstring pop} bind false 3 colorimage", "}%>"],
+        "an ASCII85 procedure that reads the filtered file" =>
+          ["1 1 8 [1 0 0 -1 0 1] " \
+           "{currentfile /ASCII85Decode filter 1 string readstring pop} image",
+           "!!~>"],
+        "a bound ASCII85 procedure that reads into a named buffer" =>
+          ["/row 1 string def 1 1 8 [1 0 0 -1 0 1] " \
+           "{currentfile /ASCII85Decode filter row readstring pop} bind image",
+           "!!~>"],
         "binary RGB bytes that spell an operator" =>
           ["1 1 8 [1 0 0 -1 0 1] currentfile false 3 colorimage", "add"],
         "an ASCII85 RGB stream" =>
@@ -48,6 +62,57 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           expect(output).to include("\n#{bytes}\n")
           expect(ps.parse(output, engine: engine).body[-2].bytes).to eq(bytes)
         end
+      end
+
+      it "ignores DSC between operands but retains the comments in order" do
+        source = "1 %%Width\n1 8 [1 0 0 -1 0 1] {%%Row\n" \
+                 "currentfile 1 string readstring %%Read\npop} %%Source\n" \
+                 "image\n}\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.dsc_comments.map(&:text))
+          .to eq(["%%Width", "%%Row", "%%Read", "%%Source"])
+        expect(program.body[-2].bytes).to eq("}")
+        expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "ignores DSC within a dictionary's ASCII85 filter expression" do
+        source = "<< /ImageType 1 /Width 1 /Height 1 /BitsPerComponent 8 " \
+                 "/ImageMatrix [1 0 0 -1 0 1] /Decode [0 1] " \
+                 "/DataSource %%Source\ncurrentfile %%File\n" \
+                 "/ASCII85Decode %%Decode\nfilter >> %%Reader\n" \
+                 "image\n!!~>showpage"
+        tokens = ps.tokenize(source, engine: engine)
+        expect(tokens[-2]).to have_attributes(type: :inline_data,
+                                              position: [6, 1], value: "!!~>")
+        program = ps.parse(source, engine: engine)
+        expect(program.body[-2].bytes).to eq("!!~>")
+        expect(program.dsc_comments.size).to eq(4)
+      end
+
+      it "does not require data when a procedure discards its filter" do
+        source = "1 1 8 [1 0 0 -1 0 1] " \
+                 "{currentfile /ASCII85Decode filter pop (x)} image\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.last.keyword).to eq("showpage")
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+      end
+
+      it "keeps code before a later ~> when the filter was never read" do
+        source = "1 1 8 [1 0 0 -1 0 1] " \
+                 "{currentfile /ASCII85Decode filter pop (x)} image\n" \
+                 "showpage % ~>\n"
+        tokens = ps.tokenize(source, engine: engine)
+        expect(tokens.last).to have_attributes(type: :operator,
+                                               value: "showpage")
+      end
+
+      it "does not mistake a read from another file for an ASCII85 read" do
+        source = "/other (78>) /ASCIIHexDecode filter def " \
+                 "1 1 8 [1 0 0 -1 0 1] {currentfile /ASCII85Decode filter " \
+                 "pop other 1 string readstring pop} image\nshowpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.last.keyword).to eq("showpage")
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
       end
 
       it "counts embedded line feeds and byte columns after binary data" do
