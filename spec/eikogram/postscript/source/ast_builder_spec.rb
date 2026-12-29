@@ -11,6 +11,17 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
 
   scopes = {
     "userdict" => ["userdict begin", "end", ""],
+    "a dictionary saved by put" =>
+      ["userdict /P 9 dict dup begin", "end put P begin", "end"],
+    "a dictionary saved by exch def" =>
+      ["9 dict begin", "currentdict end /P exch def P begin", "end"],
+    "a dictionary saved by currentdict end def" =>
+      ["9 dict begin", "/P currentdict end def P begin", "end"],
+    "a dictionary saved by store" =>
+      ["/P 9 dict store P begin", "end P begin", "end"],
+    "currentdict" => ["currentdict begin", "end", ""],
+    "a dictionary opened by get" =>
+      ["/P 9 dict def userdict /P get begin", "end P begin", "end"],
     "a dictionary opened with dup def begin" =>
       ["/P 9 dict dup def begin", "end P begin", "end"],
     "a dictionary reopened by a helper" =>
@@ -32,12 +43,14 @@ RSpec.describe Eikogram::Postscript::Source::AstBuilder do
       end
 
       scopes.each do |name, (open, reopen, close)|
-        it "resolves rectfill defined in #{name}", :aggregate_failures do
+        it "resolves user procedures defined in #{name}", :aggregate_failures do
           source = "#{open} /rectfill {newpath pop pop pop pop} def " \
-                   "#{reopen} 0 0 1 1 rectfill #{close} showpage\n"
+                   "/box {0 0 moveto 10 10 lineto stroke} def " \
+                   "#{reopen} 0 0 1 1 rectfill box #{close} showpage\n"
           program = ps.parse(source, engine: engine)
           calls = program.body.grep(ps::Model::InvokeProcedure)
           expect(calls.map(&:name)).to include("rectfill")
+          expect(calls.last(2).map(&:name)).to eq(%w[rectfill box])
           expect(ps::Validation::Levels.violations(program, level: 1)).to be_empty
           report = ps::Capability::Report.call(program, target: :svg)
           expect(report.entries.map(&:keyword)).not_to include("rectfill")

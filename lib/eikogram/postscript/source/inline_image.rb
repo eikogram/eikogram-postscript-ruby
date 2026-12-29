@@ -3,146 +3,219 @@
 module Eikogram
   module Postscript
     module Source
-      # Recognise statically sized currentfile images and self-delimiting
-      # ASCII85 streams. Work backwards from the image operator so an
-      # unrelated currentfile elsewhere cannot turn later code into data.
+      # Track literal operands and dictionary identities in source order.
+      # Only statically recognised readers can turn following bytes into data.
       class InlineImage
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
         READERS = %w[image imagemask colorimage readstring].freeze
+        NON_OPERANDS = %i[dsc inline_data].freeze
 
-        Scope = Struct.new(:bindings, :duplicate_index)
-        private_constant :Scope
+        Buffer = Struct.new(:bytesize)
+        private_constant :Buffer
 
         def initialize(tokens, &on_scope)
           @tokens = tokens
           @on_scope = on_scope
-          @dictionaries = [Scope.new({})]
+          @dictionaries = [{}]
           @literal_bindings = {}.compare_by_identity
-          @locals = {}
           @operands = []
+          @start = 0
         end
 
-        # Only top-level words can define or invoke an image reader. Keep
-        # literal bindings without executing the PostScript program.
+        # The lexer and AST builder both visit every top-level operator.
+        # Collect the intervening literals once, leaving composite bodies
+        # dormant until a known procedure is called or a branch selected.
         def extent_at(end_index)
-          @index = end_index - 1
-          @operands.clear
-          @locals.clear
-          word = @tokens[@index].value
-          return change_scope(word) if %w[begin end].include?(word)
-
-          binding = definition(word)
-          if word == "def" || binding == ["{", "bind", "def"]
-            return define_operand(end_index)
-          end
-
-          return extent(word) if READERS.include?(word)
-
-          procedure_extent(binding) if binding in ["{", *]
+          collect_literals(end_index - 1) if @start < end_index - 1
+          @start = end_index
+          @budget = AstBuilder::MAX_PROC_DEPTH
+          instruction(@tokens[end_index - 1].value)
         end
 
         # The AST builder keys its procedure bindings by this same identity.
         def current_dictionary
-          @dictionaries.last.bindings
+          @dictionaries.last
         end
 
         private
 
-        def change_scope(word)
-          if word == "begin"
-            open_scope
-          elsif @dictionaries.size > 1
-            @closed_scope = @dictionaries.pop
-            @duplicate_at = @closed_scope.duplicate_index && @index
-            @on_scope&.call(nil)
+        def collect_literals(index)
+          @index = index
+          items = []
+          items << literal while peek_token
+          @operands.concat(items.reverse!)
+        end
+
+        def operand
+          @operands.pop
+        end
+
+        def instruction(item)
+          value = resolve(item)
+          if item.is_a?(String) && (value in ["{", *])
+            return procedure_extent(value)
           end
+          return extent(value) if READERS.include?(value)
+          return conditional_extent(value) if %w[if ifelse].include?(value)
+
+          track(value)
           nil
         end
 
-        def open_scope
-          value = operand
-          duplicate = value == "dup"
-          value = operand if duplicate
-          dictionary = dictionary_bindings(value)
-          @dictionaries << Scope.new(dictionary, duplicate && @index)
-          @on_scope&.call(dictionary)
+        def track(value)
+          case value
+          when "begin", "end" then change_scope(value)
+          when "def", "store", "put" then assign(value)
+          when "bind", "gsave", "grestore" then nil
+          when "dup", "exch", "pop" then rearrange(value)
+          else @operands << result_of(value)
+          end
+        end
+
+        def rearrange(value)
+          case value
+          when "dup" then @operands << @operands.last
+          when "exch" then @operands.concat(@operands.pop(2).reverse)
+          when "pop" then operand
+          end
+        end
+
+        def result_of(value)
+          case value
+          when "string" then Buffer.new(operand)
+          when "filter" then filter_file
+          when "add", "sub", "mul", "idiv" then arithmetic(value)
+          else dictionary_operand(value)
+          end
+        end
+
+        def dictionary_operand(value)
+          case value
+          when "dict"
+            operand # capacity
+            {}
+          when "userdict" then @dictionaries.first
+          when "currentdict" then current_dictionary
+          when "get" then lookup_entry
+          when "load" then load_name(operand)
+          else value
+          end
+        end
+
+        def change_scope(word)
+          if word == "begin"
+            dictionary = dictionary_bindings(operand) || {}
+            @dictionaries << dictionary
+            @on_scope&.call(dictionary)
+          elsif @dictionaries.size > 1
+            @dictionaries.pop
+            @on_scope&.call(nil)
+          end
         end
 
         # Keep a literal dictionary's entries intact for /name load image.
         def dictionary_bindings(value)
-          dictionary = dictionary_value(value)
-          return @literal_bindings[dictionary] ||= {} if dictionary?(dictionary)
+          return value if value.is_a?(Hash)
+          return unless dictionary?(value)
 
-          dictionary || {}
+          @literal_bindings[value] ||= {}
         end
 
-        def dictionary_value(value)
-          return @dictionaries.first.bindings if value == "userdict"
-
-          if value == "dict"
-            operand # capacity
-            return {}
-          end
-
-          value = resolve(value) if value.is_a?(String)
-          value if value.is_a?(Hash) || dictionary?(value)
+        def defining_dictionary(name)
+          @dictionaries.reverse_each.find { |dictionary| dictionary.key?(name) }
         end
 
-        def definition(name, fallback = nil)
-          @dictionaries.reverse_each do |scope|
-            return scope.bindings[name] if scope.bindings.key?(name)
-          end
-          fallback
+        def resolve(value)
+          return value unless value.is_a?(String)
+
+          dictionary = defining_dictionary(value)
+          dictionary ? dictionary[value] : value
         end
 
-        # In /P n dict dup def begin the following begin uses the same
-        # dictionary as a later P begin.
-        def define_operand(end_index)
+        def name_key(value)
+          return unless value.is_a?(String) && value.start_with?("/")
+
+          value.delete_prefix("/")
+        end
+
+        def lookup_entry
+          key = name_key(operand)
+          dictionary_bindings(operand)&.fetch(key, nil)
+        end
+
+        def load_name(value)
+          key = name_key(value)
+          resolve(key) if key
+        end
+
+        def assign(operator)
           value = operand
-          duplicate = value == "dup"
-          value = definition_value(duplicate ? operand : value)
-          record_definition(current_dictionary, value)
-          @duplicate_definition = duplicate && value
-          @after_definition = end_index
-          @before_definition = @index
-          nil
+          duplicate = duplicated_dictionary?(operator, value)
+          operand if duplicate
+          key = name_key(operand)
+          dictionary = assignment_dictionary(operator, key)
+          dictionary[key] = value if dictionary && key
+          @operands << value if duplicate
         end
 
-        # Follow executable names only. A nested literal procedure stays an
-        # operand until called. Bound the total expansions, including cycles
-        # and repeated calls, independently for each top-level invocation.
-        def each_instruction(body, budget = AstBuilder::MAX_PROC_DEPTH, &block)
-          budget -= 1
+        # /P n dict dup def begin keeps the duplicated dictionary for begin.
+        def duplicated_dictionary?(operator, value)
+          operator == "def" && value.is_a?(Hash) && @operands.last.equal?(value)
+        end
+
+        def assignment_dictionary(operator, key)
+          case operator
+          when "put" then dictionary_bindings(operand)
+          when "store" then defining_dictionary(key) || current_dictionary
+          else current_dictionary
+          end
+        end
+
+        def conditional_extent(operator)
+          alternate = operand if operator == "ifelse"
+          consequent = operand
+          branch = case operand
+                   when "true" then consequent
+                   when "false" then alternate
+                   end
+          procedure_extent(branch) if branch in ["{", *]
+        end
+
+        # Bound the total number of expansions per call, including recursive
+        # procedures and conditionals. Literal procedures remain operands.
+        def each_instruction(body, &block)
+          return if @budget.zero?
+
+          @budget -= 1
           body.drop(1).each do |item|
             target = item.is_a?(String) && resolve(item)
             if target in ["{", *]
-              return 0 if budget.zero?
-
-              budget = each_instruction(target, budget, &block)
-              return 0 if budget.zero?
+              each_instruction(target, &block)
             else
               yield item
             end
+            break if @budget.zero?
           end
-          budget
         end
 
-        # A drawing procedure reads at its call site. Continue tracking
-        # dictionary changes after the image, e.g. /draw { F begin a end }.
         def procedure_extent(body)
           result = nil
           each_instruction(body) do |item|
-            case item
-            when *READERS then result ||= extent(item)
-            when "begin", "end" then change_scope(item)
-            when "def" then record_definition(@locals)
-            when "gsave", "grestore" then next
-            else @operands << item
-            end
+            # A call can restore its dictionary after reading an image.
+            extent = instruction(item)
+            result ||= extent
           end
           result
+        end
+
+        def filter_file
+          filter = operand
+          file = operand
+          return :ascii85 if file == :ascii85
+
+          :ascii85 if file == "currentfile" && filter == "/ASCII85Decode"
         end
 
         def extent(operator)
@@ -171,29 +244,6 @@ module Eikogram
           [:hex, size] if file == :hex
         end
 
-        def resolve(value)
-          @locals.fetch(value) { definition(value, value) }
-        end
-
-        def record_definition(bindings, value = operand)
-          operand if value == "string" # buffer length
-          key = operand
-          return unless key.is_a?(String) && key.start_with?("/")
-
-          bindings[key.delete_prefix("/")] = value == "exch" ? operand : value
-        end
-
-        # /P n dict dup begin ... end def leaves the original dictionary
-        # and its key on the operand stack while the duplicate is in use.
-        def definition_value(value)
-          if value == "end" && @duplicate_at == @index
-            @index = @closed_scope.duplicate_index
-            return @closed_scope.bindings
-          end
-
-          dictionary_value(value) || value
-        end
-
         def data_source
           return operand if @planes == 1
 
@@ -201,11 +251,11 @@ module Eikogram
         end
 
         def string_length
-          return unless operand == "string"
+          buffer = operand
+          return unless buffer.is_a?(Buffer) && operand == "currentfile"
 
-          length = operand
-          length if length.is_a?(Integer) && length.positive? &&
-            operand == "currentfile"
+          length = buffer.bytesize
+          length if length.is_a?(Integer) && length.positive?
         end
 
         def component_count
@@ -225,25 +275,20 @@ module Eikogram
 
         def positional_extent(components)
           operand # image matrix
-          bits = dimension
-          height = dimension
-          width = dimension
+          bits = operand
+          height = operand
+          width = operand
           byte_count(width, height, bits, components)
         end
 
-        # Fold only literal integer expressions in image dimensions. The AST
-        # still contains the original operands and arithmetic operators.
-        def dimension(depth = 0)
-          return if depth >= AstBuilder::MAX_PROC_DEPTH
+        # Keep the arithmetic bounded even in a long sequence of dup mul.
+        # The AST still contains the original operands and operators.
+        def arithmetic(value)
+          args = @operands.pop(2)
+          return unless args.size == 2
+          return unless args.all? { |n| n.is_a?(Integer) && n.bit_length <= 32 }
 
-          value = resolve(operand)
-          return value unless %w[add sub mul idiv].include?(value)
-
-          right = dimension(depth + 1)
-          left = dimension(depth + 1)
-          return unless left.is_a?(Integer) && right.is_a?(Integer)
-
-          calculate(value, left, right)
+          calculate(value, *args)
         end
 
         def calculate(operator, left, right)
@@ -320,8 +365,13 @@ module Eikogram
         # DSC comments remain in the token stream for the AST builder, but
         # never occupy an operand slot, including inside a composite.
         def peek_token
-          @index -= 1 while @index.positive? && @tokens[@index - 1].type == :dsc
-          @tokens[@index - 1] if @index.positive?
+          while @index > @start
+            token = @tokens[@index - 1]
+            return token unless NON_OPERANDS.include?(token.type)
+
+            @index -= 1
+          end
+          nil
         end
 
         def take_token
@@ -340,26 +390,15 @@ module Eikogram
 
         # A composite counts as one operand. Preserve literal slashes and
         # ignore string contents, even when they spell an operator name.
-        def operand(depth = 0)
-          return @operands.pop unless @operands.empty?
-
-          # Arguments can precede a call or a series of /name exch def
-          # bindings. Continue below the operands used by the previous def.
-          if depth.zero? && peek_token && @index == @after_definition
-            @index = @before_definition
-            return @duplicate_definition if @duplicate_definition
-          end
-
+        def literal(depth = 0)
           token = operand_token
-          return unless token
-
           opener = OPENERS[token.type]
           return composite(opener, depth + 1) if opener
 
           value = token_value(token)
           return filtered_source if value == "filter"
           if value == "load" && peek_token&.type == :name
-            return definition(take_token.value)
+            return resolve(take_token.value)
           end
 
           value
@@ -400,7 +439,7 @@ module Eikogram
               return items.push(take_token.value).reverse
             end
 
-            items << operand(depth)
+            items << literal(depth)
           end
           nil
         end

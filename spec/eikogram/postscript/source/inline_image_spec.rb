@@ -23,6 +23,8 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   named_dimensions = "/s 4 string def /w 4 def /h 2 def w h 8 " \
                      "[w 0 0 h 0 0] {currentfile s readhexstring pop} image"
   hex_image = "8 [4 0 0 2 0 0] {currentfile s readhexstring pop} image"
+  draw = "/draw {4 2 8 [4 0 0 2 0 0] " \
+         "{currentfile 4 string readhexstring pop} image} def"
   hex_rows = ["1234e567\n00000000", "00001020\n00000001"]
   same_line_tails = {
     "a short exponent-like row before showpage" => ["1234e567", "showpage"],
@@ -214,6 +216,16 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       {
+        "an image in an if" => "true {4 2 #{hex_image}} if",
+        "an image in the first ifelse branch" =>
+          "true {4 2 #{hex_image}} {newpath} ifelse",
+        "an image in the second ifelse branch" =>
+          "false {newpath} {4 2 #{hex_image}} ifelse",
+        "an alias for the image operator" =>
+          "/I /image load def 4 2 8 [4 0 0 2 0 0] " \
+          "{currentfile s readhexstring pop} I",
+        "a dimension assigned by store" =>
+          "/h 2 store 4 h #{hex_image}",
         "a drawing procedure defined in userdict" =>
           "userdict begin /s 4 string def " \
           "/draw {4 2 #{hex_image}} def end draw",
@@ -251,6 +263,35 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
             expect(reparsed.body[-2].bytes).to eq(samples)
           end
         end
+      end
+
+      {
+        "put" => "userdict /P 9 dict dup begin #{draw} end put",
+        "exch def" => "9 dict begin #{draw} currentdict end /P exch def",
+        "currentdict end def" => "9 dict begin #{draw} /P currentdict end def",
+        "store" => "/P 9 dict store P begin #{draw} end",
+        "get" => "/P 9 dict def userdict /P get begin #{draw} end",
+      }.each do |operator, prolog|
+        hex_rows.each do |samples|
+          it "preserves #{samples.inspect} in a dictionary using #{operator}" do
+            source = "#{prolog} P begin draw\n#{samples}\nend showpage\n"
+            program = ps.parse(source, engine: engine)
+            data = program.body.grep(ps::Model::Program::InlineData)
+            expect(data.map(&:bytes)).to eq([samples])
+            expect(program.body[-4]).to be_a(ps::Model::InvokeProcedure)
+            output = ps.serialize(program)
+            expect(output).to include("draw\n#{samples}\nend\nshowpage\n")
+            expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
+          end
+        end
+      end
+
+      it "does not read data for unselected image branches" do
+        source = "false {#{hex_reader}} if 0 0 moveto " \
+                 "true {newpath} {#{hex_reader}} ifelse showpage"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body.last.keyword).to eq("showpage")
       end
 
       it "uses the dimensions supplied for each call" do
