@@ -293,11 +293,13 @@ module Eikogram
           1
         end
 
-        # When a `def` operator is constructed, capture the binding into
-        # the active dictionary so subsequent operator tokens can resolve
-        # to InvokeProcedure.
+        # Resolve calls against the same active dictionaries as the lexer.
         def apply_side_effects(operator)
           case operator
+          when Model::Operators::Dictionary::Begin
+            @dict_stack << {}
+          when Model::Operators::Dictionary::End
+            @dict_stack.pop if @dict_stack.size > 1
           when Model::Operators::Dictionary::Def
             @dict_stack.last[operator.key.to_s.delete_prefix("/")] =
               operator.value

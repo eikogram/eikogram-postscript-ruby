@@ -25,6 +25,11 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   hex_image = "8 [4 0 0 2 0 0] {currentfile s readhexstring pop} image"
   hex_rows = ["1234e567\n00000000", "00001020\n00000001"]
   same_line_tails = {
+    "a short exponent-like row before showpage" => ["1234e567", "showpage"],
+    "a short zero-padded row before showpage" => ["00001020", "showpage"],
+    "a short split row before fill" => ["0000 1020", "fill\nshowpage"],
+    "a row missing one digit before fill" =>
+      ["000010200000000", "fill\nshowpage"],
     "two rows before showpage" => ["1234e567 00000000", "showpage"],
     "leading zeros before showpage" => ["00001020 00000001", "showpage"],
     "a split final row before grestore" =>
@@ -238,6 +243,43 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         expect(program.body.last.keyword).to eq("showpage")
       end
 
+      it "restores the outer procedure after a local binary reader" do
+        source = "/draw { newpath } def 1 dict begin " \
+                 "/draw { currentfile 20 string readstring pop } def " \
+                 "end draw\nshowpage\n"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body[-2].procedure).to equal(program.body[1])
+        expect(program.body.last.keyword).to eq("showpage")
+        output = ps.serialize(program)
+        expect(output).to include("end\ndraw\nshowpage\n")
+        expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
+      end
+
+      it "keeps code after a hex reader goes out of scope" do
+        source = "/draw { newpath } def 1 dict begin " \
+                 "/draw { #{hex_reader} } def draw\n1234e567 00000000\n" \
+                 "end draw\n10 20 moveto\nshowpage\n"
+        program = ps.parse(source, engine: engine)
+        data = program.body.grep(ps::Model::Program::InlineData)
+        expect(data.map(&:bytes)).to eq(["1234e567 00000000"])
+        expect(ps.serialize(program)).to include(
+          "end\ndraw\n10\n20\nmoveto\nshowpage\n",
+        )
+      end
+
+      it "restores a shadowed reader across nested dictionaries" do
+        source = "/draw { #{hex_reader} } def 1 dict begin " \
+                 "draw\n1234e567 00000000\n" \
+                 "1 dict begin /draw { newpath } def draw end " \
+                 "draw\n00001020 00000001\nend showpage\n"
+        program = ps.parse(source, engine: engine)
+        data = program.body.grep(ps::Model::Program::InlineData)
+        expect(data.map(&:bytes)).to eq(
+          ["1234e567 00000000", "00001020 00000001"],
+        )
+      end
+
       short_image_tails.each do |boundary, tail|
         it "preserves a short hex image before #{boundary}" do
           source = "#{hex_reader}\n00001020\n#{tail}"
@@ -250,6 +292,16 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       end
 
       short_rows.each do |samples|
+        it "keeps path operands after #{samples} on the same line" do
+          source = "#{hex_reader}\n#{samples} 0 0 moveto stroke\n"
+          program = ps.parse(source, engine: engine)
+          data = program.body.grep(ps::Model::Program::InlineData)
+          expect(data.map(&:bytes)).to eq([samples])
+          expect(ps.serialize(program)).to include(
+            "image\n#{samples}\n0\n0\nmoveto\nstroke\n",
+          )
+        end
+
         it "keeps the drawing code intact after a short row of #{samples}" do
           source = "#{hex_reader}\n#{samples}\n" \
                    "0 0 moveto 10 10 lineto stroke\n"

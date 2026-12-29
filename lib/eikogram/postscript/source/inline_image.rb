@@ -14,7 +14,7 @@ module Eikogram
 
         def initialize(tokens)
           @tokens = tokens
-          @definitions = {}
+          @dictionaries = [{}]
           @locals = {}
           @operands = []
         end
@@ -26,12 +26,11 @@ module Eikogram
           @operands.clear
           @locals.clear
           word = @tokens[@index].value
-          binding = @definitions[word]
+          return change_scope(word) if %w[begin end].include?(word)
+
+          binding = definition(word)
           if word == "def" || binding == ["{", "bind", "def"]
-            record_definition(@definitions)
-            @after_definition = end_index
-            @before_definition = @index
-            return
+            return define_operand(end_index)
           end
 
           return extent(word) if READERS.include?(word)
@@ -40,6 +39,29 @@ module Eikogram
         end
 
         private
+
+        def change_scope(word)
+          if word == "begin"
+            @dictionaries << {}
+          elsif @dictionaries.size > 1
+            @dictionaries.pop
+          end
+          nil
+        end
+
+        def definition(name, fallback = nil)
+          @dictionaries.reverse_each do |dictionary|
+            return dictionary[name] if dictionary.key?(name)
+          end
+          fallback
+        end
+
+        def define_operand(end_index)
+          record_definition(@dictionaries.last)
+          @after_definition = end_index
+          @before_definition = @index
+          nil
+        end
 
         # A drawing procedure reads at the call site, even if it restores
         # graphics state or draws more afterwards. Nested procedures are
@@ -90,7 +112,7 @@ module Eikogram
         end
 
         def resolve(value)
-          @locals.fetch(value) { @definitions.fetch(value, value) }
+          @locals.fetch(value) { definition(value, value) }
         end
 
         def record_definition(bindings)
@@ -228,7 +250,7 @@ module Eikogram
           value = token_value(token)
           return filtered_source if value == "filter"
           if value == "load" && peek_token&.type == :name
-            return @definitions[take_token.value]
+            return definition(take_token.value)
           end
 
           value

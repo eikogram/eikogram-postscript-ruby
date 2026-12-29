@@ -412,7 +412,7 @@ module Eikogram
 
         # After a short row, plain decimal coordinates such as "0 0 moveto"
         # can look like the missing byte. Zero-padded groups remain samples.
-        PATH_COMMAND = /\A\s*(?:(?:0|[1-9]\d*)\s+){2}r?(?:move|line)to\b/
+        PATH_COMMAND = /(?<!\S)(?:(?:0|[1-9]\d*)\s+){2}r?(?:move|line)to\b/
 
         # Count digits in the original bytes, keeping intervening separators
         # and comments. If a line contains code, leave its numeric operands
@@ -426,21 +426,41 @@ module Eikogram
             break if line[0].start_with?("%%")
 
             samples = line[0].partition(/(?<!\S)%/).first
-            break if finish > @position && PATH_COMMAND.match?(samples)
-            break if code_after_image?(samples, remaining)
-
+            boundary = hex_code_offset(samples, remaining)
+            samples = samples.byteslice(0, boundary) if boundary
             samples.scan(/[0-9a-fA-F]+/) do |digits|
               finish = line.begin(0) + Regexp.last_match.end(0)
               remaining -= digits.bytesize
               return finish + remaining - @position if remaining <= 0
             end
+            break if boundary
           end
           finish - @position
         end
 
-        def code_after_image?(line, remaining)
+        # A short image can end partway through a line. Keep the samples
+        # before the command, excluding any hex letters in its name (fill,
+        # end, etc.). A full image still ends at its declared digit count.
+        def hex_code_offset(line, remaining)
           code = line.index(/[g-zG-Z]/)
-          code && line.byteslice(0, code).count("0-9a-fA-F") < remaining
+          return unless code
+
+          path = line.index(PATH_COMMAND)
+          return path if path && path < code
+
+          prefix = line.byteslice(0, code)
+          word = (prefix.rindex(/\s/) || -1) + 1
+          return word if prefix.count("0-9a-fA-F") < remaining
+          return word if word < code && operator_at?(line, word)
+
+          code
+        end
+
+        # Distinguish a separate operator such as "fill" from a final
+        # sample adjacent to the next operator, as in "Fshowpage".
+        def operator_at?(line, offset)
+          name = line.byteslice(offset..)[/\A[A-Za-z]+\b/]
+          name && Model::Vocabulary.entry(name)
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
