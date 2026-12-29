@@ -91,7 +91,8 @@ module Eikogram
           when :dsc
             apply_dsc(token, collected)
             1
-          when :operator
+          # Matched closers are consumed with their opening token.
+          when :operator, :array_close, :dict_close, :proc_close
             consume_operator(token, collected)
           else
             1
