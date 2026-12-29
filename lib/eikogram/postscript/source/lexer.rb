@@ -410,6 +410,10 @@ module Eikogram
           raise LexError.new("truncated inline image data", source_position: [@line, @column])
         end
 
+        # After a short row, plain decimal coordinates such as "0 0 moveto"
+        # can look like the missing byte. Zero-padded groups remain samples.
+        PATH_COMMAND = /\A\s*(?:(?:0|[1-9]\d*)\s+){2}r?(?:move|line)to\b/
+
         # Count digits in the original bytes, keeping intervening separators
         # and comments. If a line contains code, leave its numeric operands
         # with it. A complete payload may end directly against an operator.
@@ -422,6 +426,7 @@ module Eikogram
             break if line[0].start_with?("%%")
 
             samples = line[0].partition(/(?<!\S)%/).first
+            break if finish > @position && PATH_COMMAND.match?(samples)
             break if code_after_image?(samples, remaining)
 
             samples.scan(/[0-9a-fA-F]+/) do |digits|
@@ -434,10 +439,8 @@ module Eikogram
         end
 
         def code_after_image?(line, remaining)
-          return false unless line.match?(/[g-zG-Z]/)
-
-          prefix = line[/\A\s*\S+/].to_s.partition(/[g-zG-Z]/).first
-          prefix.count("0-9a-fA-F") < remaining
+          code = line.index(/[g-zG-Z]/)
+          code && line.byteslice(0, code).count("0-9a-fA-F") < remaining
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/

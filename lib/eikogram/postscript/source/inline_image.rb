@@ -15,36 +15,49 @@ module Eikogram
         def initialize(tokens)
           @tokens = tokens
           @definitions = {}
+          @locals = {}
+          @operands = []
         end
 
         # Only top-level words can define or invoke an image reader. Keep
         # literal bindings without executing the PostScript program.
         def extent_at(end_index)
           @index = end_index - 1
-          @procedure = nil
+          @operands.clear
+          @locals.clear
           word = @tokens[@index].value
           binding = @definitions[word]
           if word == "def" || binding == ["{", "bind", "def"]
-            record_definition
+            record_definition(@definitions)
+            @after_definition = end_index
+            @before_definition = @index
             return
           end
 
-          @operator = word
-          if drawing_procedure?(binding)
-            @procedure = binding.drop(1)
-            @operator = @procedure.pop
-          end
-          extent if READERS.include?(@operator)
+          return extent(word) if READERS.include?(word)
+
+          procedure_extent(binding) if binding in ["{", *]
         end
 
         private
 
-        def drawing_procedure?(value)
-          value.is_a?(Array) && value.first == "{" &&
-            READERS.include?(value.last)
+        # A drawing procedure reads at the call site, even if it restores
+        # graphics state or draws more afterwards. Nested procedures are
+        # single operands, so their readers stay dormant.
+        def procedure_extent(body)
+          body.drop(1).each do |item|
+            case item
+            when *READERS then return extent(item)
+            when "def" then record_definition(@locals)
+            when "gsave", "grestore" then next
+            else @operands << item
+            end
+          end
+          nil
         end
 
-        def extent
+        def extent(operator)
+          @operator = operator
           return string_length if @operator == "readstring"
 
           components = component_count
@@ -73,13 +86,20 @@ module Eikogram
           return true if file == :hex
           return false unless file in ["{", String => name]
 
-          data_file(@definitions[name]) == :hex
+          data_file(resolve(name)) == :hex
         end
 
-        def record_definition
+        def resolve(value)
+          @locals.fetch(value) { @definitions.fetch(value, value) }
+        end
+
+        def record_definition(bindings)
           value = operand
-          key = take_token
-          @definitions[key.value] = value if key&.type == :name
+          operand if value == "string" # buffer length
+          key = operand
+          return unless key.is_a?(String) && key.start_with?("/")
+
+          bindings[key.delete_prefix("/")] = value == "exch" ? operand : value
         end
 
         def data_source
@@ -159,9 +179,7 @@ module Eikogram
 
         def byte_count(width, height, bits, components)
           bits = 1 if @operator == "imagemask"
-          width, height, bits = [width, height, bits].map do |value|
-            @definitions.fetch(value, value)
-          end
+          width, height, bits = [width, height, bits].map { |n| resolve(n) }
           dimensions = [width, height, bits, components]
           return unless dimensions.all? { |n| n.is_a?(Integer) && n.positive? }
 
@@ -193,7 +211,13 @@ module Eikogram
         # A composite counts as one operand. Preserve literal slashes and
         # ignore string contents, even when they spell an operator name.
         def operand(depth = 0)
-          return @procedure.pop if @procedure
+          return @operands.pop unless @operands.empty?
+
+          # Arguments can precede a call or a series of /name exch def
+          # bindings. Continue below the operands used by the previous def.
+          if depth.zero? && peek_token && @index == @after_definition
+            @index = @before_definition
+          end
 
           token = operand_token
           return unless token

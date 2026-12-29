@@ -4,6 +4,10 @@ require "spec_helper"
 
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
+  let(:hex_reader) do
+    "/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
+      "{currentfile s readhexstring pop} image"
+  end
 
   literal_sources = {
     "readstring" => "currentfile 2 string readstring(ab)pop",
@@ -18,6 +22,16 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   short_rows = %w[00001020 00001020000000]
   named_dimensions = "/s 4 string def /w 4 def /h 2 def w h 8 " \
                      "[w 0 0 h 0 0] {currentfile s readhexstring pop} image"
+  hex_image = "8 [4 0 0 2 0 0] {currentfile s readhexstring pop} image"
+  hex_rows = ["1234e567\n00000000", "00001020\n00000001"]
+  same_line_tails = {
+    "two rows before showpage" => ["1234e567 00000000", "showpage"],
+    "leading zeros before showpage" => ["00001020 00000001", "showpage"],
+    "a split final row before grestore" =>
+      ["00001020\n0000 0001", "grestore\nshowpage"],
+    "a split final row before a path command" =>
+      ["00001020\n0000 0001", "moveto\nshowpage"],
+  }
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -177,10 +191,56 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         end
       end
 
+      same_line_tails.each do |name, (samples, tail)|
+        it "preserves #{name} when code follows on the same line" do
+          source = "#{hex_reader}\n#{samples} #{tail}\n"
+          program = ps.parse(source, engine: engine)
+          data = program.body.grep(ps::Model::Program::InlineData)
+          expect(data.map(&:bytes)).to eq([samples])
+          output = ps.serialize(program)
+          expect(output).to include("image\n#{samples}\n#{tail}\n")
+          expect(ps.serialize(ps.parse(output, engine: engine))).to eq(output)
+        end
+      end
+
+      {
+        "a graphics state wrapper" =>
+          "/d { gsave 4 2 #{hex_image} grestore } def d",
+        "dimensions assigned by exch def" =>
+          "4 2 /h exch def /w exch def w h #{hex_image}",
+        "dimensions passed to the drawing procedure" =>
+          "/d { #{hex_image} } def 4 2 d",
+        "dimensions bound inside the drawing procedure" =>
+          "/d { /h exch def /w exch def w h #{hex_image} } def 4 2 d",
+      }.each do |name, reader|
+        hex_rows.each do |samples|
+          it "preserves #{samples.inspect} with #{name}" do
+            source = "/s 4 string def #{reader}\n#{samples}\nshowpage\n"
+            program = ps.parse(source, engine: engine)
+            expect(program.body[-2]).to be_a(ps::Model::Program::InlineData)
+            expect(program.body[-2].bytes).to eq(samples)
+            expect(program.body.last.keyword).to eq("showpage")
+            output = ps.serialize(program)
+            reparsed = ps.parse(output, engine: engine)
+            expect(reparsed.body[-2].bytes).to eq(samples)
+          end
+        end
+      end
+
+      it "uses the dimensions supplied for each call" do
+        source = "/s 4 string def /d { gsave /h exch def /w exch def " \
+                 "w h 8 [w 0 0 h 0 0] {currentfile s readhexstring pop} " \
+                 "image grestore } bind def\n" \
+                 "4 1 d\n1234e567\n4 2 d\n00001020 00000001 showpage\n"
+        program = ps.parse(source, engine: engine)
+        data = program.body.grep(ps::Model::Program::InlineData)
+        expect(data.map(&:bytes)).to eq(["1234e567", "00001020 00000001"])
+        expect(program.body.last.keyword).to eq("showpage")
+      end
+
       short_image_tails.each do |boundary, tail|
         it "preserves a short hex image before #{boundary}" do
-          source = "/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
-                   "{currentfile s readhexstring pop} image\n00001020\n#{tail}"
+          source = "#{hex_reader}\n00001020\n#{tail}"
           program = ps.parse(source, engine: engine)
           expect(program.body.last.keyword).to eq("showpage") unless tail.empty?
           output = ps.serialize(program)
@@ -191,8 +251,7 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
 
       short_rows.each do |samples|
         it "keeps the drawing code intact after a short row of #{samples}" do
-          source = "/s 4 string def 4 2 8 [4 0 0 2 0 0] " \
-                   "{currentfile s readhexstring pop} image\n#{samples}\n" \
+          source = "#{hex_reader}\n#{samples}\n" \
                    "0 0 moveto 10 10 lineto stroke\n"
           program = ps.parse(source, engine: engine)
           data = program.body.grep(ps::Model::Program::InlineData)
