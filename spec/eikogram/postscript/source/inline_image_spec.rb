@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "timeout"
 
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
@@ -21,7 +22,19 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
 
   hex_rows = %w[5e9999 5E9999]
   reader_proc = "{currentfile s readhexstring pop}"
+  image_args = "2 8 [3 0 0 2 0 0] #{reader_proc} image"
+  bindings = {
+    "a local dictionary" => "/w 3 def 1 dict begin /w 300 def end",
+    "store" => "/w 300 def /w 3 store",
+    "a setter procedure" => "/w 300 def /setw { /w 3 def } def setw",
+    "restore" => "/w 3 def save /w 300 def restore",
+  }
   hex_sources = {
+    "an image procedure" => "/go { 3 #{image_args} } def go",
+    "a wrapped reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] {r} image",
+    "an exchanged width" => "3 /w exch def w #{image_args}",
+    "a product" => "1 3 mul #{image_args}",
+    "a difference" => "4 1 sub #{image_args}",
     "a named width" => "/w 3 def w 2 8 [3 0 0 2 0 0] #{reader_proc} image",
     "a computed height" => "3 1 1 add 8 [3 0 0 2 0 0] #{reader_proc} image",
     "a loaded reader" => "/r #{reader_proc} def 3 2 8 [3 0 0 2 0 0] " \
@@ -30,6 +43,13 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
                                 "#{reader_proc} #{reader_proc} " \
                                 "#{reader_proc} true 3 colorimage",
   }
+
+  it "tokenizes thousands of images sharing one width in bounded time" do
+    image = "w 2 8 [3 0 0 2 0 0] {currentfile 3 string readhexstring pop} " \
+            "image\n00ff00\n00ff00\n"
+    tokens = Timeout.timeout(10) { ps.tokenize("/w 3 def #{image * 2000}") }
+    expect(tokens.count { |token| token.type == :inline_data }).to eq(2000)
+  end
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -167,9 +187,46 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         end
       end
 
+      bindings.each do |context, setup|
+        it "keeps drawing commands after a width changed by #{context}" do
+          source = "#{setup} /s 3 string def w 2 8 [3 0 0 2 0 0] " \
+                   "{currentfile s readhexstring pop} image\n00ff00\n00ff00\n" \
+                   "0 0 moveto 10 10 lineto stroke\nshowpage\n"
+          body = ps.parse(source, engine: engine).body
+          expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+            .to eq(["00ff00\n00ff00"])
+          expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+            .to eq(%w[moveto lineto stroke showpage])
+        end
+      end
+
       it "accepts a short hex image at EOF" do
         program = ps.parse("#{hex_image}\n00ff00\n", engine: engine)
         expect(program.body.last.bytes).to eq("00ff00\n")
+      end
+
+      it "keeps the added showpage after a short hex image" do
+        program = ps.parse("#{hex_image}\n00ff00\n", engine: engine)
+        reparsed = ps.parse(ps.serialize(program), engine: engine)
+        expect(reparsed.body.last.keyword).to eq("showpage")
+        expect(reparsed.body[-2].bytes).to eq("00ff00\n")
+      end
+
+      it "preserves a literal delimiter after an image with a named width" do
+        source = "/w 3 def /s 3 string def w 2 8 [3 0 0 2 0 0] " \
+                 "{currentfile s readhexstring pop} image(ab)pop"
+        output = ps.serialize(ps.parse(source, engine: engine))
+        body = ps.parse(output, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(body[-2].keyword).to eq("pop")
+      end
+
+      it "counts hex digits in a page trailer embedded in a complete row" do
+        bytes = "00ff00\nshowpage\n%%EOF\n12"
+        source = "#{hex_image}\n#{bytes}\nshowpage\n"
+        body = ps.parse(source, engine: engine).body
+        expect(body[-2].bytes).to eq(bytes)
+        expect(body.last.keyword).to eq("showpage")
       end
 
       hex_rows.each do |row|

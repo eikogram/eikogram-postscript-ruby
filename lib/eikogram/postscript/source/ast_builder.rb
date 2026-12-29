@@ -55,9 +55,7 @@ module Eikogram
             break if terminators.include?(token&.type)
 
             i += consume_token(token, collected)
-            if token.type == :operator && Lexer::DATA_READERS.include?(token.value)
-              record_reader_boundary(i)
-            end
+            record_reader_boundary(i) if token.type == :operator
           end
           collected
         end
@@ -66,8 +64,10 @@ module Eikogram
         # adding whitespace would make the lexer consume the next statement.
         def record_reader_boundary(index)
           return unless recursion_depth.zero?
+          @image_bindings ||= InlineImage::Bindings.new
+          image = @image_bindings.observe(tokens, index)
           return if tokens[index]&.type == :inline_data
-          return unless InlineImage.new(tokens, end_index: index).extent
+          return unless image&.extent
 
           @delimited_readers[@body.last] = true
         end

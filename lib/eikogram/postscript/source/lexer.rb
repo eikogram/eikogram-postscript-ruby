@@ -24,6 +24,7 @@ module Eikogram
           @line = 1
           @column = 1
           @tokens = []
+          @image_bindings = InlineImage::Bindings.new
           @state = :top
         end
 
@@ -370,17 +371,18 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          if @saw_currentfile && @composite_depth.zero? && DATA_READERS.include?(bytes)
-            scan_inline_data
-          end
+          return unless @composite_depth.zero? && type == :operator
+
+          reader = @image_bindings.observe(@tokens)
+          return unless reader && @saw_currentfile && whitespace_byte?(peek)
+
+          scan_inline_data(reader)
         end
 
         DATA_READERS = %w[image imagemask colorimage readstring].freeze
 
-        def scan_inline_data
-          return unless whitespace_byte?(peek)
-
-          extent = InlineImage.new(@tokens).extent
+        def scan_inline_data(reader)
+          extent = reader.extent
           return unless extent
 
           # Only the operator's delimiter is consumed by the scanner. The
@@ -414,7 +416,9 @@ module Eikogram
         def hex_data_length(byte_count)
           remaining = byte_count * 2
           offset = 0
-          while (byte = peek(offset))
+          limit = hex_data_limit
+          while offset < limit
+            byte = peek(offset)
             offset += 1
             next unless hex_digit_byte?(byte)
 
@@ -423,6 +427,18 @@ module Eikogram
           end
           # A short read at EOF returns the available data and a false flag.
           offset
+        end
+
+        # The serializer delimits the last payload with a newline and adds
+        # showpage if needed. Both showpage and %%EOF contain hex digits.
+        # Reserve only a final trailer, never a similar span inside a row.
+        def hex_data_limit
+          available = @source.bytesize - @position
+          trailer = "\nshowpage\n%%EOF\n"
+          trailer = "\n%%EOF\n" unless @source.end_with?(trailer)
+          return available unless @source.end_with?(trailer)
+
+          [available - trailer.bytesize, 0].max
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/

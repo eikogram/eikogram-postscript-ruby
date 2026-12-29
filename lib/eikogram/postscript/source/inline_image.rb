@@ -9,17 +9,100 @@ module Eikogram
       class InlineImage
         HexData = Struct.new(:byte_count)
 
+        # Track simple bindings once, in source order. Procedure bodies are
+        # operands until their names are invoked, so their defs stay local
+        # to the procedure text during scanning.
+        class Bindings
+          def initialize
+            @dictionaries = [{}]
+            @saves = []
+            @changes = []
+          end
+
+          def [](name)
+            dictionary(name)&.fetch(name)
+          end
+
+          # Process each top-level operator once. Give the lexer and AST
+          # builder the same reader even when a delimiter prevents a read.
+          def observe(tokens, end_index = tokens.length)
+            word = tokens[end_index - 1].value
+            procedure = self[word]
+            update(word, procedure, tokens, end_index)
+            return unless Lexer::DATA_READERS.include?(word) ||
+              (procedure.is_a?(Array) && procedure.first == "{")
+
+            InlineImage.new(tokens, end_index: end_index, bindings: self)
+          end
+
+          private
+
+          def update(word, procedure, tokens, end_index)
+            case word
+            when "begin", "end", "save", "restore" then scope(word)
+            when "def", "store"
+              cursor = InlineImage.new(tokens, end_index: end_index - 1)
+              pair = cursor.binding_pair
+              assign(*pair, word) if pair
+            else
+              apply_setter(procedure)
+            end
+          end
+
+          def scope(word)
+            case word
+            when "begin" then @dictionaries.push({})
+            when "end" then @dictionaries.pop if @dictionaries.size > 1
+            when "save" then @saves.push(@changes.size)
+            when "restore" then restore
+            end
+          end
+
+          def restore
+            mark = @saves.pop
+            return unless mark
+
+            while @changes.size > mark
+              dict, name, previous = @changes.pop
+              previous.nil? ? dict.delete(name) : dict[name] = previous
+            end
+          end
+
+          def dictionary(name)
+            @dictionaries.reverse_each { |dict| return dict if dict.key?(name) }
+            nil
+          end
+
+          def assign(name, value, operation)
+            target = dictionary(name) if operation == "store"
+            target ||= @dictionaries.last
+            @changes << [target, name, target[name]] unless @saves.empty?
+            target[name] = value
+          end
+
+          def apply_setter(procedure)
+            case procedure
+            in ["{", String => key, Integer => value, "def" | "store" => op]
+              assign(key.delete_prefix("/"), value, op) if key.start_with?("/")
+            else
+              nil
+            end
+          end
+        end
+
         OPENERS = { array_close: :array_open, proc_close: :proc_open,
                     dict_close: :dict_open }.freeze
 
-        def initialize(tokens, end_index: tokens.length)
+        def initialize(tokens, end_index: tokens.length, bindings: {})
           @tokens = tokens
           @index = end_index
+          @bindings = bindings
         end
 
         def extent
-          @operator = operand
+          @operator = image_operator
           return string_length if @operator == "readstring"
+          return unless %w[image imagemask colorimage].include?(@operator)
 
           components = component_count
           return unless components
@@ -31,7 +114,26 @@ module Eikogram
           image_extent(source) { positional_extent(components) }
         end
 
+        # Only inspect the operands immediately before def or store.
+        def binding_pair
+          value = operand
+          key = operand
+          value = operand if value == "exch"
+          return unless key.is_a?(String) && key.start_with?("/")
+
+          [key.delete_prefix("/"), value]
+        end
+
         private
+
+        def image_operator
+          word = operand
+          procedure = @bindings[word]
+          return word unless procedure.is_a?(Array) && procedure.first == "{"
+
+          @procedure = procedure.drop(1)
+          operand
+        end
 
         def string_length
           return unless operand == "string"
@@ -66,10 +168,16 @@ module Eikogram
 
         def reader
           source = operand
-          return source unless source == "load"
-
-          name = operand
-          definition(name) if name.is_a?(String) && name.start_with?("/")
+          case source
+          in "load"
+            name = operand
+            @bindings[name.delete_prefix("/")] if name.is_a?(String) &&
+              name.start_with?("/")
+          in ["{", String => name]
+            @bindings[name]
+          else
+            source
+          end
         end
 
         def positional_extent(components)
@@ -86,26 +194,21 @@ module Eikogram
 
           value = operand
           return value unless value.is_a?(String)
-          return definition("/#{value}") unless value == "add"
+          return @bindings[value] unless %w[add sub mul].include?(value)
 
           right = dimension(depth + 1)
           left = dimension(depth + 1)
-          left + right if left.is_a?(Integer) && right.is_a?(Integer)
+          calculate(value, left, right)
         end
 
-        # Walk top-level operands so a def inside a procedure cannot shadow
-        # a binding. Restore the cursor before reading the next image operand.
-        def definition(name)
-          saved_index = @index
-          while peek_token
-            next unless operand == "def"
+        def calculate(value, left, right)
+          return unless left.is_a?(Integer) && right.is_a?(Integer)
 
-            value = operand
-            return value if operand == name
+          case value
+          when "add" then left + right
+          when "sub" then left - right
+          when "mul" then left * right
           end
-          nil
-        ensure
-          @index = saved_index
         end
 
         def image_extent(source)
@@ -189,6 +292,8 @@ module Eikogram
         # A composite counts as one operand. Preserve literal slashes and
         # ignore string contents, even when they spell an operator name.
         def operand(depth = 0)
+          return @procedure.pop if @procedure
+
           token = operand_token
           return unless token
 
