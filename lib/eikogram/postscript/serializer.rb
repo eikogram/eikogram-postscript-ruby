@@ -236,8 +236,16 @@ module Eikogram
           statement.body.each { |s| emit_statement(s, buffer) }
           buffer << "}\n"
         when Model::Literals::Dictionary
-          emit_dictionary(statement, buffer, "\n")
-          buffer << "\n"
+          buffer << "<<\n"
+          statement.elements.each_slice(2) do |first, second|
+            emit_inline(first, buffer)
+            if second
+              buffer << " "
+              emit_inline(second, buffer)
+            end
+            buffer << "\n"
+          end
+          buffer << ">>\n"
         when Model::Operator
           emit_operator(statement, buffer)
         when Model::UnknownOperator
@@ -286,15 +294,14 @@ module Eikogram
       # Bracketed composites nest: elements recurse through emit_inline.
       def emit_inline_composite(statement, buffer)
         case statement
-        when Model::Literals::ArrayLiteral
-          buffer << "[ "
+        when Model::Literals::ArrayLiteral, Model::Literals::Dictionary
+          dictionary = statement.is_a?(Model::Literals::Dictionary)
+          buffer << (dictionary ? "<< " : "[ ")
           statement.elements.each do |element|
             emit_inline(element, buffer)
             buffer << " "
           end
-          buffer << "]"
-        when Model::Literals::Dictionary
-          emit_dictionary(statement, buffer, " ")
+          buffer << (dictionary ? ">>" : "]")
         when Model::Literals::Procedure
           buffer << "{ "
           statement.body.each do |inner|
@@ -303,19 +310,6 @@ module Eikogram
           end
           buffer << "}"
         end
-      end
-
-      def emit_dictionary(dictionary, buffer, separator)
-        buffer << "<<" << separator
-        pending_key = false
-        dictionary.body.each_with_index do |node, index|
-          key = !pending_key && node.is_a?(Model::Literals::Name) && node.literal?
-          buffer << (key ? separator : " ") unless index.zero?
-          emit_inline(node, buffer)
-          pending_key = key
-        end
-        buffer << separator unless dictionary.body.empty?
-        buffer << ">>"
       end
 
       # Dispatch: just emit the keyword. Operands are already in the
