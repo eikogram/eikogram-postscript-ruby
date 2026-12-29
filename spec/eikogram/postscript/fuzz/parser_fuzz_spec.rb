@@ -46,6 +46,21 @@ RSpec.describe Eikogram::Postscript, ".parse" do
     expect_parse("<#{'ab' * 524_288}>", "large-hex", parse_outcome)
   end
 
+  it "reports a recursion limit for deeply nested native procedures" do
+    skip "parsanol native engine unavailable" unless
+      Eikogram::Postscript::Source::NativeEngine.available?
+
+    source = ("{" * 200) + ("}" * 200)
+    expect { described_class.parse(source, engine: :native) }
+      .to raise_error(Eikogram::Postscript::RecursionLimitError)
+  end
+
+  it "reports a recursion limit when validating deeply nested procedures" do
+    source = ("{" * 500) + ("}" * 500)
+    expect { described_class.validate(source) }
+      .to raise_error(Eikogram::Postscript::RecursionLimitError)
+  end
+
   { procedure: ["{ ", " }"], array: ["[ ", " ]"],
     dictionary: ["<< /x ", " >>"] }.each do |kind, (opening, closing)|
     (-1..1).each do |offset|
