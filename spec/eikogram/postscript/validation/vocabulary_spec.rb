@@ -14,6 +14,12 @@ RSpec.describe Eikogram::Postscript::Validation::Vocabulary do
   end
 
   describe ".unknown_names" do
+    it "accepts Level 1 operators around a bound procedure" do
+      source = "save /square { dup mul } bind def 5 square == restore"
+
+      expect(unknown_names(source)).to be_empty
+    end
+
     it "reports names absent from the vocabulary" do
       expect(unknown_names("foo bar moveto")).to eq(%w[foo bar])
     end

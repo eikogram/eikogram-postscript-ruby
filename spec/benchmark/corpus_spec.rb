@@ -153,7 +153,8 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         end
         expect(Digest::SHA256.hexdigest(source)).to eq(entry.fetch("sha256"))
 
-        counts = Eikogram::Postscript.parse(source).unknown_operators
+        program = Eikogram::Postscript.parse(source)
+        counts = program.unknown_operators(include_unmodeled: true)
         RSpec.configuration.reporter.message("#{path}: #{counts.sort.to_h}")
         expect(counts).to eq(expected)
       end

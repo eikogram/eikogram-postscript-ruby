@@ -1,13 +1,29 @@
 # Levels and categories the Guide does not give. Every entry has a reason.
 operators:
+  "$error":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   !!str "<<":
     categories: [dictionary]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "=":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "==":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   ">>":
     categories: [dictionary]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "FontDirectory":
+    categories: [font-text]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "GetHalftoneName":
     categories: [color]
     level: 3
@@ -32,6 +48,10 @@ operators:
     categories: [font-text]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "StandardEncoding":
+    categories: [font-text]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "StartData":
     categories: [font-text]
     level: 3
@@ -40,6 +60,14 @@ operators:
     categories: [virtual-memory]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "[":
+    categories: [array-string]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "]":
+    categories: [array-string]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "addglyph":
     categories: [font-text]
     level: 3
@@ -94,9 +122,25 @@ operators:
     categories: [font-text]
     level: 3
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 3; Appendix A.1, Table A.1; defined in the CIDInit ProcSet resource, not systemdict."
+  "bind":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "bytesavailable":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "cachestatus":
+    categories: [interpreter-parameters]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   charpath:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+  "cleardictstack":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "cliprestore":
     categories: [graphics-state]
     level: 3
@@ -105,6 +149,10 @@ operators:
     categories: [graphics-state]
     level: 3
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 3; Appendix A.1 and operator details in section 8.2."
+  "closefile":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "colorimage":
     categories: [painting]
     level: 2
@@ -117,6 +165,10 @@ operators:
     categories: [device-output]
     level: 1
     reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "countexecstack":
+    categories: [control-flow]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "currentblackgeneration":
     categories: [color]
     level: 2
@@ -149,6 +201,14 @@ operators:
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "currentfile":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "currentflat":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   currentfont:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
@@ -175,6 +235,10 @@ operators:
     categories: [device-output]
     level: 2
     reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+  "currentscreen":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "currentshared":
     categories: [virtual-memory]
     level: 2
@@ -191,6 +255,10 @@ operators:
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "currenttransfer":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "currenttrapparams":
     categories: [device-output]
     level: 3
@@ -203,6 +271,10 @@ operators:
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "cvrs":
+    categories: [type-conversion]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   definefont:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
@@ -218,6 +290,14 @@ operators:
     categories: [file-io]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "echo":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "eexec":
+    categories: [font-text]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "endbfchar":
     categories: [font-text]
     level: 3
@@ -262,18 +342,42 @@ operators:
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "erasepage":
+    categories: [painting]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "errordict":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "execform":
     categories: [painting]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "execstack":
+    categories: [control-flow]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "execuserobject":
     categories: [virtual-memory]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "executeonly":
+    categories: [type-conversion]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "executive":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "false":
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "file":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "filenameforall":
     categories: [file-io]
     level: 2
@@ -301,6 +405,18 @@ operators:
     categories: [resource]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "flattenpath":
+    categories: [path-construction]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "flush":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "flushfile":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "gcheck":
     categories: [virtual-memory]
     level: 2
@@ -321,6 +437,14 @@ operators:
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "image":
+    categories: [painting]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "imagemask":
+    categories: [painting]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "ineofill":
     categories: [painting]
     level: 2
@@ -329,6 +453,14 @@ operators:
     categories: [painting]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "initclip":
+    categories: [path-construction]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "initgraphics":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "instroke":
     categories: [painting]
     level: 2
@@ -371,10 +503,18 @@ operators:
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "noaccess":
+    categories: [type-conversion]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   not:
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "null":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   nulldevice:
     categories: [device-output]
     level: 1
@@ -383,6 +523,18 @@ operators:
     categories: [relational-boolean]
     level: 1
     reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "pathbbox":
+    categories: [path-construction]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "pathforall":
+    categories: [path-construction]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "print":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "printobject":
     categories: [file-io]
     level: 2
@@ -391,6 +543,34 @@ operators:
     categories: [miscellaneous]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "prompt":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "pstack":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "read":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "readhexstring":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "readline":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "readonly":
+    categories: [type-conversion]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "readstring":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "realtime":
     categories: [miscellaneous]
     level: 2
@@ -407,6 +587,10 @@ operators:
     categories: [file-io]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "resetfile":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "resourceforall":
     categories: [resource]
     level: 2
@@ -415,6 +599,14 @@ operators:
     categories: [resource]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "restore":
+    categories: [virtual-memory]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "reversepath":
+    categories: [path-construction]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "revision":
     categories: [miscellaneous]
     level: 2
@@ -423,6 +615,14 @@ operators:
     categories: [font-text]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "run":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "save":
+    categories: [virtual-memory]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   scalefont:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
@@ -446,14 +646,26 @@ operators:
     categories: [color]
     level: 2
     reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2 (Level 1 CMYK color extension); Guide gaps: eikogram/eikogram-postscript-guide#11, eikogram/eikogram-postscript-guide#10"
+  "setcachedevice":
+    categories: [font-text]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "setcachedevice2":
     categories: [font-text]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "setcachelimit":
+    categories: [interpreter-parameters]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "setcacheparams":
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "setcharwidth":
+    categories: [font-text]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   setcolor:
     categories: [color]
     level: 2
@@ -482,6 +694,10 @@ operators:
     categories: [file-io]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "setflat":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   setfont:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
@@ -512,6 +728,10 @@ operators:
     categories: [color]
     level: 2
     reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+  "setscreen":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "setshared":
     categories: [virtual-memory]
     level: 2
@@ -528,6 +748,10 @@ operators:
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "settransfer":
+    categories: [graphics-state]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "settrapparams":
     categories: [device-output]
     level: 3
@@ -567,13 +791,33 @@ operators:
     categories: [device-output]
     level: 1
     reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+  "stack":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "start":
+    categories: [control-flow]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "startjob":
     categories: [virtual-memory]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "status":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "statusdict":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   stringwidth:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+  "systemdict":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "true":
     categories: [relational-boolean]
     level: 1
@@ -610,17 +854,45 @@ operators:
     categories: [font-text]
     level: 3
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 3; Appendix A.1, Table A.1; defined in the CIDInit ProcSet resource, not systemdict."
+  "userdict":
+    categories: [dictionary]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "usertime":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "version":
+    categories: [miscellaneous]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "vmreclaim":
     categories: [interpreter-parameters]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "vmstatus":
+    categories: [interpreter-parameters]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   widthshow:
     level: 1
     reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+  "write":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
+  "writehexstring":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   "writeobject":
     categories: [file-io]
     level: 2
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
+  "writestring":
+    categories: [file-io]
+    level: 1
+    reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   xor:
     categories: [relational-boolean]
     level: 1

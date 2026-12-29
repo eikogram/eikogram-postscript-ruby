@@ -221,6 +221,22 @@ RSpec.describe Eikogram::Postscript::Model do
     end
 
     describe "#unknown_operators" do
+      it "recognizes bind inside and outside a procedure" do
+        program = Eikogram::Postscript.parse("{bind def} bind")
+
+        expect(program.unknown_operators).to be_empty
+        expect(program.unknown_operators(include_unmodeled: true))
+          .to eq("bind" => 2)
+      end
+
+      it "only counts unfamiliar names around a bound Level 1 procedure" do
+        program = Eikogram::Postscript.parse(
+          "save /square { dup mul } bind def 5 square == restore mystery",
+        )
+
+        expect(program.unknown_operators).to eq("mystery" => 1)
+      end
+
       it "recognizes a procedure when its named dictionary is reopened" do
         program = Eikogram::Postscript.parse(
           "/D 10 dict def D begin /p {} def end D begin p end",
