@@ -126,8 +126,7 @@ module Eikogram
         def stored_children(node)
           case node
           when Literals::Procedure then node.body
-          when Literals::ArrayLiteral then node.elements
-          when Literals::Dictionary then node.entries.to_a.flatten(1)
+          when Literals::ArrayLiteral, Literals::Dictionary then node.elements
           else []
           end
         end

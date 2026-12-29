@@ -6,10 +6,12 @@ module Eikogram
       module Literals
         # Inline dictionary literal: +<< /Key (value) /Num 42 >>+.
         class Dictionary
-          attr_reader :entries
+          # The lookup table alone loses executable statements between pairs.
+          attr_reader :entries, :elements
 
-          def initialize(entries = {})
+          def initialize(entries = {}, elements = nil)
             @entries = entries.dup.freeze
+            @elements = (elements || entry_elements).freeze
             freeze
           end
 
@@ -22,12 +24,21 @@ module Eikogram
           end
 
           def ==(other)
-            other.is_a?(Dictionary) && other.entries == @entries
+            other.is_a?(Dictionary) && other.elements == @elements
           end
           alias eql? ==
 
           def hash
-            @entries.hash
+            @elements.hash
+          end
+
+          private
+
+          def entry_elements
+            @entries.flat_map do |key, value|
+              key = Name.new(key, literal: true) if key.is_a?(::String)
+              [key, value]
+            end
           end
         end
       end
