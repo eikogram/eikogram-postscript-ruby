@@ -12,6 +12,10 @@ on:
       - 'spec/support/ps_fuzz.rb'
       - '.github/workflows/fuzz.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
