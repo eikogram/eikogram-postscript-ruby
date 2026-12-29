@@ -112,17 +112,7 @@ module Eikogram
 
         def build_number(token)
           raw = token.value
-          value =
-            case raw
-            when /\A[-+]?\d+\z/
-              raw.to_i
-            when /\A[-+]?\d+\.\d+\z/, /\A[-+]?(\.\d+|\d+\.)\z/
-              raw.to_f
-            when /\A[-+]?(\d+\.?\d*|\.\d+)[eE][-+]?\d+\z/
-              raw.to_f
-            else
-              raw.to_f
-            end
+          value = /\A[-+]?\d+\z/.match?(raw) ? raw.to_i : Source.finite_float(raw)
           Model::Literals::Number.new(value)
         end
 
