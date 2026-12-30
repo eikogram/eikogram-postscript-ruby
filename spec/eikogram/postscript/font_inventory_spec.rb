@@ -363,6 +363,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       let(:ps) { Eikogram::Postscript }
+      let(:payload) { "\x01\x00\x04\x02(\x00\x01\x01".b }
 
       before do
         skip "parsanol native engine unavailable" if engine == :native &&
@@ -370,7 +371,6 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       end
 
       it "preserves binary CFF data and resumes font lookup" do
-        payload = "\x01\x00\x04\x02(\x00\x01\x01".b
         source = "/FontSetInit /ProcSet findresource begin\n" \
                  "/Foo 8 StartData #{payload}\n" \
                  "/Foo findfont 12 scalefont setfont\n"
@@ -415,6 +415,21 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         source = "/setup { /StartData {} def } def\n/Foo 3 StartData (ab"
         program = ps.parse(source, engine: engine)
         expect(program.body.last.bytes).to eq("(ab")
+      end
+
+      it "restores the CFF reader when the defining dictionary ends" do
+        source = "1 dict begin /StartData { pop pop } bind def\n" \
+                 "1 dict begin end /Local 8 StartData showpage end\n" \
+                 "/FontSetInit /ProcSet findresource begin\n" \
+                 "/Foo 8 StartData #{payload}\nend"
+        program = ps.parse(source.b, engine: engine)
+        expect(program.body.grep(ps::Model::InvokeProcedure).map(&:name))
+          .to eq(["StartData"])
+        expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([payload])
+        expect(described_class.call(program).map(&:to_h))
+          .to eq([font("Foo", :embedded, font_type: 2)])
+        expect(ps.serialize(program)).to include("StartData\n#{payload}\n")
       end
     end
   end

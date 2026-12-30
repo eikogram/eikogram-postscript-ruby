@@ -20,6 +20,7 @@ module Eikogram
           @source = source.to_s
           @on_data = on_data
           @composite_depth = 0
+          @start_data_scopes = [false]
           @position = 0
           @line = 1
           @column = 1
@@ -375,16 +376,29 @@ module Eikogram
           @saw_currentfile = true if bytes == "currentfile"
           return unless @composite_depth.zero?
 
-          if bytes == "def" && @saw_start_data_name
-            @start_data_defined ||= InlineImage.new(@tokens).defines_start_data?
-          end
+          track_start_data_scope(bytes)
           return unless DATA_READERS.include?(bytes)
-          return if bytes == "StartData" && @start_data_defined
+          return if bytes == "StartData" && @start_data_scopes.last
 
           scan_inline_data if @saw_currentfile || bytes == "StartData"
         end
 
         DATA_READERS = %w[image imagemask colorimage readstring StartData].freeze
+
+        # Each dictionary inherits the visible StartData binding until end.
+        def track_start_data_scope(word)
+          case word
+          when "begin"
+            @start_data_scopes << @start_data_scopes.last
+          when "end"
+            @start_data_scopes.pop if @start_data_scopes.size > 1
+          when "def"
+            return unless @saw_start_data_name
+
+            @saw_start_data_name = false
+            @start_data_scopes[-1] ||= InlineImage.new(@tokens).defines_start_data?
+          end
+        end
 
         def scan_inline_data
           return unless whitespace_byte?(peek)
