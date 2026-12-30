@@ -4,6 +4,11 @@ require "spec_helper"
 
 RSpec.describe Eikogram::Postscript::Source::InlineImage do
   let(:ps) { Eikogram::Postscript }
+  let(:hex_image) do
+    "/s 3 string def 3 2 8 [3 0 0 2 0 0] " \
+      "{currentfile s readhexstring pop} image"
+  end
+  let(:drawing) { "0 0 moveto 10 10 lineto stroke showpage" }
 
   literal_sources = {
     "readstring" => "currentfile 2 string readstring(ab)pop",
@@ -14,6 +19,8 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
   }
   suffixes = ["<6162>", "/name", "[1]", "{1}", "<< /x 1 >>", "% comment\n",
               "%%Marker\n"]
+
+  hex_rows = %w[5e9999 5E9999]
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -72,6 +79,14 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
       {
         "a binary payload starting with a string delimiter" =>
           ["currentfile 4 string readstring", "(ab)"],
+        "hex rows with whitespace between digits" =>
+          ["2 2 8 [2 0 0 2 0 0] {currentfile 2 string readhexstring pop} image",
+           "0 aFF\n5E99"],
+        "a hex image dictionary" =>
+          ["<< /ImageType 1 /Width 3 /Height 2 /BitsPerComponent 8 " \
+           "/ImageMatrix [3 0 0 2 0 0] /Decode [0 1] " \
+           "/DataSource {currentfile 3 string readhexstring pop} >> image",
+           "00ff00\n5e9999"],
         "a raw row procedure" =>
           ["4 2 8 [4 0 0 -2 0 2] {currentfile 4 string readstring pop} image",
            "\x00}\n%\xFF(> ".b],
@@ -127,6 +142,54 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
           expect(output).to include("\n#{bytes}\n")
           expect(ps.parse(output, engine: engine).body[-2].bytes).to eq(bytes)
         end
+      end
+
+      hex_rows.each do |row|
+        it "keeps #{row} as hex image data through serialization" do
+          program = ps.parse("#{hex_image}\n00ff00\n#{row}\n", engine: engine)
+          reparsed = ps.parse(ps.serialize(program), engine: engine)
+          [program, reparsed].each do |result|
+            expect(result.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+              .to eq(["00ff00\n#{row}"])
+          end
+        end
+      end
+
+      it "resumes drawing after the last declared hex digit" do
+        source = "#{hex_image}\n00ff00\n5e9999\n#{drawing}"
+        body = ps.parse(source, engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq(["00ff00\n5e9999"])
+        expect(body.grep(ps::Model::Operator).last(4).map(&:keyword))
+          .to eq(%w[moveto lineto stroke showpage])
+      end
+
+      it "leaves short hex data and drawing commands as ordinary tokens" do
+        source = "#{hex_image}\r\n00ff00\r\n#{drawing}"
+        tokens = ps.tokenize(source, engine: engine)
+        expect(tokens.find { |token| token.value == "00ff00" })
+          .to have_attributes(type: :operator, position: [2, 1])
+        program = ps.parse(source, engine: engine)
+        output = ps.serialize(program)
+        expect(output).to include("image%\n")
+        reparsed = ps.parse(output, engine: engine)
+        [program, reparsed].each do |result|
+          expect(result.body.grep(ps::Model::Program::InlineData)).to be_empty
+          expect(result.body.grep(ps::Model::Operator).last(4).map(&:keyword))
+            .to eq(%w[moveto lineto stroke showpage])
+        end
+      end
+
+      it "leaves a short hex payload at EOF as an ordinary token" do
+        body = ps.parse("#{hex_image}\n00ff00", engine: engine).body
+        expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(body.last.keyword).to eq("00ff00")
+      end
+
+      it "counts CR-only lines inside hex image data" do
+        source = "#{hex_image}\r00ff00\r5E9999\rshowpage"
+        expect(ps.tokenize(source, engine: engine).last)
+          .to have_attributes(value: "showpage", position: [4, 1])
       end
 
       it "ignores DSC between operands but retains the comments in order" do

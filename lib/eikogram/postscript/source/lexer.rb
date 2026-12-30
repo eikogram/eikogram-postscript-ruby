@@ -385,29 +385,51 @@ module Eikogram
 
           # Only the operator's delimiter is consumed by the scanner. The
           # very first sample may itself be whitespace, NUL or a percent.
+          delimiter_length = peek == 13 && peek(1) == 10 ? 2 : 1
+          length = image_data_length(extent, @position + delimiter_length)
+          return if length.nil? && extent.is_a?(InlineImage::HexData)
+
           operator_offset = @position - @tokens.last.value.bytesize
-          delimiter = advance
-          advance if delimiter == 13 && peek == 10
-          length = image_data_length(extent)
+          delimiter_length.times { advance }
+          unless length
+            raise LexError.new("truncated inline image data",
+                               source_position: [@line, @column])
+          end
+
           data = @source.byteslice(@position, length).b
           token = Model::Token.new(:inline_data, data, line: @line, column: @column)
           @on_data&.call(operator_offset, @position, token)
           @tokens << token
-          @position += length
-          @line += data.count("\n")
-          last_lf = data.rindex("\n")
-          @column = last_lf ? length - last_lf : @column + length
+          length.times { advance }
         end
 
-        def image_data_length(extent)
-          if extent == :ascii85
-            finish = @source.b.index("~>", @position)
-            return finish + 2 - @position if finish
-          elsif extent <= @source.bytesize - @position
-            return extent
+        def image_data_length(extent, start)
+          case extent
+          when InlineImage::HexData
+            hex_data_length(extent.byte_count, start)
+          when :ascii85
+            finish = @source.b.index("~>", start)
+            finish + 2 - start if finish
+          else
+            extent if extent <= @source.bytesize - start
           end
+        end
 
-          raise LexError.new("truncated inline image data", source_position: [@line, @column])
+        # Only claim a complete payload of hex digits and whitespace.
+        # Non-hex separators and short reads leave the text as ordinary
+        # tokens so a following drawing command cannot become image data.
+        def hex_data_length(byte_count, start)
+          remaining = byte_count * 2
+          cursor = start
+          while (byte = @source.getbyte(cursor))
+            cursor += 1
+            next if whitespace_byte?(byte)
+            return unless hex_digit_byte?(byte)
+
+            remaining -= 1
+            return cursor - start if remaining.zero?
+          end
+          nil
         end
 
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
