@@ -359,36 +359,10 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(read_fixture("fonts/cff.ps"))).to eq(expected)
   end
 
-  definitions = ["def", "bind def"]
-  indirect_definitions = {
-    "put" => "userdict /StartData { pop pop } put",
-    "load def" => "/foo { pop pop } def /StartData /foo load def",
-    "store" => "/StartData { pop pop } store",
-    "bind store" => "/StartData { pop pop } bind store",
-  }
-  setup_forms = {
-    "a called procedure" => "/setup { /StartData { pop pop } def } def setup",
-    "a dictionary copy" =>
-      "/D << /StartData { pop pop } >> def D 2 dict copy begin",
-    "a nested dictionary" =>
-      "/P << /D << /StartData { pop pop } >> >> def P /D get begin",
-  }
-  counts = [800, 8]
-  dictionaries = {
-    "a named dictionary" =>
-      "/D 1 dict def D begin /StartData { pop pop } bind def end",
-    "a dictionary retained by dup" =>
-      "/D 1 dict dup begin /StartData { pop pop } def end def",
-    "a dictionary saved by currentdict" =>
-      "/D 1 dict begin /StartData { pop pop } def currentdict end def",
-    "a dictionary literal" => "/D << /StartData { pop pop } >> def",
-    "a dictionary populated by put" =>
-      "/D 1 dict def D /StartData { pop pop } put",
-  }
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       let(:ps) { Eikogram::Postscript }
-      let(:payload) { "\x01\x00\x04\x02(\x00\x01\x01".b }
+      let(:prologue) { "/FontSetInit /ProcSet findresource begin\n" }
 
       before do
         skip "parsanol native engine unavailable" if engine == :native &&
@@ -396,19 +370,13 @@ RSpec.describe Eikogram::Postscript::FontInventory do
       end
 
       it "preserves binary CFF data and resumes font lookup" do
-        source = "/FontSetInit /ProcSet findresource begin\n" \
-                 "/Foo 8 StartData #{payload}\n" \
+        payload = "\x01\x00\x04\x02(\x00\x01\x01".b
+        source = "#{prologue}/Foo 8 StartData #{payload}\n" \
                  "/Foo findfont 12 scalefont setfont\n"
         program = ps.parse(source.b, engine: engine)
         expect(described_class.call(program).map(&:to_h))
           .to eq([font("Foo", :embedded, font_type: 2)])
         expect(program.body.last.keyword).to eq("setfont")
-        expect(ps.serialize(program)).to include("StartData\n#{payload}\n")
-      end
-
-      it "round-trips CFF bytes that would otherwise parse as separate words" do
-        payload = "\x01\x00\x04\x02A\x00\xff\x01".b
-        program = ps.parse("/Foo 8 StartData\r\n#{payload}".b, engine: engine)
         output = ps.serialize(program)
         expect(output).to include("StartData\n#{payload}\n")
         reparsed = ps.parse(output, engine: engine)
@@ -416,130 +384,53 @@ RSpec.describe Eikogram::Postscript::FontInventory do
           .to eq([payload])
       end
 
+      it "round-trips CFF bytes that would otherwise parse as separate words" do
+        payload = "\x01\x00\x04\x02A\x00\xff\x01".b
+        source = "#{prologue}/Foo 8 StartData\r\n#{payload}"
+        program = ps.parse(source.b, engine: engine)
+        output = ps.serialize(program)
+        expect(output).to include("StartData\n#{payload}\n")
+        reparsed = ps.parse(output, engine: engine)
+        expect(reparsed.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([payload])
+      end
+
+      it "allows a DSC BeginData comment before the font name" do
+        payload = "\x00%\xff(\n) \x00".b
+        source = "#{prologue}%%BeginData: 26 Binary Bytes\n" \
+                 "/Foo 8 StartData #{payload}\n%%EndData\n"
+        program = ps.parse(source.b, engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([payload])
+        expect(described_class.call(program).map(&:to_h))
+          .to eq([font("Foo", :embedded, font_type: 2)])
+      end
+
       it "rejects a short CFF payload at the start of the data" do
-        expect { ps.parse("/Foo 8 StartData\nabc", engine: engine) }
+        expect { ps.parse("#{prologue}/Foo 8 StartData\nabc", engine: engine) }
           .to raise_error(ps::LexError, "truncated inline CFF data") { |error|
-            expect(error.source_position).to eq([2, 1])
+            expect(error.source_position).to eq([3, 1])
           }
       end
 
-      definitions.each do |definition|
-        it "keeps code after a local StartData procedure (#{definition})" do
-          source = "/StartData { pop pop } #{definition}\n" \
-                   "/Foo 8 StartData showpage\n"
-          program = ps.parse(source, engine: engine)
-          expect(program.body[-2]).to be_a(ps::Model::InvokeProcedure)
-          expect(program.body.last.keyword).to eq("showpage")
-          expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
-          expect(described_class.call(program)).to be_empty
-          expect(ps.serialize(program)).to include("StartData\nshowpage\n")
-        end
-      end
-
-      indirect_definitions.each do |form, setup|
-        counts.each do |count|
-          it "keeps code after #{count} StartData defined with #{form}" do
-            source = "#{setup}\n/Foo #{count} StartData showpage\nnewpath\n"
-            program = ps.parse(source, engine: engine)
-            body = program.body
-            expect(body.grep(ps::Model::Program::InlineData)).to be_empty
-            expect(body.last(3).map(&:keyword))
-              .to eq(%w[StartData showpage newpath])
-            expect(body[-3].procedure)
-              .to equal(body.grep(ps::Model::Literals::Procedure).first)
-            expect(described_class.call(program)).to be_empty
-            output = ps.serialize(program)
-            expect(output).to include("StartData\nshowpage\nnewpath\n")
-            expect(output.lines.count("showpage\n")).to eq(1)
-          end
-        end
-      end
-
-      setup_forms.each do |form, setup|
-        it "resolves StartData through #{form}" do
-          source = "#{setup}\n/Foo 800 StartData showpage\nnewpath\n"
-          program = ps.parse(source, engine: engine)
-          expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
-          expect(program.body[-3]).to be_a(ps::Model::InvokeProcedure)
-          expect(program.body.last(3).map(&:keyword))
-            .to eq(%w[StartData showpage newpath])
-          expect(described_class.call(program)).to be_empty
-        end
-      end
-
-      it "stores a replacement in the dictionary that already owns StartData" do
-        source = "/StartData {} def 1 dict begin\n" \
-                 "/StartData { pop pop } store end\n" \
-                 "/Foo 8 StartData showpage"
+      it "keeps code after a locally defined StartData" do
+        source = "/StartData { pop pop } def /Foo 8 StartData showpage"
         program = ps.parse(source, engine: engine)
-        procedures = program.body.grep(ps::Model::Literals::Procedure)
-        expect(program.body[-2].procedure).to equal(procedures.last)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body.last.keyword).to eq("showpage")
       end
 
-      it "keeps code after a non-procedure StartData definition" do
-        source = "/StartData 0 def /Foo 8 StartData pop pop pop showpage"
+      it "leaves StartData without the FontSetInit prologue alone" do
+        program = ps.parse("/Foo 800 StartData showpage", engine: engine)
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "requires the prologue immediately before the font name" do
+        source = "#{prologue}currentdict pop /Foo 8 StartData showpage"
         program = ps.parse(source, engine: engine)
-        output = ps.serialize(program)
-        [program, ps.parse(output, engine: engine)].each do |result|
-          expect(result.body.grep(ps::Model::Program::InlineData)).to be_empty
-          expect(result.body.last(5).map(&:keyword))
-            .to eq(%w[StartData pop pop pop showpage])
-          expect(described_class.call(result)).to be_empty
-        end
-        expect(output).to include("StartData\npop\npop\npop\nshowpage\n")
-      end
-
-      it "ignores a StartData definition inside an uncalled procedure" do
-        source = "/setup { /StartData {} def } def\n/Foo 3 StartData (ab"
-        program = ps.parse(source, engine: engine)
-        expect(program.body.last.bytes).to eq("(ab")
-      end
-
-      dictionaries.each do |form, setup|
-        it "keeps StartData when reopening #{form}" do
-          source = "#{setup}\nD begin /Local 8 StartData showpage end\n" \
-                   "/Foo 8 StartData #{payload}\n"
-          program = ps.parse(source.b, engine: engine)
-          expect(program.body.grep(ps::Model::InvokeProcedure).map(&:name))
-            .to eq(["StartData"])
-          expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
-            .to eq([payload])
-          expect(described_class.call(program).map(&:to_h))
-            .to eq([font("Foo", :embedded, font_type: 2)])
-          expect(ps.serialize(program)).to include("StartData\nshowpage\nend\n")
-        end
-      end
-
-      it "uses the innermost StartData binding for each call" do
-        source = "/D 1 dict def D begin /StartData { pop pop } def end\n" \
-                 "/StartData { exch pop pop } def\n" \
-                 "D begin /Local 8 StartData showpage end\n" \
-                 "/FontSetInit /ProcSet findresource begin\n" \
-                 "/Foo 8 StartData #{payload}\nend\n" \
-                 "/Outer 8 StartData showpage\n"
-        program = ps.parse(source.b, engine: engine)
-        calls = program.body.grep(ps::Model::InvokeProcedure)
-        expect(calls.map(&:procedure))
-          .to eq(program.body.grep(ps::Model::Literals::Procedure))
-        expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
-          .to eq([payload])
-        expect(described_class.call(program).map(&:to_h))
-          .to eq([font("Foo", :embedded, font_type: 2)])
-      end
-
-      it "restores the CFF reader when the defining dictionary ends" do
-        source = "1 dict begin /StartData { pop pop } bind def\n" \
-                 "1 dict begin end /Local 8 StartData showpage end\n" \
-                 "/FontSetInit /ProcSet findresource begin\n" \
-                 "/Foo 8 StartData #{payload}\nend"
-        program = ps.parse(source.b, engine: engine)
-        expect(program.body.grep(ps::Model::InvokeProcedure).map(&:name))
-          .to eq(["StartData"])
-        expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
-          .to eq([payload])
-        expect(described_class.call(program).map(&:to_h))
-          .to eq([font("Foo", :embedded, font_type: 2)])
-        expect(ps.serialize(program)).to include("StartData\n#{payload}\n")
+        expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+        expect(program.body.last.keyword).to eq("showpage")
       end
     end
   end

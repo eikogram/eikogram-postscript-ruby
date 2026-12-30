@@ -66,7 +66,6 @@ module Eikogram
         # adding whitespace would make the lexer consume the next statement.
         def record_reader_boundary(index)
           return unless recursion_depth.zero?
-          return if tokens[index - 1].value == "StartData" && !@start_data.reader?
           return if tokens[index]&.type == :inline_data
           return unless InlineImage.new(tokens, end_index: index).extent
 
@@ -307,11 +306,6 @@ module Eikogram
         end
 
         def lookup_user_definition(name)
-          if name == "StartData"
-            @start_data ||= StartDataBindings.new
-            return @start_data.resolve(@body, @body.length)
-          end
-
           @dict_stack.reverse_each do |dict|
             return dict[name] if dict.key?(name)
           end

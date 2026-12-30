@@ -32,12 +32,21 @@ module Eikogram
 
         private
 
-        # FontSetInit reads /Name length StartData directly from the file.
+        # This prologue has just opened FontSetInit's dictionary, so
+        # StartData can only be its reader. Elsewhere it may be user code.
         def cff_length
           length = token_value(take_token)
           return unless length.is_a?(Integer) && length.positive?
+          return unless take_token&.type == :name
 
-          length if peek_token&.type == :name
+          length if font_set_init?
+        end
+
+        def font_set_init?
+          token_value(take_token) == "begin" &&
+            token_value(take_token) == "findresource" &&
+            token_value(take_token) == "/ProcSet" &&
+            token_value(take_token) == "/FontSetInit"
         end
 
         def string_length

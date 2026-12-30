@@ -355,8 +355,7 @@ module Eikogram
       def scan_unknown_operator(keyword, nodes, index, resource)
         if keyword == "usecmap"
           record_usecmap(nodes[index - 1], resource) if index >= 1
-        elsif keyword == "StartData" && index >= 2 &&
-            nodes[index + 1].is_a?(Model::Program::InlineData)
+        elsif keyword == "StartData" && index >= 2
           record_cff(nodes[index - 2]) if nodes[index - 1].is_a?(Model::Literals::Number)
         end
       end

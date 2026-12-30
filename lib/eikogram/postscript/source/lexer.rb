@@ -371,18 +371,11 @@ module Eikogram
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
           return unless @composite_depth.zero? && DATA_READERS.include?(bytes)
-          return if bytes == "StartData" && local_start_data?
 
           scan_inline_data if @saw_currentfile || bytes == "StartData"
         end
 
         DATA_READERS = %w[image imagemask colorimage readstring StartData].freeze
-
-        def local_start_data?
-          @start_data ||= StartDataBindings.new
-          @start_data.resolve(@tokens, @tokens.length - 1)
-          !@start_data.reader?
-        end
 
         def scan_inline_data
           return unless whitespace_byte?(peek)
