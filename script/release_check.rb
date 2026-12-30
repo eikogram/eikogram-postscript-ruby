@@ -3,19 +3,19 @@
 require_relative "operator_inventory"
 
 # Version-stamped artifacts: data/coverage.yml is keyed by
-# Eikogram::Postscript::VERSION and docs/operators.adoc is rendered from the
+# Eikogram::Ps::VERSION and docs/operators.adoc is rendered from the
 # same vocabulary. Both must equal what the generators produce for the
-# version in lib/eikogram/postscript/version.rb.
+# version in lib/eikogram/ps/version.rb.
 module ReleaseCheck
   module_function
 
   def violations(coverage_path: OperatorInventory::COVERAGE_DATA,
                  doc_path: OperatorInventory::DOC)
-    version = Eikogram::Postscript::VERSION
+    version = Eikogram::Ps::VERSION
     coverage = OperatorInventory.render_coverage(coverage_path)
     [
       stale("data/coverage.yml", coverage_path, coverage,
-            "lags Eikogram::Postscript::VERSION #{version}"),
+            "lags Eikogram::Ps::VERSION #{version}"),
       stale("docs/operators.adoc", doc_path, OperatorInventory.render,
             "lags the operator vocabulary"),
     ].compact

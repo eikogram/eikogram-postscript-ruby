@@ -11,7 +11,7 @@
 # Measures, per shipped profile (postscript-level-1, -2, -3):
 #
 #   rules                The operator vocabulary entries in
-#                        Eikogram::Postscript::Model::Vocabulary the lens
+#                        Eikogram::Ps::Model::Vocabulary the lens
 #                        checks: the vocabulary rule admits each known name
 #                        and the level rule checks each operator's language
 #                        level.
@@ -25,12 +25,12 @@
 #   restricted_operators Vocabulary operators above the target level.
 
 require "json"
-require_relative "../lib/eikogram/postscript"
+require_relative "../lib/eikogram/ps"
 
 module ConformanceMetrics
   ROOT = File.expand_path("..", __dir__).freeze
   SCHEMA = 1
-  SOURCE = "https://github.com/eikogram/eikogram-postscript-ruby"
+  SOURCE = "https://github.com/eikogram/eikogram-ps-ruby"
   PROFILES = {
     "postscript-level-1" => 1,
     "postscript-level-2" => 2,
@@ -40,7 +40,7 @@ module ConformanceMetrics
   DEFINITIONS = {
     "rules" => "Declared requirement rules of the profile: the operator " \
                "vocabulary entries in " \
-               "Eikogram::Postscript::Model::Vocabulary, which the " \
+               "Eikogram::Ps::Model::Vocabulary, which the " \
                "vocabulary rule admits as known names and the level rule " \
                "checks for the target language level.",
     "registered_percent" => "Percentage of the profile's declared " \
@@ -87,7 +87,7 @@ module ConformanceMetrics
     {
       "profile" => name,
       "description" => "PostScript language level #{level}",
-      "specification" => Eikogram::Postscript::LensCitations::PLRM_URI,
+      "specification" => Eikogram::Ps::LensCitations::PLRM_URI,
       "rules" => vocabulary.size,
       "registered" => registered,
       "registered_percent" => percent(registered, vocabulary.size),
@@ -98,9 +98,9 @@ module ConformanceMetrics
   end
 
   def vocabulary_levels
-    @vocabulary_levels ||= Eikogram::Postscript::Model::Vocabulary.keywords
+    @vocabulary_levels ||= Eikogram::Ps::Model::Vocabulary.keywords
       .to_h do |keyword|
-        [keyword, Eikogram::Postscript::Model::Vocabulary.level(keyword)]
+        [keyword, Eikogram::Ps::Model::Vocabulary.level(keyword)]
       end
   end
 

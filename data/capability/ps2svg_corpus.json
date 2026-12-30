@@ -2323,7 +2323,7 @@
       }
     },
     {
-      "error": "Eikogram::Postscript::SyntaxError: unbalanced array_close",
+      "error": "Eikogram::Ps::SyntaxError: unbalanced array_close",
       "path": "spec/fixtures/ps2svg/new_tests/11_level2_level3.ps"
     },
     {

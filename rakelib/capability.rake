@@ -51,12 +51,12 @@ module CapabilityCorpus
 
   def file_report(entry, target)
     path = entry.fetch("path")
-    program = Eikogram::Postscript.parse(source(path, entry.fetch("sha256")))
-    report = Eikogram::Postscript::Capability::Report.call(program,
-                                                           target: target)
+    program = Eikogram::Ps.parse(source(path, entry.fetch("sha256")))
+    report = Eikogram::Ps::Capability::Report.call(program,
+                                                   target: target)
     { "path" => path, "totals" => report.totals.dup,
       "entries" => report.entries.map { |e| e.to_h.transform_keys(&:to_s) } }
-  rescue Eikogram::Postscript::ParseError => e
+  rescue Eikogram::Ps::ParseError => e
     { "path" => path, "error" => "#{e.class}: #{e.message}" }
   end
 
@@ -69,7 +69,7 @@ module CapabilityCorpus
   end
 
   def totals(files)
-    totals = Eikogram::Postscript::Capability::Report::STATUSES.to_h { |s| [s, 0] }
+    totals = Eikogram::Ps::Capability::Report::STATUSES.to_h { |s| [s, 0] }
     files.each do |file|
       file.fetch("totals", {}).each { |status, count| totals[status] += count }
     end
@@ -81,7 +81,7 @@ namespace :capability do
   desc "Write both corpus JSON reports or print YAML for svg or raster"
   task :corpus, [:target] do |_task, args|
     $LOAD_PATH.unshift(File.join(CapabilityCorpus::ROOT, "lib"))
-    require "eikogram/postscript"
+    require "eikogram/ps"
 
     if args[:target]
       puts YAML.dump(CapabilityCorpus.report(args[:target]))

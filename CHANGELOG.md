@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the eikogram-postscript gem will be documented in this file.
+All notable changes to the eikogram-ps gem will be documented in this file.
 
 ## [Unreleased]
 
@@ -17,7 +17,7 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ### Added
 
-* `Eikogram::Postscript::Model::Program#unknown_operators` — operators outside the
+* `Eikogram::Ps::Model::Program#unknown_operators` — operators outside the
   modeled vocabulary, kept as data with corpus counts (#49).
 * Level 2/3 vocabulary expansion; modeled coverage is now reported per
   level (#48).
@@ -41,11 +41,11 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 * Context architecture for Ractor safety: the operator catalogue, the
   vocabulary table and the packaged data constants are GLOBAL READ-ONLY
   (deep-frozen, shared with every Ractor), and per-Ractor state lives in
-  `Eikogram::Postscript.context` (#74).
+  `Eikogram::Ps.context` (#74).
 * The PostScript conformance lens is embedded in this gem as
-  `Eikogram::Postscript::Conform`, with `Eikogram::Postscript.validate` and
-  the new `Eikogram::Postscript.validate_file` as its entry points; the lens
-  runs on the existing `Eikogram::Postscript::Validation` engine and
+  `Eikogram::Ps::Conform`, with `Eikogram::Ps.validate` and
+  the new `Eikogram::Ps.validate_file` as its entry points; the lens
+  runs on the existing `Eikogram::Ps::Validation` engine and
   `lens_core` is now a runtime dependency. The retired standalone
   eikogram-postscript-conform gem's profile measurements move here as
   `data/conformance_metrics.json` (`rake conformance:metrics`), pinned by
@@ -59,18 +59,37 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
   (#46).
 * Serializer round-trip tests for nested composites (#50).
 
+## [0.2.7] — 2026-12-31
+
+### Changed
+
+* The gem is renamed from `eikogram-postscript` to `eikogram-ps`: the module
+  is `Eikogram::Ps`, the require path is `eikogram/ps`, the executable is
+  `eikogram-ps`, and the repository is `eikogram/eikogram-ps-ruby`. The
+  conformance lens reports its producer as `eikogram-ps`.
+
+### Fixed
+
+* The CLI writes serialized PostScript as bytes in every locale, so UTF-8
+  DSC comments are no longer rejected under the C locale (#118).
+* Programs that embed a CFF font with real (binary) data are preserved through
+  parsing and serialization: both engines keep the counted binary data after
+  `/FontSetInit /ProcSet findresource begin /Name n StartData` (#125).
+* Level 2 ASCII85 string literals `<~...~>` are decoded by the lexer instead
+  of being rejected (#126).
+
 ## [0.2.2] — 2026-11-23
 
 ### Added
 
-* `Eikogram::Postscript.validate` — one `LensCore::Report` covering grammar, language
+* `Eikogram::Ps.validate` — one `LensCore::Report` covering grammar, language
   level and vocabulary checks (#35, #38), with `Diagnostic` / `Report` value
   types (#30), LensCore citations for profiles and vocabulary entries (#31),
   and grammar diagnostics on both the Ruby (#32) and native PARG (#34) paths.
-* `Eikogram::Postscript.level_violations` — level checks against the PostScript
+* `Eikogram::Ps.level_violations` — level checks against the PostScript
   Language Guide operator pages, with `%%LanguageLevel` as the default level
   (#21, #23, #25), and a Level 3 operator end to end as plan acceptance (#24).
-* `Eikogram::Postscript::Model::Vocabulary` and `Operator.language_level`, with
+* `Eikogram::Ps::Model::Vocabulary` and `Operator.language_level`, with
   `data/guide_operators.yml` generated from the Guide (#16, #18, #20) and
   `data/operator_overrides.yml` for what the Guide lacks (#14); the generated
   data is checked in CI (#19).
@@ -103,9 +122,9 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 ### Added
 
-* Thor-based CLI: `eikogram-postscript parse`, `serialize`, `tokenize`, `version`.
-* Top-level convenience API: `Eikogram::Postscript.parse`, `Eikogram::Postscript.serialize`,
-  `Eikogram::Postscript.tokenize`.
+* Thor-based CLI: `eikogram-ps parse`, `serialize`, `tokenize`, `version`.
+* Top-level convenience API: `Eikogram::Ps.parse`, `Eikogram::Ps.serialize`,
+  `Eikogram::Ps.tokenize`.
 * One spec file per operator category (13 files) covering `from_operands`
   arity, stack ordering and value semantics.
 * Round-trip property spec covering 6 representative PS programs.
@@ -129,33 +148,33 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
 
 **0.1.0 — initial release.**
 
-The eikogram-postscript gem is extracted from postsvg 0.3.0 as a standalone,
+The eikogram-ps gem is extracted from postsvg 0.3.0 as a standalone,
 pure-Ruby PostScript (PS) / EPS parser, typed domain model, and
 serializer. Independently reusable for any tool that needs to read,
 write, or transform PostScript source.
 
-* `Eikogram::Postscript::Source::Lexer` — comment-aware state-machine lexer
+* `Eikogram::Ps::Source::Lexer` — comment-aware state-machine lexer
   (preserves `%` chars inside string literals, which the legacy
   postsvg Tokenizer's `gsub`-based comment stripping corrupted).
-* `Eikogram::Postscript::Source::AstBuilder` — tokens → `Model::Program` with
+* `Eikogram::Ps::Source::AstBuilder` — tokens → `Model::Program` with
   per-operator `consumes` / `produces` stack-arity tracking so
   chained operators parse cleanly.
-* `Eikogram::Postscript::Source::OperandStack` — permissive pop (returns
+* `Eikogram::Ps::Source::OperandStack` — permissive pop (returns
   `Computed` sentinel on underflow) so procedure bodies parse
   without runtime context.
-* `Eikogram::Postscript::Model::*` — typed PS records: `Program`,
+* `Eikogram::Ps::Model::*` — typed PS records: `Program`,
   `Literals::*` (Number, Name, StringLiteral, HexLiteral,
   ArrayLiteral, Procedure, Dictionary), `Operators::*` (120 PS
   operators across 13 PLRM chapters).
-* `Eikogram::Postscript::Serializer` — `Model::Program` → PS / EPS source
+* `Eikogram::Ps::Serializer` — `Model::Program` → PS / EPS source
   text with DSC-conformant header (BoundingBox, HiResBoundingBox,
   LanguageLevel, EPSF-3.0 marker). Idempotent round-trip
   (serialize(parse(serialize(parse(x)))) == serialize(parse(x))).
-* `Eikogram::Postscript::Matrix`, `Eikogram::Postscript::Color`,
-  `Eikogram::Postscript::FormatNumber` — general-purpose value types
+* `Eikogram::Ps::Matrix`, `Eikogram::Ps::Color`,
+  `Eikogram::Ps::FormatNumber` — general-purpose value types
   (2D affine transforms, RGB/Gray/CMYK value object, PS-safe
   float formatting).
-* `Eikogram::Postscript::Error` hierarchy — typed errors for every failure
+* `Eikogram::Ps::Error` hierarchy — typed errors for every failure
   mode (ParseError, LexError, SyntaxError, StackUnderflowError,
   UndefinedOperatorError, RecursionLimitError, etc.) plus
   control-flow signals (ExitSignal, QuitSignal).
@@ -168,7 +187,7 @@ and adds the rendering/conversion layer. This unlocks:
 
 * Independent reuse (PS validators, formatters, future PS↔PDF).
 * Single-responsibility per gem.
-* Clean dependency direction (postsvg depends on eikogram-postscript, never
+* Clean dependency direction (postsvg depends on eikogram-ps, never
   the other way).
 
 ### Code quality
@@ -182,7 +201,7 @@ and adds the rendering/conversion layer. This unlocks:
 
 ### Backwards compatibility
 
-postsvg's BC aliases (`Postsvg::Source = Eikogram::Postscript::Source`,
-`Postsvg::Matrix = Eikogram::Postscript::Matrix`, etc.) continue to expose
+postsvg's BC aliases (`Postsvg::Source = Eikogram::Ps::Source`,
+`Postsvg::Matrix = Eikogram::Ps::Matrix`, etc.) continue to expose
 the PS-side constants under the `Postsvg::*` namespace for
 existing user code.

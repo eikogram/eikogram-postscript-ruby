@@ -1,14 +1,14 @@
 name: release
 
-# Publishes the eikogram-postscript gem to rubygems.org through Trusted Publishing (OIDC):
+# Publishes the eikogram-ps gem to rubygems.org through Trusted Publishing (OIDC):
 # the rubygems/configure-rubygems-credentials step exchanges the Actions
 # id-token for a short-lived push credential. The gem's Trusted Publisher
-# entry on rubygems.org must allow owner=eikogram, repo=eikogram-postscript-ruby,
+# entry on rubygems.org must allow owner=eikogram, repo=eikogram-ps-ruby,
 # workflow=release.yml, environment=(blank) (a pending trusted publisher while
 # the gem does not exist yet; the first push then claims the name).
 #
 # Owner-gated via workflow_dispatch. Versions are bumped in
-# lib/eikogram/postscript/version.rb before dispatching; an already-pushed gem/version is
+# lib/eikogram/ps/version.rb before dispatching; an already-pushed gem/version is
 # treated as success so re-dispatching is idempotent.
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
           bundler-cache: true
 
       - name: Build the gem
-        run: gem build eikogram-postscript.gemspec
+        run: gem build eikogram-ps.gemspec
 
       - name: List the built gem
         run: ls -la *.gem
@@ -50,15 +50,15 @@ jobs:
         id: provenance
         uses: claricle/.github/.github/actions/release-provenance@34301197a16d42202a6eccc24e8de1bd7a799a43
         with:
-          artifacts: eikogram-postscript-*.gem
+          artifacts: eikogram-ps-*.gem
 
       - name: Resolve the release tag
         id: release_tag
         run: |
           set -euo pipefail
-          gem_file="$(find release-artifacts -maxdepth 1 -name 'eikogram-postscript-*.gem' | head -n 1)"
+          gem_file="$(find release-artifacts -maxdepth 1 -name 'eikogram-ps-*.gem' | head -n 1)"
           version="$(basename "$gem_file" .gem)"
-          version="${version#eikogram-postscript-}"
+          version="${version#eikogram-ps-}"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
       - name: Configure RubyGems credentials for Trusted Publishing
@@ -67,7 +67,7 @@ jobs:
       - name: Push the gem to rubygems.org
         run: |
           set -euo pipefail
-          gem_file=$(ls eikogram-postscript-*.gem)
+          gem_file=$(ls eikogram-ps-*.gem)
           if push_out=$(gem push "$gem_file" 2>&1); then
             echo "$push_out"
           else

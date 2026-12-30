@@ -101,7 +101,7 @@ RSpec.describe "data/operator_overrides.yml" do
       writehexstring writestring
     ]
 
-    vocabulary = Eikogram::Postscript::Model::Vocabulary
+    vocabulary = Eikogram::Ps::Model::Vocabulary
     expect(names.map { |name| vocabulary.level(name) }).to all(eq(1))
   end
 
@@ -109,7 +109,7 @@ RSpec.describe "data/operator_overrides.yml" do
     # Use the spellings in section 8.2, correcting Appendix A.2's
     # "setcolortranfer" and "UserObject" typos.
     expect(level_two_names.map do |name|
-      Eikogram::Postscript::Model::Vocabulary.level(name)
+      Eikogram::Ps::Model::Vocabulary.level(name)
     end)
       .to all(eq(2))
   end

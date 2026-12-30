@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
-require_relative "../lib/eikogram/postscript"
+require_relative "../lib/eikogram/ps"
 
 # Generates the operator inventory from the vocabulary and class registry.
 module OperatorInventory
@@ -19,7 +19,7 @@ module OperatorInventory
           "`data/operator_overrides.yml`, and lists each operator with " \
           "the gem class that models it or `UnknownOperator` when no class " \
           "is registered (the parser then yields " \
-          "`Eikogram::Postscript::Model::UnknownOperator`)."
+          "`Eikogram::Ps::Model::UnknownOperator`)."
   COVERAGE = "Coverage is grouped by introduction level, not cumulative " \
              "interpreter support; modeled/total counts registered gem " \
              "classes against vocabulary entries. Level 1 includes core " \
@@ -38,7 +38,7 @@ module OperatorInventory
 
   class << self
     def render
-      Eikogram::Postscript::Model::Operators.load_all!
+      Eikogram::Ps::Model::Operators.load_all!
       rows = keywords.map { |keyword| row(keyword) }.join("\n")
       [
         "= PostScript operator inventory", "", INTRO, "", TABLE_HEADER,
@@ -63,7 +63,7 @@ module OperatorInventory
 
     # Counters for the current gem version: overall and per introduction level.
     def counters
-      Eikogram::Postscript::Model::Operators.load_all!
+      Eikogram::Ps::Model::Operators.load_all!
       tally(keywords).merge("levels" => level_tallies)
     end
 
@@ -71,7 +71,7 @@ module OperatorInventory
     def render_coverage(path = COVERAGE_DATA)
       existing = File.file?(path) ? YAML.safe_load_file(path) : nil
       history = existing.is_a?(Hash) ? existing : {}
-      data = history.merge(Eikogram::Postscript::VERSION => counters)
+      data = history.merge(Eikogram::Ps::VERSION => counters)
       COVERAGE_HEADER + YAML.dump(data).delete_prefix("---\n")
     end
 
@@ -89,7 +89,7 @@ module OperatorInventory
 
     def level_tallies
       groups = keywords.group_by do |keyword|
-        Eikogram::Postscript::Model::Vocabulary.entry(keyword).level
+        Eikogram::Ps::Model::Vocabulary.entry(keyword).level
       end
       levels = [1, 2, 3]
       levels << nil if groups.key?(nil)
@@ -100,11 +100,11 @@ module OperatorInventory
     end
 
     def keywords
-      Eikogram::Postscript::Model::Vocabulary.keywords
+      Eikogram::Ps::Model::Vocabulary.keywords
     end
 
     def row(keyword)
-      entry = Eikogram::Postscript::Model::Vocabulary.entry(keyword)
+      entry = Eikogram::Ps::Model::Vocabulary.entry(keyword)
       cells = [
         "`+#{keyword.gsub('|') { '\\|' }}+`", categories(entry),
         entry.level || "-", entry.source.to_s, gem_class(keyword)
@@ -117,12 +117,12 @@ module OperatorInventory
     end
 
     def gem_class(keyword)
-      klass = Eikogram::Postscript::Model::Operators[keyword]
+      klass = Eikogram::Ps::Model::Operators[keyword]
       "`#{klass ? klass.name : 'UnknownOperator'}`"
     end
 
     def modeled_count(names)
-      names.count { |keyword| Eikogram::Postscript::Model::Operators[keyword] }
+      names.count { |keyword| Eikogram::Ps::Model::Operators[keyword] }
     end
 
     def level_label(key)

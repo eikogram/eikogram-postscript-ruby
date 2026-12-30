@@ -30,7 +30,7 @@ RSpec.describe ReleaseCheck do
 
   it "reports a stale coverage entry for the current version" do
     write_current
-    version = Eikogram::Postscript::VERSION
+    version = Eikogram::Ps::VERSION
     stale = File.read(coverage_path)
       .sub(/^#{Regexp.escape(version)}:/, "0.0.0:")
     File.write(coverage_path, stale)

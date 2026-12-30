@@ -47,13 +47,13 @@ RSpec.describe "data/dsc_keywords.yml" do
   it "parses every header and structure example without a custom entry" do
     keywords_for("header").merge(keywords_for("structure"))
       .each_value do |entry|
-        header = Eikogram::Postscript.parse("#{entry.fetch('example')}\n").header
+        header = Eikogram::Ps.parse("#{entry.fetch('example')}\n").header
         expect(header.custom).to be_empty, entry.fetch("example")
       end
   end
 
   it "keeps an unlisted keyword as a custom header entry" do
-    header = Eikogram::Postscript.parse("%%FooBar: 1\n").header
+    header = Eikogram::Ps.parse("%%FooBar: 1\n").header
     expect(header.custom).to eq("FooBar: 1" => true)
   end
 
@@ -63,8 +63,8 @@ RSpec.describe "data/dsc_keywords.yml" do
     continued = examples.grep(/\A%%\+/)
     source = (needed + continued + (examples - needed - continued))
       .join("\n") << "\n"
-    names = Eikogram::Postscript::FontInventory
-      .call(Eikogram::Postscript.parse(source)).map(&:name)
+    names = Eikogram::Ps::FontInventory
+      .call(Eikogram::Ps.parse(source)).map(&:name)
 
     expect(names).to include("Times-Roman", "Courier", "Helvetica")
   end

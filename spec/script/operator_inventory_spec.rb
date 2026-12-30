@@ -4,7 +4,7 @@ require "tmpdir"
 require_relative "../../script/operator_inventory"
 
 RSpec.describe OperatorInventory do
-  let(:keywords) { Eikogram::Postscript::Model::Vocabulary.keywords }
+  let(:keywords) { Eikogram::Ps::Model::Vocabulary.keywords }
   let(:expected_rows) do
     keywords.to_h { |keyword| [keyword.gsub("|") { "\\|" }, 1] }
   end
@@ -39,13 +39,13 @@ RSpec.describe OperatorInventory do
     end
 
     it "records the live registry counts for the current version" do
-      current = YAML.safe_load(committed).fetch(Eikogram::Postscript::VERSION)
+      current = YAML.safe_load(committed).fetch(Eikogram::Ps::VERSION)
 
       expect(current).to eq(described_class.counters)
     end
 
     it "agrees with the totals line in docs/operators.adoc" do
-      current = YAML.safe_load(committed).fetch(Eikogram::Postscript::VERSION)
+      current = YAML.safe_load(committed).fetch(Eikogram::Ps::VERSION)
 
       expect(File.read(described_class::DOC))
         .to include(described_class.totals_line(current))
@@ -58,7 +58,7 @@ RSpec.describe OperatorInventory do
 
         data = YAML.safe_load(described_class.render_coverage(file))
 
-        expect(data.keys).to eq(["0.0.1", Eikogram::Postscript::VERSION])
+        expect(data.keys).to eq(["0.0.1", Eikogram::Ps::VERSION])
       end
     end
   end
@@ -79,7 +79,7 @@ RSpec.describe OperatorInventory do
   end
 
   it "counts registered classes within each level independently" do
-    allow(Eikogram::Postscript::Model::Vocabulary).to receive(:keywords)
+    allow(Eikogram::Ps::Model::Vocabulary).to receive(:keywords)
       .and_return(%w[shfill xyshow moveto setcacheparams])
 
     expect(described_class.totals_line).to eq(
@@ -91,7 +91,7 @@ RSpec.describe OperatorInventory do
   end
 
   it "keeps empty levels and reports unknown levels separately" do
-    vocabulary = Eikogram::Postscript::Model::Vocabulary
+    vocabulary = Eikogram::Ps::Model::Vocabulary
     entry = vocabulary::Entry
     allow(vocabulary).to receive(:keywords)
       .and_return(%w[moveto future_operator])
@@ -108,7 +108,7 @@ RSpec.describe OperatorInventory do
   end
 
   it "keeps the generator and its rake task out of the gem" do
-    gemspec = File.expand_path("../../eikogram-postscript.gemspec", __dir__)
+    gemspec = File.expand_path("../../eikogram-ps.gemspec", __dir__)
     files = Gem::Specification.load(gemspec).files
 
     expect(files.grep(%r{\A(?:rakelib|script)/})).to be_empty

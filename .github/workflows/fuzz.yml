@@ -5,10 +5,10 @@ on:
     - cron: '17 3 * * *'
   pull_request:
     paths:
-      - 'lib/eikogram/postscript/source/**'
-      - 'lib/eikogram/postscript/serializer.rb'
-      - 'lib/eikogram/postscript/format_number.rb'
-      - 'spec/eikogram/postscript/fuzz/**'
+      - 'lib/eikogram/ps/source/**'
+      - 'lib/eikogram/ps/serializer.rb'
+      - 'lib/eikogram/ps/format_number.rb'
+      - 'spec/eikogram/ps/fuzz/**'
       - 'spec/support/ps_fuzz.rb'
       - '.github/workflows/fuzz.yml'
 
@@ -29,6 +29,6 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
-      - run: bundle exec rspec spec/eikogram/postscript/fuzz
+      - run: bundle exec rspec spec/eikogram/ps/fuzz
         env:
           PS_FUZZ_COUNT: ${{ github.event_name == 'schedule' && '1000' || '100' }}
