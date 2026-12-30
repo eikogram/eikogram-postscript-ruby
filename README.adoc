@@ -109,16 +109,22 @@ inside `[ ]` that the AST builder drops, are not checked.
 == Validation
 
 `Eikogram::Postscript.validate` returns a `LensCore::Report` using the LensCore
-diagnostics v1 contract. Validation requires `lens_core` and Ruby >= 3.1;
-add the dependency to your Gemfile (currently pinned to commit
-`98c21c82bc97e3c8c4038048acdcec4a177c5f7c` of
-https://github.com/claricle/lens_core[lens_core]). It loads lazily, so parsing
-and serialization remain usable without it. If it cannot load, validation
-raises `Eikogram::Postscript::Error` with the dependency requirements.
+diagnostics v1 contract. The conformance lens is embedded in this gem as
+`Eikogram::Postscript::Conform`, with `validate` and `validate_file` entry
+points (`Eikogram::Postscript.validate_file(path, ...)` reads the file as
+bytes). The lens defines one profile per target language level —
+`postscript-level-1`, `postscript-level-2` and `postscript-level-3` — and the
+requirement IDs `postscript.grammar.syntax`,
+`postscript.level.operator-available` and `postscript.vocabulary.known-name`.
+`lens_core` is a runtime dependency of the gem and needs Ruby >= 3.1. It loads
+lazily, so parsing and serialization remain usable without it. If it cannot
+load, validation raises `Eikogram::Postscript::Error` with the dependency
+requirements.
 
 [source,ruby]
 ----
 report = Eikogram::Postscript.validate("0 0 moveto shfill", level: 1)
+# or: Eikogram::Postscript.validate_file("program.ps", level: 1)
 report.valid # => false
 report.summary # => { "errors" => 1, "warnings" => 0, "infos" => 0 }
 diagnostic = report.diagnostics.first

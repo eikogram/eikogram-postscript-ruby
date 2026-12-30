@@ -1,0 +1,47 @@
+{
+  "definitions": {
+    "available_operators": "Vocabulary operators whose recorded language level is at or below the profile's target language level.",
+    "fixture_pass_percent": "Percentage of the profile's validation fixtures under spec/fixtures/conform/profiles that receive the expected verdict: a valid fixture validates with no errors, an invalid fixture validates with at least one error. Null when the profile ships no fixture corpus.",
+    "registered_percent": "Percentage of the profile's declared requirement rules whose language level is recorded in the vocabulary, so the level check can flag the operator when it is above the target level.",
+    "restricted_operators": "Vocabulary operators whose recorded language level is above the profile's target language level; the level check reports them when they appear in a program targeting this level.",
+    "rules": "Declared requirement rules of the profile: the operator vocabulary entries in Eikogram::Postscript::Model::Vocabulary, which the vocabulary rule admits as known names and the level rule checks for the target language level."
+  },
+  "generated_by": "script/conformance_metrics.rb",
+  "profiles": [
+    {
+      "available_operators": 229,
+      "description": "PostScript language level 1",
+      "fixtures": null,
+      "profile": "postscript-level-1",
+      "registered": 381,
+      "registered_percent": 100.0,
+      "restricted_operators": 152,
+      "rules": 381,
+      "specification": "https://www.adobe.com/products/postscript/pdfs/PLRM.pdf"
+    },
+    {
+      "available_operators": 342,
+      "description": "PostScript language level 2",
+      "fixtures": null,
+      "profile": "postscript-level-2",
+      "registered": 381,
+      "registered_percent": 100.0,
+      "restricted_operators": 39,
+      "rules": 381,
+      "specification": "https://www.adobe.com/products/postscript/pdfs/PLRM.pdf"
+    },
+    {
+      "available_operators": 381,
+      "description": "PostScript language level 3",
+      "fixtures": null,
+      "profile": "postscript-level-3",
+      "registered": 381,
+      "registered_percent": 100.0,
+      "restricted_operators": 0,
+      "rules": 381,
+      "specification": "https://www.adobe.com/products/postscript/pdfs/PLRM.pdf"
+    }
+  ],
+  "schema": 1,
+  "source": "https://github.com/eikogram/eikogram-postscript-ruby"
+}

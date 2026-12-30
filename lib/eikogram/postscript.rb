@@ -39,6 +39,9 @@ module Eikogram
     autoload :Validation, "eikogram/postscript/validation"
     autoload :Validator, "eikogram/postscript/validator"
     autoload :LensReport, "eikogram/postscript/lens_report"
+    autoload :LensCitations, "eikogram/postscript/lens_citations"
+    # The embedded conformance lens (grammar, language level, vocabulary)
+    autoload :Conform, "eikogram/postscript/conform"
     autoload :LiteralFontOperands, "eikogram/postscript/literal_font_operands"
     private_constant :LiteralFontOperands
     autoload :FontInventory, "eikogram/postscript/font_inventory"
@@ -109,10 +112,18 @@ module Eikogram
       end
 
       # Check grammar, language level and unknown names in one report.
-      # Auto uses the native engine when available, otherwise Ruby.
+      # Auto uses the native engine when available, otherwise Ruby. This is
+      # the conformance lens entry point: see Eikogram::Postscript::Conform.
       def validate(source, level: nil, engine: :auto, timestamp: nil)
-        Validator.call(source, level: level, engine: engine,
-                               timestamp: timestamp)
+        Conform.validate(source, level: level, engine: engine,
+                                 timestamp: timestamp)
+      end
+
+      # Check the PostScript/EPS file at +path+ with the conformance lens.
+      # The file is read as bytes; the arguments are +validate+'s.
+      def validate_file(path, level: nil, engine: :auto, timestamp: nil)
+        Conform.validate_file(path, level: level, engine: engine,
+                                    timestamp: timestamp)
       end
 
       # One-shot: PS source string -> array of +Model::Token+.
