@@ -42,6 +42,14 @@ All notable changes to the eikogram-postscript gem will be documented in this fi
   vocabulary table and the packaged data constants are GLOBAL READ-ONLY
   (deep-frozen, shared with every Ractor), and per-Ractor state lives in
   `Eikogram::Postscript.context` (#74).
+* The PostScript conformance lens is embedded in this gem as
+  `Eikogram::Postscript::Conform`, with `Eikogram::Postscript.validate` and
+  the new `Eikogram::Postscript.validate_file` as its entry points; the lens
+  runs on the existing `Eikogram::Postscript::Validation` engine and
+  `lens_core` is now a runtime dependency. The retired standalone
+  eikogram-postscript-conform gem's profile measurements move here as
+  `data/conformance_metrics.json` (`rake conformance:metrics`), pinned by
+  spec.
 
 ### Tests
 

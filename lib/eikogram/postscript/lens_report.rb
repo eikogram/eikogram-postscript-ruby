@@ -1,13 +1,5 @@
 # frozen_string_literal: true
 
-begin
-  require "lens_core"
-rescue LoadError => e
-  raise Eikogram::Postscript::Error,
-        "Eikogram::Postscript.validate requires lens_core and Ruby >= 3.1: " \
-        "#{e.message}"
-end
-
 require "eikogram/postscript/lens_citations"
 
 module Eikogram
