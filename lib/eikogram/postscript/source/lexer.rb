@@ -338,6 +338,9 @@ module Eikogram
           # first. Needs the same grammar change first (issue #26).
           @tokens << Model::Token.new(:name, bytes, line: start_line,
                                                     column: start_col, literal: true)
+          if bytes == "StartData" && @composite_depth.zero?
+            @saw_start_data_name = true
+          end
         end
 
         def delimiter_byte?(byte)
@@ -370,7 +373,13 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          return unless @composite_depth.zero? && DATA_READERS.include?(bytes)
+          return unless @composite_depth.zero?
+
+          if bytes == "def" && @saw_start_data_name
+            @start_data_defined ||= InlineImage.new(@tokens).defines_start_data?
+          end
+          return unless DATA_READERS.include?(bytes)
+          return if bytes == "StartData" && @start_data_defined
 
           scan_inline_data if @saw_currentfile || bytes == "StartData"
         end

@@ -359,6 +359,7 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(read_fixture("fonts/cff.ps"))).to eq(expected)
   end
 
+  definitions = ["def", "bind def"]
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       let(:ps) { Eikogram::Postscript }
@@ -395,6 +396,25 @@ RSpec.describe Eikogram::Postscript::FontInventory do
           .to raise_error(ps::LexError, "truncated inline CFF data") { |error|
             expect(error.source_position).to eq([2, 1])
           }
+      end
+
+      definitions.each do |definition|
+        it "keeps code after a local StartData procedure (#{definition})" do
+          source = "/StartData { pop pop } #{definition}\n" \
+                   "/Foo 8 StartData showpage\n"
+          program = ps.parse(source, engine: engine)
+          expect(program.body[-2]).to be_a(ps::Model::InvokeProcedure)
+          expect(program.body.last.keyword).to eq("showpage")
+          expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+          expect(described_class.call(program)).to be_empty
+          expect(ps.serialize(program)).to include("StartData\nshowpage\n")
+        end
+      end
+
+      it "ignores a StartData definition inside an uncalled procedure" do
+        source = "/setup { /StartData {} def } def\n/Foo 3 StartData (ab"
+        program = ps.parse(source, engine: engine)
+        expect(program.body.last.bytes).to eq("(ab")
       end
     end
   end

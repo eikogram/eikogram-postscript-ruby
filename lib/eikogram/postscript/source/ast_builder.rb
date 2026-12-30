@@ -66,6 +66,7 @@ module Eikogram
         # adding whitespace would make the lexer consume the next statement.
         def record_reader_boundary(index)
           return unless recursion_depth.zero?
+          return if @body.last.is_a?(Model::InvokeProcedure)
           return if tokens[index]&.type == :inline_data
           return unless InlineImage.new(tokens, end_index: index).extent
 
