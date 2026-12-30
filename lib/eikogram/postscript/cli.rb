@@ -82,7 +82,7 @@ module Eikogram
           say "Error: input file '#{path}' not found", :red
           exit 1
         end
-        File.read(path)
+        File.binread(path)
       end
     end
   end
