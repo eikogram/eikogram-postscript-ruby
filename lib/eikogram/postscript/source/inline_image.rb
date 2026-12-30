@@ -3,9 +3,8 @@
 module Eikogram
   module Postscript
     module Source
-      # Recognise statically sized currentfile images and self-delimiting
-      # ASCII85 streams. Work backwards from the image operator so an
-      # unrelated currentfile elsewhere cannot turn later code into data.
+      # Recognise inline images and CFF font data. Work backwards from the
+      # reader so unrelated operands cannot turn later code into data.
       class InlineImage
         HexData = Struct.new(:byte_count)
 
@@ -19,6 +18,7 @@ module Eikogram
 
         def extent
           @operator = operand
+          return cff_length if @operator == "StartData"
           return string_length if @operator == "readstring"
 
           components = component_count
@@ -31,6 +31,14 @@ module Eikogram
         end
 
         private
+
+        # FontSetInit reads /Name length StartData directly from the file.
+        def cff_length
+          length = token_value(take_token)
+          return unless length.is_a?(Integer) && length.positive?
+
+          length if peek_token&.type == :name
+        end
 
         def string_length
           return unless operand == "string"

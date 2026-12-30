@@ -359,6 +359,46 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     expect(inventory(read_fixture("fonts/cff.ps"))).to eq(expected)
   end
 
+  %i[ruby native].each do |engine|
+    context "with the #{engine} lexer" do
+      let(:ps) { Eikogram::Postscript }
+
+      before do
+        skip "parsanol native engine unavailable" if engine == :native &&
+          !ps::Source::NativeEngine.available?
+      end
+
+      it "preserves binary CFF data and resumes font lookup" do
+        payload = "\x01\x00\x04\x02(\x00\x01\x01".b
+        source = "/FontSetInit /ProcSet findresource begin\n" \
+                 "/Foo 8 StartData #{payload}\n" \
+                 "/Foo findfont 12 scalefont setfont\n"
+        program = ps.parse(source.b, engine: engine)
+        expect(described_class.call(program).map(&:to_h))
+          .to eq([font("Foo", :embedded, font_type: 2)])
+        expect(program.body.last.keyword).to eq("setfont")
+        expect(ps.serialize(program)).to include("StartData\n#{payload}\n")
+      end
+
+      it "round-trips CFF bytes that would otherwise parse as separate words" do
+        payload = "\x01\x00\x04\x02A\x00\xff\x01".b
+        program = ps.parse("/Foo 8 StartData\r\n#{payload}".b, engine: engine)
+        output = ps.serialize(program)
+        expect(output).to include("StartData\n#{payload}\n")
+        reparsed = ps.parse(output, engine: engine)
+        expect(reparsed.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([payload])
+      end
+
+      it "rejects a short CFF payload at the start of the data" do
+        expect { ps.parse("/Foo 8 StartData\nabc", engine: engine) }
+          .to raise_error(ps::LexError, "truncated inline CFF data") { |error|
+            expect(error.source_position).to eq([2, 1])
+          }
+      end
+    end
+  end
+
   it "recognizes a font registered by exchanging a dictionary and name" do
     source = <<~PS
       10 dict begin /FontType 42 def currentdict end

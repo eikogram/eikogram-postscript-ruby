@@ -40,7 +40,7 @@ module Eikogram
           with(body: @body + statements)
         end
 
-        # Bytes read by an image from currentfile, including any filter
+        # Bytes read from currentfile by an image or font, including any filter
         # terminator. They are neither executable code nor a stack operand.
         class InlineData
           attr_reader :bytes

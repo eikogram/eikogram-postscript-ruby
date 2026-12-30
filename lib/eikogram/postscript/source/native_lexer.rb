@@ -146,9 +146,7 @@ module Eikogram
 
           def initialize(bytes)
             @inline_data = {}
-            if bytes.include?("currentfile") && bytes.match?(/image|readstring/)
-              bytes = mask_data(bytes)
-            end
+            bytes = mask_data(bytes) if inline_data_possible?(bytes)
             if bytes.ascii_only?
               @text = bytes.dup.force_encoding(Encoding::UTF_8)
               @widened = []
@@ -170,7 +168,13 @@ module Eikogram
 
           private
 
-          # The grammar has no currentfile state. Hide just the payload
+          def inline_data_possible?(bytes)
+            return true if bytes.include?("StartData")
+
+            bytes.include?("currentfile") && bytes.match?(/image|readstring/)
+          end
+
+          # The grammar has no inline data state. Hide just the payload
           # bytes from it (also for validation), keeping every byte offset
           # intact. Lines still reads the original source.
           def mask_data(bytes)
