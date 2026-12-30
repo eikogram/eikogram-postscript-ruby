@@ -360,6 +360,11 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   end
 
   definitions = ["def", "bind def"]
+  indirect_definitions = {
+    "put" => "userdict /StartData { pop pop } put",
+    "load def" => "/foo { pop pop } def /StartData /foo load def",
+  }
+  counts = [800, 8]
   dictionaries = {
     "a named dictionary" =>
       "/D 1 dict def D begin /StartData { pop pop } bind def end",
@@ -368,6 +373,8 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     "a dictionary saved by currentdict" =>
       "/D 1 dict begin /StartData { pop pop } def currentdict end def",
     "a dictionary literal" => "/D << /StartData { pop pop } >> def",
+    "a dictionary populated by put" =>
+      "/D 1 dict def D /StartData { pop pop } put",
   }
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -417,6 +424,24 @@ RSpec.describe Eikogram::Postscript::FontInventory do
           expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
           expect(described_class.call(program)).to be_empty
           expect(ps.serialize(program)).to include("StartData\nshowpage\n")
+        end
+      end
+
+      indirect_definitions.each do |form, setup|
+        counts.each do |count|
+          it "keeps code after #{count} StartData defined with #{form}" do
+            source = "#{setup}\n/Foo #{count} StartData showpage\nnewpath\n"
+            program = ps.parse(source, engine: engine)
+            body = program.body
+            expect(body.grep(ps::Model::Program::InlineData)).to be_empty
+            expect(body.last(3).map(&:keyword))
+              .to eq(%w[StartData showpage newpath])
+            expect(body[-3].procedure)
+              .to equal(body.grep(ps::Model::Literals::Procedure).first)
+            expect(described_class.call(program)).to be_empty
+            expect(ps.serialize(program))
+              .to include("StartData\nshowpage\nnewpath\n")
+          end
         end
       end
 

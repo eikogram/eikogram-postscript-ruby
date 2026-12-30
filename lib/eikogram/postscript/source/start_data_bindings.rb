@@ -86,7 +86,7 @@ module Eikogram
             @operands.pop
             @operands << {}
           when "dup" then @operands << @operands.last
-          when "currentdict" then @operands << @scopes.last
+          when "load" then @operands << lookup(@operands.pop)
           when "bind", "readonly", "executeonly" then nil
           else dictionary_operator(word)
           end
@@ -96,9 +96,17 @@ module Eikogram
           case word
           when "begin" then @scopes << dictionary(@operands.pop)
           when "end" then @scopes.pop if @scopes.size > 1
-          when "def" then define
-          when "findresource" then @operands << resource_dictionary
-          else @operands << lookup(word)
+          when "def", "put" then define(word)
+          else @operands << dictionary_value(word)
+          end
+        end
+
+        def dictionary_value(word)
+          case word
+          when "currentdict" then @scopes.last
+          when "userdict" then @scopes.first
+          when "findresource" then resource_dictionary
+          else lookup(word)
           end
         end
 
@@ -106,9 +114,12 @@ module Eikogram
           value.is_a?(Hash) ? value : {}
         end
 
-        def define
+        # def writes to the active dictionary. put takes its target from
+        # the operand stack, even when that dictionary isn't open.
+        def define(word)
           key, value = @operands.pop(2)
-          @scopes.last[key] = value if key.is_a?(String)
+          target = word == "put" ? @operands.pop : @scopes.last
+          target[key] = value if target.is_a?(Hash) && key.is_a?(String)
         end
 
         # FontSetInit supplies its own reader even if an outer dictionary
