@@ -7,6 +7,23 @@ RSpec.describe Eikogram::Postscript::Validator do
     Eikogram::Postscript.validate(source, engine: :ruby, **options)
   end
 
+  engines = %i[ruby native]
+  ["<~87cURD]i,~> show", "<~z~> show", "<~~> pop"].each do |source|
+    it "validates #{source.inspect} with the default engine" do
+      expect(Eikogram::Postscript.validate(source).diagnostics).to be_empty
+    end
+
+    engines.each do |engine|
+      it "validates #{source.inspect} with the #{engine} engine" do
+        skip "parsanol native engine unavailable" if engine == :native &&
+          !Eikogram::Postscript::Source::NativeEngine.available?
+
+        report = Eikogram::Postscript.validate(source, engine: engine)
+        expect(report.diagnostics).to be_empty
+      end
+    end
+  end
+
   it "reports a level error with its keyword, required level and target" do
     report = validate("0 0 moveto shfill", level: 1)
 

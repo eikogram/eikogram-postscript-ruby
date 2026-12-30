@@ -113,6 +113,19 @@ RSpec.describe Eikogram::Postscript::Validation::Grammar do
                                    engine: :native)).to eq([])
     end
 
+    it "reports malformed ASCII85 groups at the offending byte" do
+      diagnostic = described_class.check("<~!z~>", engine: :native).first
+      expect(diagnostic.to_h).to include(offset: 3, line: 1, column: 4,
+                                         message: /misplaced z/)
+    end
+
+    it "reports syntax errors after an ASCII85 literal" do
+      source = "(é) <~z~> pop\r\n[1"
+      diagnostic = described_class.check(source, engine: :native).first
+      expect(diagnostic.to_h).to include(offset: source.b.index("["),
+                                         line: 2, column: 1)
+    end
+
     it "reports invalid hex strings on both engines" do
       ruby = described_class.check("<4g>", engine: :ruby)
       expect(ruby.size).to eq(1)

@@ -33,6 +33,12 @@ module Eikogram
 
             offset = input.offset(failure[:offset]) if failure[:offset]
             if offset
+              # PARG reads <~ as a hex string and fails on the tilde.
+              # Follow NativeLexer's Ruby fallback for this literal syntax.
+              if offset.positive? && bytes.byteslice(offset - 1, 2) == "<~"
+                return check(source, engine: :ruby)
+              end
+
               line, column = Source::NativeLexer::Lines.new(bytes).position(offset)
             end
             [Diagnostic.new(code: :syntax, kind: :grammar, severity: :error,
