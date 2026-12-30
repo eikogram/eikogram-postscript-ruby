@@ -360,6 +360,15 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   end
 
   definitions = ["def", "bind def"]
+  dictionaries = {
+    "a named dictionary" =>
+      "/D 1 dict def D begin /StartData { pop pop } bind def end",
+    "a dictionary retained by dup" =>
+      "/D 1 dict dup begin /StartData { pop pop } def end def",
+    "a dictionary saved by currentdict" =>
+      "/D 1 dict begin /StartData { pop pop } def currentdict end def",
+    "a dictionary literal" => "/D << /StartData { pop pop } >> def",
+  }
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       let(:ps) { Eikogram::Postscript }
@@ -415,6 +424,38 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         source = "/setup { /StartData {} def } def\n/Foo 3 StartData (ab"
         program = ps.parse(source, engine: engine)
         expect(program.body.last.bytes).to eq("(ab")
+      end
+
+      dictionaries.each do |form, setup|
+        it "keeps StartData when reopening #{form}" do
+          source = "#{setup}\nD begin /Local 8 StartData showpage end\n" \
+                   "/Foo 8 StartData #{payload}\n"
+          program = ps.parse(source.b, engine: engine)
+          expect(program.body.grep(ps::Model::InvokeProcedure).map(&:name))
+            .to eq(["StartData"])
+          expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+            .to eq([payload])
+          expect(described_class.call(program).map(&:to_h))
+            .to eq([font("Foo", :embedded, font_type: 2)])
+          expect(ps.serialize(program)).to include("StartData\nshowpage\nend\n")
+        end
+      end
+
+      it "uses the innermost StartData binding for each call" do
+        source = "/D 1 dict def D begin /StartData { pop pop } def end\n" \
+                 "/StartData { exch pop pop } def\n" \
+                 "D begin /Local 8 StartData showpage end\n" \
+                 "/FontSetInit /ProcSet findresource begin\n" \
+                 "/Foo 8 StartData #{payload}\nend\n" \
+                 "/Outer 8 StartData showpage\n"
+        program = ps.parse(source.b, engine: engine)
+        calls = program.body.grep(ps::Model::InvokeProcedure)
+        expect(calls.map(&:procedure))
+          .to eq(program.body.grep(ps::Model::Literals::Procedure))
+        expect(program.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([payload])
+        expect(described_class.call(program).map(&:to_h))
+          .to eq([font("Foo", :embedded, font_type: 2)])
       end
 
       it "restores the CFF reader when the defining dictionary ends" do

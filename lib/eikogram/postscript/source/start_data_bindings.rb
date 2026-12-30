@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+module Eikogram
+  module Postscript
+    module Source
+      # StartData can be a user procedure instead of a counted file read.
+      # Follow static dictionary definitions only when a call is encountered.
+      # The lexer needs to know whether to consume bytes, and the builder
+      # needs the corresponding procedure node. Both walk the same scopes.
+      class StartDataBindings
+        def initialize
+          @index = 0
+          @scopes = [{}]
+          @operands = []
+          @depth = 0
+        end
+
+        def procedure_before(items, limit)
+          while @index < limit
+            item = items[@index]
+            item.is_a?(Model::Token) ? visit_token(item) : visit_node(item)
+            @index += 1
+          end
+          value = lookup("StartData")
+          value if value == :procedure || value.is_a?(Model::Literals::Procedure)
+        end
+
+        private
+
+        def visit_node(item)
+          case item
+          when Model::Program::DSCMarker then nil
+          when Model::Operator then operator(item.keyword)
+          when Model::Literals::Name then @operands << item.value
+          when Model::Literals::Dictionary then @operands << item.entries.dup
+          when Model::Literals::Procedure then @operands << item
+          else @operands << nil
+          end
+        end
+
+        # A procedure or array occupies one slot. Its contents cannot
+        # introduce definitions in the surrounding dictionary.
+        def visit_token(token)
+          case token.type
+          when :proc_open, :array_open
+            value = :procedure if token.type == :proc_open
+            @operands << value if @depth.zero?
+            @depth += 1
+          when :proc_close, :array_close
+            @depth = [@depth - 1, 0].max
+          else
+            visit_operand(token) if @depth.zero?
+          end
+        end
+
+        def visit_operand(token)
+          case token.type
+          when :dsc then nil
+          when :operator then operator(token.value)
+          when :name then @operands << token.value
+          when :dict_open then @operands << :mark
+          when :dict_close then close_dictionary
+          else @operands << nil
+          end
+        end
+
+        def close_dictionary
+          mark = @operands.rindex(:mark)
+          return unless mark
+
+          entries = {}
+          @operands.slice!(mark..).drop(1).each_slice(2) do |key, value|
+            entries[key] = value if key.is_a?(String)
+          end
+          @operands << entries
+        end
+
+        def operator(word)
+          case word
+          when "dict"
+            @operands.pop
+            @operands << {}
+          when "dup" then @operands << @operands.last
+          when "currentdict" then @operands << @scopes.last
+          when "bind", "readonly", "executeonly" then nil
+          else dictionary_operator(word)
+          end
+        end
+
+        def dictionary_operator(word)
+          case word
+          when "begin" then @scopes << dictionary(@operands.pop)
+          when "end" then @scopes.pop if @scopes.size > 1
+          when "def" then define
+          when "findresource" then @operands << resource_dictionary
+          else @operands << lookup(word)
+          end
+        end
+
+        def dictionary(value)
+          value.is_a?(Hash) ? value : {}
+        end
+
+        def define
+          key, value = @operands.pop(2)
+          @scopes.last[key] = value if key.is_a?(String)
+        end
+
+        # FontSetInit supplies its own reader even if an outer dictionary
+        # has a procedure of the same name.
+        def resource_dictionary
+          return {} unless @operands.pop(2) == %w[FontSetInit ProcSet]
+
+          { "StartData" => nil }
+        end
+
+        def lookup(name)
+          @scopes.reverse_each do |dict|
+            return dict[name] if dict.key?(name)
+          end
+          nil
+        end
+      end
+    end
+  end
+end

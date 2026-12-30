@@ -54,7 +54,7 @@ module Eikogram
             token = tokens[i]
             break if terminators.include?(token&.type)
 
-            i += consume_token(i, collected)
+            i += consume_token(token, collected)
             if token.type == :operator && Lexer::DATA_READERS.include?(token.value)
               record_reader_boundary(i)
             end
@@ -74,8 +74,7 @@ module Eikogram
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
-        def consume_token(index, collected)
-          token = tokens[index]
+        def consume_token(token, collected)
           @dsc_target = nil unless token.type == :dsc
           case token.type
           when :number
@@ -116,7 +115,7 @@ module Eikogram
             1
           # Matched closers are consumed with their opening token.
           when :operator, :array_close, :dict_close, :proc_close
-            consume_operator(index, collected)
+            consume_operator(token, collected)
           else
             1
           end
@@ -259,11 +258,11 @@ module Eikogram
                                 source_position: token_position(tokens[start_index - 1]))
         end
 
-        def consume_operator(index, collected)
-          keyword = tokens[index].value
+        def consume_operator(token, collected)
+          keyword = token.value
 
           # Resolve user-defined names to InvokeProcedure.
-          if (proc_value = lookup_user_definition(index)) && proc_value.is_a?(Model::Literals::Procedure)
+          if (proc_value = lookup_user_definition(keyword)) && proc_value.is_a?(Model::Literals::Procedure)
             inv = Model::InvokeProcedure.new(name: keyword, procedure: proc_value)
             @body << inv
             collected << inv
@@ -307,11 +306,11 @@ module Eikogram
           end
         end
 
-        def lookup_user_definition(index)
-          name = tokens[index].value
-          # A counted CFF payload identifies the resource reader even if a
-          # closed dictionary previously defined a procedure of that name.
-          return if name == "StartData" && tokens[index + 1]&.type == :inline_data
+        def lookup_user_definition(name)
+          if name == "StartData"
+            @start_data ||= StartDataBindings.new
+            return @start_data.procedure_before(@body, @body.length)
+          end
 
           @dict_stack.reverse_each do |dict|
             return dict[name] if dict.key?(name)

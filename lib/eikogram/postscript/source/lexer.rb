@@ -20,7 +20,6 @@ module Eikogram
           @source = source.to_s
           @on_data = on_data
           @composite_depth = 0
-          @start_data_scopes = [false]
           @position = 0
           @line = 1
           @column = 1
@@ -339,9 +338,6 @@ module Eikogram
           # first. Needs the same grammar change first (issue #26).
           @tokens << Model::Token.new(:name, bytes, line: start_line,
                                                     column: start_col, literal: true)
-          if bytes == "StartData" && @composite_depth.zero?
-            @saw_start_data_name = true
-          end
         end
 
         def delimiter_byte?(byte)
@@ -374,30 +370,17 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          return unless @composite_depth.zero?
-
-          track_start_data_scope(bytes)
-          return unless DATA_READERS.include?(bytes)
-          return if bytes == "StartData" && @start_data_scopes.last
+          return unless @composite_depth.zero? && DATA_READERS.include?(bytes)
+          return if bytes == "StartData" && local_start_data?
 
           scan_inline_data if @saw_currentfile || bytes == "StartData"
         end
 
         DATA_READERS = %w[image imagemask colorimage readstring StartData].freeze
 
-        # Each dictionary inherits the visible StartData binding until end.
-        def track_start_data_scope(word)
-          case word
-          when "begin"
-            @start_data_scopes << @start_data_scopes.last
-          when "end"
-            @start_data_scopes.pop if @start_data_scopes.size > 1
-          when "def"
-            return unless @saw_start_data_name
-
-            @saw_start_data_name = false
-            @start_data_scopes[-1] ||= InlineImage.new(@tokens).defines_start_data?
-          end
+        def local_start_data?
+          @start_data ||= StartDataBindings.new
+          @start_data.procedure_before(@tokens, @tokens.length - 1)
         end
 
         def scan_inline_data

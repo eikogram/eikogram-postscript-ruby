@@ -30,14 +30,6 @@ module Eikogram
           image_extent(source) { positional_extent(components) }
         end
 
-        # A local /StartData { ... } [bind] def supersedes the CFF reader.
-        def defines_start_data?
-          take_token # def
-          return false unless operand_token&.type == :proc_close
-
-          composite(:proc_open, 1) && token_value(take_token) == "/StartData"
-        end
-
         private
 
         # FontSetInit reads /Name length StartData directly from the file.
