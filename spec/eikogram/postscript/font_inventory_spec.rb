@@ -23,6 +23,203 @@ RSpec.describe Eikogram::Postscript::FontInventory do
     font(name, classification, kind: :cidfont)
   end
 
+  describe "statically known encodings" do
+    def entry(source, name = "Custom")
+      described_class.call(Eikogram::Postscript.parse(source))
+        .find { |font| font.name == name }
+    end
+
+    def reencode(vector, name = "Custom")
+      <<~PS
+        /Helvetica findfont dup length dict begin
+        {1 index /FID ne {def} {pop pop} ifelse} forall
+        /Encoding #{vector} def currentdict end /#{name} exch definefont pop
+      PS
+    end
+
+    it "recognises both built-in vectors in inline font dictionaries" do
+      source = <<~PS
+        /One << /FontType 1 /Encoding StandardEncoding >> definefont pop
+        /Two << /FontType 3 /Encoding ISOLatin1Encoding >> definefont pop
+      PS
+      expect(entry(source, "One").encoding)
+        .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
+      expect(entry(source, "Two").encoding)
+        .to eq(Eikogram::Postscript::FontEncoding::ISO_LATIN1)
+    end
+
+    it "pads a literal array of glyph names" do
+      font = entry("<< /FontName /Custom /FontType 3 /Encoding [/a /b] >>")
+      expect(font.encoding.glyph_names([0, 1, 255])).to eq(%w[a b .notdef])
+    end
+
+    ["1 dict dup /Other 1 put pop",
+     "1 dict begin /Other 1 def end"].each do |body|
+      it "keeps the vector beside an unused helper containing #{body}" do
+        source = <<~PS
+          /Custom << /FontType 1 /Encoding StandardEncoding >> definefont pop
+          /Helper { #{body} } def
+        PS
+        expect(entry(source).encoding)
+          .to eq(Eikogram::Postscript::FontEncoding::STANDARD)
+      end
+    end
+
+    it "retains the veto for a referenced procedure" do
+      source = <<~PS
+        /Custom << /FontType 1 /Encoding [/a] >> definefont pop
+        /Change { /Custom findfont /Encoding get 0 /x put } def
+        Change
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "retains the veto for a procedure invoked through a computed name" do
+      source = <<~PS
+        /Custom << /FontType 3 /Encoding [/a] >> definefont pop
+        /Change { /Custom findfont begin Encoding 0 /x put end } def
+        (Change) cvn cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects an indirect write even when the procedure takes the vector" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        /Change { 0 /x put } def
+        /Custom findfont /Encoding get
+        true currentdict (Change) cvn get if
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "attaches the overridden vector only to the re-encoded font" do
+      source = <<~PS
+        /Vec StandardEncoding 256 array copy
+        dup 65 /Alpha put dup 66 /Beta put def
+        #{reencode('Vec')}
+      PS
+      font = entry(source)
+      expect(font).to be_frozen
+      expect(font.encoding.glyph_names("ABC")).to eq(%w[Alpha Beta C])
+      expect(entry(source, "Helvetica").encoding).to be_nil
+    end
+
+    it "shares a single vector definition across classic re-encodings" do
+      source = <<~PS
+        /Vec StandardEncoding 256 array copy dup 65 /Alpha put def
+        #{reencode('Vec', 'First')}
+        #{reencode('Vec', 'Second')}
+      PS
+      %w[First Second].each do |name|
+        glyphs = entry(source, name).encoding.glyph_names("AB")
+        expect(glyphs).to eq(%w[Alpha B])
+      end
+    end
+
+    it "rejects a shared vector used outside a matched re-encoding" do
+      source = "/Vec [/a] def #{reencode('Vec')} { Vec 0 get }"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps the font type but omits encoding for an unmatched exch" do
+      source = <<~PS
+        << /FontType 1 /Encoding StandardEncoding >>
+        /Custom exch definefont pop
+      PS
+      font = entry(source)
+      expect(font.font_type).to eq(1)
+      expect(font.encoding).to be_nil
+    end
+
+    it "ignores encodings built in a procedure" do
+      expect(entry("{ #{reencode('[/a]')} } exec").encoding).to be_nil
+    end
+
+    it "vetoes every encoding when a put follows a match" do
+      source = <<~PS
+        /Other << /Encoding StandardEncoding >> definefont pop
+        #{reencode('[/a]')}
+        /Custom findfont /Encoding get 0 /x put
+      PS
+      expect(entry(source).encoding).to be_nil
+      expect(entry(source, "Other").encoding).to be_nil
+    end
+
+    it "vetoes a re-encoded font when a string can execute a write" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        (/Custom findfont /Encoding get 0 /x put) cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "vetoes an inline font when a string can execute a write" do
+      source = <<~PS
+        /Custom << /FontType 3 /Encoding [/a] >> definefont pop
+        (/Custom findfont /Encoding get 0 /x put) cvx exec
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "keeps the encoding when the same string is only data" do
+      source = <<~PS
+        #{reencode('[/a]')}
+        (/Custom findfont /Encoding get 0 /x put) pop
+      PS
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
+
+    it "vetoes a load alias even inside a procedure in an array" do
+      source = "#{reencode('[/a]')} [{ /Alias /StandardEncoding load def }]"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects a redefined vector or font" do
+      source = "/Vec [/a] def #{reencode('Vec')} /Vec [/b] def"
+      expect(entry(source).encoding).to be_nil
+      expect(entry(reencode("[/a]") + reencode("[/b]")).encoding).to be_nil
+    end
+
+    it "rejects a vector redefined with a string key before use" do
+      source = "/Vec [/a] def (Vec) [/b] def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects a vector redefined with a computed name" do
+      source = "/Vec [/a] def (Vec) cvn [/b] def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "vetoes cvn even when no literal string contains the exact key" do
+      source = "/Vec [/a] def (Vec!) 0 3 getinterval cvn [/b] def"
+      expect(entry("#{source} #{reencode('Vec')}").encoding).to be_nil
+    end
+
+    it "rejects a vector redefined with a string key after use" do
+      source = "/Vec [/a] def #{reencode('Vec')} (Vec) [/b] def"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "rejects a built-in encoding shadowed by a string key" do
+      source = <<~PS
+        (StandardEncoding) [/x] def
+        /Custom << /FontType 1 /Encoding StandardEncoding >> definefont pop
+      PS
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "recognises a hex string key followed by an executable value" do
+      source = "/Vec [/a] def <566563> StandardEncoding def #{reencode('Vec')}"
+      expect(entry(source).encoding).to be_nil
+    end
+
+    it "does not treat a string value as a redefinition" do
+      source = "/Vec [/a] def /Label (Vec) def #{reencode('Vec')}"
+      expect(entry(source).encoding.glyph_names([0])).to eq(["a"])
+    end
+  end
+
   it "classifies a file with only findfont Helvetica as standard-14" do
     expected = [font("Helvetica", :'standard-14')]
     expect(inventory(read_fixture("fonts/helvetica.ps"))).to eq(expected)
