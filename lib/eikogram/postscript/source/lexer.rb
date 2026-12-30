@@ -122,10 +122,10 @@ module Eikogram
           when "%"        then start_dsc_or_comment
           when "("        then start_string
           when "<"
-            if peek(1) == 60 # <<
-              emit(:dict_open, "<<")
-            else
-              start_hexstring
+            case peek(1)
+            when 60 then emit(:dict_open, "<<")
+            when 126 then scan_ascii85
+            else start_hexstring
             end
           when ">"        then maybe_close_dict
           when ")"        then unbalanced_paren!
@@ -244,6 +244,62 @@ module Eikogram
                                       line: @string_start[:line], column: @string_start[:column])
           @string_start = nil
           @state = :top
+        end
+
+        def scan_ascii85
+          line = @line
+          column = @column
+          advance # <
+          advance # ~
+          value = String.new(encoding: Encoding::BINARY)
+          digits = []
+          until eos?
+            if peek == 126 && peek(1) == 62 # ~>
+              value << ascii85_group(digits) unless digits.empty?
+              advance
+              advance
+              @tokens << Model::Token.new(:string, value, line: line, column: column)
+              return
+            end
+            scan_ascii85_byte(digits, value)
+            advance
+          end
+          raise LexError.new("unterminated ASCII85 string literal",
+                             source_position: [line, column])
+        end
+
+        def scan_ascii85_byte(digits, value)
+          case peek
+          when 33..117 # ! through u
+            digits << (peek - 33)
+            if digits.size == 5
+              value << ascii85_group(digits)
+              digits.clear
+            end
+          when 122 # z abbreviates a whole group of four zero bytes
+            ascii85_error("misplaced z") unless digits.empty?
+            value << "\0\0\0\0"
+          else
+            ascii85_error("invalid digit") unless whitespace_byte?(peek)
+          end
+        end
+
+        def ascii85_group(digits)
+          length = digits.size - 1
+          ascii85_error("incomplete group") if length.zero?
+          # Only reject a prefix if even zero padding exceeds 32 bits.
+          # Padding with 'u' gives the upper bound, capped at the largest word.
+          scale = 85**(5 - digits.size)
+          prefix = digits.reduce(0) { |sum, digit| (sum * 85) + digit }
+          minimum = prefix * scale
+          ascii85_error("group exceeds 32 bits") if minimum > 0xFFFFFFFF
+          number = [minimum + scale - 1, 0xFFFFFFFF].min
+          [number].pack("N").byteslice(0, length)
+        end
+
+        def ascii85_error(message)
+          raise LexError.new("#{message} in an ASCII85 string",
+                             source_position: [@line, @column])
         end
 
         def start_hexstring
