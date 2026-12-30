@@ -3,7 +3,7 @@
 module Eikogram
   module Postscript
     module Source
-      # StartData can be a user procedure instead of a counted file read.
+      # Any local definition of StartData shadows the counted file reader.
       # Follow static dictionary definitions only when a call is encountered.
       # The lexer needs to know whether to consume bytes, and the builder
       # needs the corresponding procedure node. Both walk the same scopes.
@@ -15,14 +15,19 @@ module Eikogram
           @depth = 0
         end
 
-        def procedure_before(items, limit)
+        def resolve(items, limit)
           while @index < limit
             item = items[@index]
             item.is_a?(Model::Token) ? visit_token(item) : visit_node(item)
             @index += 1
           end
-          value = lookup("StartData")
-          value if value == :procedure || value.is_a?(Model::Literals::Procedure)
+          @value = lookup("StartData", :reader)
+        end
+
+        # A nil value represents an operand we don't evaluate, such as a
+        # number. It still defines the name in the current dictionary.
+        def reader?
+          @value == :reader
         end
 
         private
@@ -111,14 +116,14 @@ module Eikogram
         def resource_dictionary
           return {} unless @operands.pop(2) == %w[FontSetInit ProcSet]
 
-          { "StartData" => nil }
+          { "StartData" => :reader }
         end
 
-        def lookup(name)
+        def lookup(name, fallback = nil)
           @scopes.reverse_each do |dict|
             return dict[name] if dict.key?(name)
           end
-          nil
+          fallback
         end
       end
     end

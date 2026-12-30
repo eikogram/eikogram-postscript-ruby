@@ -420,6 +420,19 @@ RSpec.describe Eikogram::Postscript::FontInventory do
         end
       end
 
+      it "keeps code after a non-procedure StartData definition" do
+        source = "/StartData 0 def /Foo 8 StartData pop pop pop showpage"
+        program = ps.parse(source, engine: engine)
+        output = ps.serialize(program)
+        [program, ps.parse(output, engine: engine)].each do |result|
+          expect(result.body.grep(ps::Model::Program::InlineData)).to be_empty
+          expect(result.body.last(5).map(&:keyword))
+            .to eq(%w[StartData pop pop pop showpage])
+          expect(described_class.call(result)).to be_empty
+        end
+        expect(output).to include("StartData\npop\npop\npop\nshowpage\n")
+      end
+
       it "ignores a StartData definition inside an uncalled procedure" do
         source = "/setup { /StartData {} def } def\n/Foo 3 StartData (ab"
         program = ps.parse(source, engine: engine)

@@ -380,7 +380,8 @@ module Eikogram
 
         def local_start_data?
           @start_data ||= StartDataBindings.new
-          @start_data.procedure_before(@tokens, @tokens.length - 1)
+          @start_data.resolve(@tokens, @tokens.length - 1)
+          !@start_data.reader?
         end
 
         def scan_inline_data

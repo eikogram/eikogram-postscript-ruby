@@ -55,6 +55,18 @@ RSpec.describe Eikogram::Postscript::Source::InlineImage do
         end
       end
 
+      it "preserves a name adjoining a user-defined readstring" do
+        source = "/readstring {} def currentfile 8 string readstring/Example"
+        program = ps.parse(source, engine: engine)
+        output = ps.serialize(program)
+        reparsed = ps.parse(output, engine: engine)
+        expect(reparsed.body.grep(ps::Model::Program::InlineData)).to be_empty
+        name = ps::Model::Literals::Name.new("Example", literal: true)
+        expect(reparsed.body[-2]).to eq(name)
+        expect(output).to include("readstring/Example\n")
+        expect(ps.serialize(reparsed)).to eq(output)
+      end
+
       it "keeps the added showpage out of a reader at EOF" do
         program = ps.parse("currentfile 2 string readstring", engine: engine)
         output = ps.serialize(program)
