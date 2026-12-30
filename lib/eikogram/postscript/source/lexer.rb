@@ -287,10 +287,13 @@ module Eikogram
         def ascii85_group(digits)
           length = digits.size - 1
           ascii85_error("incomplete group") if length.zero?
-          # Pad a short final group with 'u', then discard the extra bytes.
-          digits.fill(84, digits.size...5)
-          number = digits.reduce(0) { |sum, digit| (sum * 85) + digit }
-          ascii85_error("group exceeds 32 bits") if number > 0xFFFFFFFF
+          # Only reject a prefix if even zero padding exceeds 32 bits.
+          # Padding with 'u' gives the upper bound, capped at the largest word.
+          scale = 85**(5 - digits.size)
+          prefix = digits.reduce(0) { |sum, digit| (sum * 85) + digit }
+          minimum = prefix * scale
+          ascii85_error("group exceeds 32 bits") if minimum > 0xFFFFFFFF
+          number = [minimum + scale - 1, 0xFFFFFFFF].min
           [number].pack("N").byteslice(0, length)
         end
 
