@@ -363,6 +363,15 @@ RSpec.describe Eikogram::Postscript::FontInventory do
   indirect_definitions = {
     "put" => "userdict /StartData { pop pop } put",
     "load def" => "/foo { pop pop } def /StartData /foo load def",
+    "store" => "/StartData { pop pop } store",
+    "bind store" => "/StartData { pop pop } bind store",
+  }
+  setup_forms = {
+    "a called procedure" => "/setup { /StartData { pop pop } def } def setup",
+    "a dictionary copy" =>
+      "/D << /StartData { pop pop } >> def D 2 dict copy begin",
+    "a nested dictionary" =>
+      "/P << /D << /StartData { pop pop } >> >> def P /D get begin",
   }
   counts = [800, 8]
   dictionaries = {
@@ -439,10 +448,32 @@ RSpec.describe Eikogram::Postscript::FontInventory do
             expect(body[-3].procedure)
               .to equal(body.grep(ps::Model::Literals::Procedure).first)
             expect(described_class.call(program)).to be_empty
-            expect(ps.serialize(program))
-              .to include("StartData\nshowpage\nnewpath\n")
+            output = ps.serialize(program)
+            expect(output).to include("StartData\nshowpage\nnewpath\n")
+            expect(output.lines.count("showpage\n")).to eq(1)
           end
         end
+      end
+
+      setup_forms.each do |form, setup|
+        it "resolves StartData through #{form}" do
+          source = "#{setup}\n/Foo 800 StartData showpage\nnewpath\n"
+          program = ps.parse(source, engine: engine)
+          expect(program.body.grep(ps::Model::Program::InlineData)).to be_empty
+          expect(program.body[-3]).to be_a(ps::Model::InvokeProcedure)
+          expect(program.body.last(3).map(&:keyword))
+            .to eq(%w[StartData showpage newpath])
+          expect(described_class.call(program)).to be_empty
+        end
+      end
+
+      it "stores a replacement in the dictionary that already owns StartData" do
+        source = "/StartData {} def 1 dict begin\n" \
+                 "/StartData { pop pop } store end\n" \
+                 "/Foo 8 StartData showpage"
+        program = ps.parse(source, engine: engine)
+        procedures = program.body.grep(ps::Model::Literals::Procedure)
+        expect(program.body[-2].procedure).to equal(procedures.last)
       end
 
       it "keeps code after a non-procedure StartData definition" do
