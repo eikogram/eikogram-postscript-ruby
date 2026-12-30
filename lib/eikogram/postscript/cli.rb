@@ -37,10 +37,10 @@ module Eikogram
         program = Eikogram::Postscript.parse(source)
         output = Eikogram::Postscript.serialize(program, eps: options[:eps])
         if output_path
-          File.write(output_path, output)
+          File.binwrite(output_path, output)
           say "Wrote #{output_path} (#{output.bytesize} bytes)", :green
         else
-          puts output
+          $stdout.binmode.write(output)
         end
       rescue Eikogram::Postscript::Error => e
         say "Error: #{e.message}", :red
