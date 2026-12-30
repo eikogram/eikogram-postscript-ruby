@@ -60,7 +60,7 @@ RSpec.describe ConformanceMetrics do
   end
 
   def vocabulary
-    Eikogram::Postscript::Model::Vocabulary
+    Eikogram::Ps::Model::Vocabulary
   end
 
   it "publishes the data file as the script builds it" do

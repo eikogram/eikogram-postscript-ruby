@@ -12,6 +12,6 @@ namespace :release do
     abort violations.join("\n") unless violations.empty?
 
     puts "release:check: generated artifacts match " \
-         "Eikogram::Postscript::VERSION #{Eikogram::Postscript::VERSION}"
+         "Eikogram::Ps::VERSION #{Eikogram::Ps::VERSION}"
   end
 end

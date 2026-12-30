@@ -12,13 +12,13 @@
 # SupportedStyles: with_first_argument, with_fixed_indentation
 Layout/ArgumentAlignment:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/format_number.rb'
-    - 'lib/eikogram/postscript/model/operators/control_flow.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'spec/eikogram/postscript/color_spec.rb'
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/format_number.rb'
+    - 'lib/eikogram/ps/model/operators/control_flow.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'spec/eikogram/ps/color_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
@@ -26,14 +26,14 @@ Layout/ArgumentAlignment:
 # SupportedStyles: with_first_element, with_fixed_indentation
 Layout/ArrayAlignment:
   Exclude:
-    - 'lib/eikogram/postscript/source/lexer.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: IndentationWidth.
 Layout/AssignmentIndentation:
   Exclude:
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
@@ -41,24 +41,24 @@ Layout/AssignmentIndentation:
 # SupportedStylesAlignWith: either, start_of_block, start_of_line
 Layout/BlockAlignment:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
 Layout/BlockEndNewline:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: IndentationWidth.
 Layout/ClosingParenthesisIndentation:
   Exclude:
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -66,7 +66,7 @@ Layout/ClosingParenthesisIndentation:
 # SupportedStyles: consistent, consistent_relative_to_receiver, special_for_inner_method_call, special_for_inner_method_call_in_parentheses
 Layout/FirstArgumentIndentation:
   Exclude:
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 8
 # This cop supports safe autocorrection (--autocorrect).
@@ -76,9 +76,9 @@ Layout/FirstArgumentIndentation:
 # SupportedLastArgumentHashStyles: always_inspect, always_ignore, ignore_implicit, ignore_explicit
 Layout/HashAlignment:
   Exclude:
-    - 'lib/eikogram/postscript/model/operators/control_flow.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'lib/eikogram/ps/model/operators/control_flow.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 10
 # This cop supports safe autocorrection (--autocorrect).
@@ -86,9 +86,9 @@ Layout/HashAlignment:
 # SupportedStylesAlignWith: start_of_line, relative_to_receiver
 Layout/IndentationWidth:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
 
 # Offense count: 10
 # This cop supports safe autocorrection (--autocorrect).
@@ -96,7 +96,7 @@ Layout/IndentationWidth:
 # SupportedStyles: aligned, indented
 Layout/LineEndStringConcatenationIndentation:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
+    - 'lib/eikogram/ps/serializer.rb'
 
 # Offense count: 51
 # This cop supports safe autocorrection (--autocorrect).
@@ -104,19 +104,19 @@ Layout/LineEndStringConcatenationIndentation:
 # URISchemes: http, https
 Layout/LineLength:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/format_number.rb'
-    - 'lib/eikogram/postscript/model/operators/control_flow.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
-    - 'lib/eikogram/postscript/source/operand_stack.rb'
-    - 'eikogram-postscript.gemspec'
-    - 'spec/eikogram/postscript/color_spec.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
-    - 'spec/eikogram/postscript/model/operator_spec.rb'
-    - 'spec/eikogram/postscript/serializer_spec.rb'
-    - 'spec/eikogram/postscript/source/ast_builder_spec.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/format_number.rb'
+    - 'lib/eikogram/ps/model/operators/control_flow.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
+    - 'lib/eikogram/ps/source/operand_stack.rb'
+    - 'eikogram-ps.gemspec'
+    - 'spec/eikogram/ps/color_spec.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
+    - 'spec/eikogram/ps/model/operator_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
+    - 'spec/eikogram/ps/source/ast_builder_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -124,7 +124,7 @@ Layout/LineLength:
 # SupportedStyles: symmetrical, new_line, same_line
 Layout/MultilineMethodCallBraceLayout:
   Exclude:
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 3
 # This cop supports safe autocorrection (--autocorrect).
@@ -132,70 +132,70 @@ Layout/MultilineMethodCallBraceLayout:
 # SupportedStyles: aligned, indented, indented_relative_to_receiver
 Layout/MultilineMethodCallIndentation:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
+    - 'lib/eikogram/ps/serializer.rb'
 
 # Offense count: 18
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: AllowInHeredoc.
 Layout/TrailingWhitespace:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/format_number.rb'
-    - 'lib/eikogram/postscript/model/operators/control_flow.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
-    - 'spec/eikogram/postscript/color_spec.rb'
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/format_number.rb'
+    - 'lib/eikogram/ps/model/operators/control_flow.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
+    - 'spec/eikogram/ps/color_spec.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 4
 # Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
 Lint/DuplicateBranch:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
 
 # Offense count: 87
 # Configuration parameters: AllowedParentClasses.
 Lint/MissingSuper:
   Exclude:
-    - 'lib/eikogram/postscript/model/operators.rb'
-    - 'lib/eikogram/postscript/model/operators/arithmetic.rb'
-    - 'lib/eikogram/postscript/model/operators/boolean.rb'
-    - 'lib/eikogram/postscript/model/operators/color.rb'
-    - 'lib/eikogram/postscript/model/operators/container.rb'
-    - 'lib/eikogram/postscript/model/operators/control_flow.rb'
-    - 'lib/eikogram/postscript/model/operators/dictionary.rb'
-    - 'lib/eikogram/postscript/model/operators/font.rb'
-    - 'lib/eikogram/postscript/model/operators/graphics_state.rb'
-    - 'lib/eikogram/postscript/model/operators/path.rb'
-    - 'lib/eikogram/postscript/model/operators/stack.rb'
-    - 'lib/eikogram/postscript/model/operators/transformations.rb'
+    - 'lib/eikogram/ps/model/operators.rb'
+    - 'lib/eikogram/ps/model/operators/arithmetic.rb'
+    - 'lib/eikogram/ps/model/operators/boolean.rb'
+    - 'lib/eikogram/ps/model/operators/color.rb'
+    - 'lib/eikogram/ps/model/operators/container.rb'
+    - 'lib/eikogram/ps/model/operators/control_flow.rb'
+    - 'lib/eikogram/ps/model/operators/dictionary.rb'
+    - 'lib/eikogram/ps/model/operators/font.rb'
+    - 'lib/eikogram/ps/model/operators/graphics_state.rb'
+    - 'lib/eikogram/ps/model/operators/path.rb'
+    - 'lib/eikogram/ps/model/operators/stack.rb'
+    - 'lib/eikogram/ps/model/operators/transformations.rb'
 
 # Offense count: 1
 Lint/UselessConstantScoping:
   Exclude:
-    - 'lib/eikogram/postscript/source/lexer.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
 
 # Offense count: 12
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/matrix.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/matrix.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
 
 # Offense count: 7
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
 
 # Offense count: 17
 # Configuration parameters: CountComments, CountAsOne, AllowedMethods, AllowedPatterns.
@@ -211,27 +211,27 @@ Metrics/ParameterLists:
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/PerceivedComplexity:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/lexer.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/lexer.rb'
 
 # Offense count: 97
 # Configuration parameters: MinNameLength, AllowNamesEndingInNumbers, AllowedNames, ForbiddenNames.
 # AllowedNames: as, at, by, cc, db, id, if, in, io, ip, of, on, os, pp, to
 Naming/MethodParameterName:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'lib/eikogram/postscript/matrix.rb'
-    - 'lib/eikogram/postscript/model/operators/font.rb'
-    - 'lib/eikogram/postscript/model/operators/path.rb'
-    - 'lib/eikogram/postscript/model/operators/transformations.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'lib/eikogram/ps/matrix.rb'
+    - 'lib/eikogram/ps/model/operators/font.rb'
+    - 'lib/eikogram/ps/model/operators/path.rb'
+    - 'lib/eikogram/ps/model/operators/transformations.rb'
+    - 'lib/eikogram/ps/serializer.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: SafeMultiline.
 Performance/DeletePrefix:
   Exclude:
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
 
 # Offense count: 28
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -239,10 +239,10 @@ Performance/DeletePrefix:
 # SupportedStyles: described_class, explicit
 RSpec/DescribedClass:
   Exclude:
-    - 'spec/eikogram/postscript/color_spec.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
-    - 'spec/eikogram/postscript/matrix_spec.rb'
-    - 'spec/eikogram/postscript/model/operators_spec.rb'
+    - 'spec/eikogram/ps/color_spec.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
+    - 'spec/eikogram/ps/matrix_spec.rb'
+    - 'spec/eikogram/ps/model/operators_spec.rb'
 
 # Offense count: 6
 # Configuration parameters: CountAsOne.
@@ -252,7 +252,7 @@ RSpec/ExampleLength:
 # Offense count: 1
 RSpec/IdenticalEqualityAssertion:
   Exclude:
-    - 'spec/eikogram/postscript/color_spec.rb'
+    - 'spec/eikogram/ps/color_spec.rb'
 
 # Offense count: 26
 RSpec/MultipleExpectations:
@@ -267,9 +267,9 @@ RSpec/MultipleExpectations:
 # AllowedMethods: lambda, proc, it
 Style/BlockDelimiters:
   Exclude:
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
-    - 'spec/eikogram/postscript/format_number_spec.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
+    - 'spec/eikogram/ps/format_number_spec.rb'
 
 # Offense count: 3
 # This cop supports safe autocorrection (--autocorrect).
@@ -282,15 +282,15 @@ Style/FormatStringToken:
 # This cop supports safe autocorrection (--autocorrect).
 Style/KeywordArgumentsMerging:
   Exclude:
-    - 'lib/eikogram/postscript/model/program.rb'
+    - 'lib/eikogram/ps/model/program.rb'
 
 # Offense count: 4
 # This cop supports safe autocorrection (--autocorrect).
 Style/MultilineIfModifier:
   Exclude:
-    - 'lib/eikogram/postscript/format_number.rb'
-    - 'lib/eikogram/postscript/serializer.rb'
-    - 'lib/eikogram/postscript/source/ast_builder.rb'
+    - 'lib/eikogram/ps/format_number.rb'
+    - 'lib/eikogram/ps/serializer.rb'
+    - 'lib/eikogram/ps/source/ast_builder.rb'
 
 # Offense count: 398
 # This cop supports safe autocorrection (--autocorrect).
@@ -305,8 +305,8 @@ Style/StringLiterals:
 # SupportedStylesForMultiline: comma, consistent_comma, diff_comma, no_comma
 Style/TrailingCommaInArguments:
   Exclude:
-    - 'lib/eikogram/postscript/color.rb'
-    - 'spec/eikogram/postscript/serializer_spec.rb'
+    - 'lib/eikogram/ps/color.rb'
+    - 'spec/eikogram/ps/serializer_spec.rb'
 
 # Offense count: 3
 # This cop supports safe autocorrection (--autocorrect).
@@ -314,4 +314,4 @@ Style/TrailingCommaInArguments:
 # SupportedStylesForMultiline: comma, consistent_comma, diff_comma, no_comma
 Style/TrailingCommaInHashLiteral:
   Exclude:
-    - 'lib/eikogram/postscript/matrix.rb'
+    - 'lib/eikogram/ps/matrix.rb'

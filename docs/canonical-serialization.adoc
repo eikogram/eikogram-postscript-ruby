@@ -1,15 +1,15 @@
 = Canonical serialization rules
 :toc:
 
-Part of eikogram/eikogram-postscript-ruby#45 (operator coverage, fuzzing,
+Part of eikogram/eikogram-ps-ruby#45 (operator coverage, fuzzing,
 color spaces, text). The sibling model is `docs/canonical-serialization.adoc`
 in emf-ruby.
 
 This page defines *canonical* PostScript/EPS output: the byte-stable form that
-`Eikogram::Postscript::Serializer` (`Eikogram::Postscript.serialize`) produces
-for a given `Eikogram::Postscript::Model::Program`, so that implementations and
+`Eikogram::Ps::Serializer` (`Eikogram::Ps.serialize`) produces
+for a given `Eikogram::Ps::Model::Program`, so that implementations and
 tests have one definition to check against. The byte-level checks live in
-`spec/eikogram/postscript/canonical_serialization_spec.rb`.
+`spec/eikogram/ps/canonical_serialization_spec.rb`.
 
 Status labels used below:
 
@@ -36,7 +36,7 @@ Status labels used below:
 
 |Number formatting
 |All numbers (body literals, `%%BoundingBox`, `%%HiResBoundingBox`) go through
- `Eikogram::Postscript::FormatNumber`: integers print with no `.0`; other values print
+ `Eikogram::Ps::FormatNumber`: integers print with no `.0`; other values print
  with four decimals and trailing zeros stripped (`1.5` -> `1.5`,
  `0.123456` -> `0.1235`); `-0`, and any negative that rounds to zero at four
  decimals (`-0.00001`), prints as `0`; `Infinity`, `-Infinity` and `NaN`
@@ -102,7 +102,7 @@ Status labels used below:
 
 |Header lines
 |In order: `%!PS-Adobe-3.0` (plus ` EPSF-3.0` when `eps: true`),
- `%%Creator:` (the `creator:` option, default `Eikogram::Postscript`, with no version, so output does not change
+ `%%Creator:` (the `creator:` option, default `Eikogram::Ps`, with no version, so output does not change
  between releases),
  `%%BoundingBox:` and `%%HiResBoundingBox:` only when present,
  `%%Title:` only when present, `%%LanguageLevel: 3`, `%%EndComments`.
@@ -146,13 +146,13 @@ Status labels used below:
 
 == Golden bytes and fuzzing
 
-`spec/eikogram/postscript/canonical_bytes_spec.rb` serializes each `.ps`/`.eps`
+`spec/eikogram/ps/canonical_bytes_spec.rb` serializes each `.ps`/`.eps`
 fixture under `spec/fixtures/fonts` and `spec/fixtures/eps2svg` (creator
 `Canonical`) and compares the SHA-256 with the golden file in
 `spec/fixtures/canonical/`. After an intended format change, regenerate them
 with `UPDATE_CANONICAL=1 bundle exec rspec
-spec/eikogram/postscript/canonical_bytes_spec.rb` and review the diff.
+spec/eikogram/ps/canonical_bytes_spec.rb` and review the diff.
 
-`spec/eikogram/postscript/fuzz/round_trip_fuzz_spec.rb` checks the idempotence
+`spec/eikogram/ps/fuzz/round_trip_fuzz_spec.rb` checks the idempotence
 rule on generated programs (`PS_FUZZ_COUNT` sets the count), and the `fuzz`
 workflow runs it when the serializer or `FormatNumber` change.

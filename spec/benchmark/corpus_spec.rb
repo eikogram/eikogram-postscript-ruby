@@ -51,8 +51,8 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       it "pins the parse error for #{path}" do
         source = read_fixture(path)
 
-        expect { Eikogram::Postscript.parse(source) }.to raise_error(
-          Eikogram::Postscript::SyntaxError, "unbalanced array_close"
+        expect { Eikogram::Ps.parse(source) }.to raise_error(
+          Eikogram::Ps::SyntaxError, "unbalanced array_close"
         )
       end
     end
@@ -153,7 +153,7 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         end
         expect(Digest::SHA256.hexdigest(source)).to eq(entry.fetch("sha256"))
 
-        program = Eikogram::Postscript.parse(source)
+        program = Eikogram::Ps.parse(source)
         counts = program.unknown_operators(include_unmodeled: true)
         RSpec.configuration.reporter.message("#{path}: #{counts.sort.to_h}")
         expect(counts).to eq(expected)

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "eikogram/postscript"
+require "eikogram/ps"
 
 RSpec.configure do |config|
   config.example_status_persistence_file_path = ".rspec_status"
@@ -9,10 +9,10 @@ RSpec.configure do |config|
     c.syntax = :expect
   end
   # Operator classes register their keywords when loaded.
-  config.before(:suite) { Eikogram::Postscript::Model::Operators.load_all! }
+  config.before(:suite) { Eikogram::Ps::Model::Operators.load_all! }
 end
 
-module PostscriptSpecHelpers
+module PsSpecHelpers
   def fixture_path(filename)
     File.join(__dir__, "fixtures", filename)
   end
@@ -22,4 +22,4 @@ module PostscriptSpecHelpers
   end
 end
 
-RSpec.configure { |c| c.include PostscriptSpecHelpers }
+RSpec.configure { |c| c.include PsSpecHelpers }

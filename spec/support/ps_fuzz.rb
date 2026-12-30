@@ -133,7 +133,7 @@ module PsFuzz
     private
 
     def structural_case(index)
-      limit = Eikogram::Postscript::Source::AstBuilder::MAX_PROC_DEPTH
+      limit = Eikogram::Ps::Source::AstBuilder::MAX_PROC_DEPTH
       case index % 6
       when 0 then nested("1", limit + @random.rand(1..8))
       when 1 then unbalanced
@@ -200,13 +200,13 @@ module PsFuzz
     end
 
     def parse_case(source)
-      Timeout.timeout(5) { Eikogram::Postscript.parse(source) }
-    rescue Eikogram::Postscript::Error => e
+      Timeout.timeout(5) { Eikogram::Ps.parse(source) }
+    rescue Eikogram::Ps::Error => e
       e
     end
 
     def parse_outcome
-      be_a(Eikogram::Postscript::Model::Program).or be_a(Eikogram::Postscript::Error)
+      be_a(Eikogram::Ps::Model::Program).or be_a(Eikogram::Ps::Error)
     end
   end
 end
