@@ -19,11 +19,12 @@ RSpec.describe CapabilityCorpus do
         expect(checked_in).to eq(expected), "Run rake capability:corpus"
       end
 
-      it "counts dtransform as fully supported" do
-        entries = JSON.parse(checked_in).fetch("files").flat_map do |file|
-          file.fetch("entries", [])
+      it "counts dtransform as fully supported in img.ps" do
+        image = JSON.parse(checked_in).fetch("files").find do |file|
+          file.fetch("path") == "spec/fixtures/ps2svg/img.ps"
         end
-        expect(entries).to include(
+        expect(image.fetch("totals").fetch("full")).to eq(150)
+        expect(image.fetch("entries")).to include(
           a_hash_including("keyword" => "dtransform", "count" => 1,
                            "status" => "full"),
         )

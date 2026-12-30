@@ -62,14 +62,14 @@
         {
           "count": 1,
           "keyword": "restore",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
         {
           "count": 1,
           "keyword": "save",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -294,7 +294,7 @@
         {
           "count": 1,
           "keyword": "image",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -673,7 +673,7 @@
         {
           "count": 32,
           "keyword": "bind",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -827,7 +827,7 @@
         {
           "count": 1,
           "keyword": "flushfile",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -883,14 +883,14 @@
         {
           "count": 1,
           "keyword": "image",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
         {
           "count": 1,
           "keyword": "imagemask",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -974,7 +974,7 @@
         {
           "count": 1,
           "keyword": "null",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -1051,7 +1051,7 @@
         {
           "count": 1,
           "keyword": "setcachedevice",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -1135,7 +1135,7 @@
         {
           "count": 1,
           "keyword": "status",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -1757,7 +1757,7 @@
         {
           "count": 2,
           "keyword": "currentfile",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -1806,7 +1806,7 @@
         {
           "count": 1,
           "keyword": "image",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -2147,7 +2147,7 @@
         {
           "count": 1,
           "keyword": "settransfer",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -2186,7 +2186,7 @@
         {
           "count": 1,
           "keyword": "initgraphics",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -2246,7 +2246,7 @@
         {
           "count": 1,
           "keyword": "=",
-          "reason": "Unregistered keywords are dropped; a comment is emitted instead.",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
