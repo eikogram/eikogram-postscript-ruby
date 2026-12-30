@@ -185,7 +185,7 @@ module Eikogram
               pending_key = node.value
             end
           end
-          dict = Model::Literals::Dictionary.new(entries)
+          dict = Model::Literals::Dictionary.new(entries, sub_nodes)
           @stack.push(dict)
           append_statement(dict, collected)
           end_index - start_index + 1

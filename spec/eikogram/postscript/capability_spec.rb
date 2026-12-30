@@ -309,6 +309,10 @@ RSpec.describe Eikogram::Postscript::Capability do
         .entries.map(&:keyword)
     end
 
+    it "reports an operator after the last dictionary value" do
+      expect(keywords_of("<< /A 1 frob >>")).to eq(["frob"])
+    end
+
     it "does not count a user procedure call at top level or in a procedure" do
       expect(report.entries.map(&:keyword)).not_to include("sq")
     end
