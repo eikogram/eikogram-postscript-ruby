@@ -36,7 +36,9 @@ module Eikogram
 
           def entry_elements
             @entries.flat_map do |key, value|
-              key = Name.new(key, literal: true) if key.is_a?(::String)
+              if key.is_a?(::String) || key.is_a?(::Symbol)
+                key = Name.new(key, literal: true)
+              end
               [key, value]
             end
           end

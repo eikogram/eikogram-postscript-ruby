@@ -8,6 +8,20 @@ RSpec.describe Eikogram::Postscript::Serializer do
   end
 
   [
+    "<< /a 1 2 add /b 3 >> pop",
+    "<< /b 3 /a 1 2 add >> pop",
+    "[ /ICCBased << /N 3 /DataSource currentfile 0 (EOD) /SubFileDecode filter >> ] setcolorspace",
+    "[ /ICCBased << /DataSource currentfile 0 (EOD) /SubFileDecode filter /N 3 >> ] setcolorspace",
+    "<< /a 1 /a 2 add /b /name >> pop",
+  ].each do |source|
+    it "preserves dictionary expressions in #{source}" do
+      serialized = serialize(Eikogram::Postscript.parse(source))
+      expect(serialized.split.join(" ")).to include(source)
+      expect(serialize(Eikogram::Postscript.parse(serialized))).to eq(serialized)
+    end
+  end
+
+  [
     "[ [1 2] {3 add} << /a [4] >> ]",
     "<< /a [ [1 2] {3 add} << /b [4] >> ] /p { {5 add} } " \
     "/d << /c [6] >> >>",
