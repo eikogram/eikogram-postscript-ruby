@@ -370,12 +370,12 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          if @saw_currentfile && @composite_depth.zero? && DATA_READERS.include?(bytes)
-            scan_inline_data
-          end
+          return unless @composite_depth.zero? && DATA_READERS.include?(bytes)
+
+          scan_inline_data if @saw_currentfile || bytes == "StartData"
         end
 
-        DATA_READERS = %w[image imagemask colorimage readstring].freeze
+        DATA_READERS = %w[image imagemask colorimage readstring StartData].freeze
 
         def scan_inline_data
           return unless whitespace_byte?(peek)
@@ -386,13 +386,14 @@ module Eikogram
           # Only the operator's delimiter is consumed by the scanner. The
           # very first sample may itself be whitespace, NUL or a percent.
           delimiter_length = peek == 13 && peek(1) == 10 ? 2 : 1
-          length = image_data_length(extent, @position + delimiter_length)
+          length = inline_data_length(extent, @position + delimiter_length)
           return if length.nil? && extent.is_a?(InlineImage::HexData)
 
           operator_offset = @position - @tokens.last.value.bytesize
           delimiter_length.times { advance }
           unless length
-            raise LexError.new("truncated inline image data",
+            kind = @tokens.last.value == "StartData" ? "CFF" : "image"
+            raise LexError.new("truncated inline #{kind} data",
                                source_position: [@line, @column])
           end
 
@@ -403,7 +404,7 @@ module Eikogram
           length.times { advance }
         end
 
-        def image_data_length(extent, start)
+        def inline_data_length(extent, start)
           case extent
           when InlineImage::HexData
             hex_data_length(extent.byte_count, start)
