@@ -40,6 +40,22 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         )
       end
 
+      it "keeps one array when consecutive pops remove nested marks" do
+        program = Eikogram::Ps.parse("[ 1 mark mark pop pop 2 ]", engine: engine)
+        expect(program.body.size).to eq(1)
+        elements = program.body.first.elements
+        expect(elements.values_at(0, 5).map(&:value)).to eq([1, 2])
+        expect(elements[1..4].map(&:keyword)).to eq(%w[mark mark pop pop])
+      end
+
+      it "keeps the mark when consecutive pops remove only its operands" do
+        source = "[ mark 1 2 pop pop cleartomark 3 ]"
+        program = Eikogram::Ps.parse(source, engine: engine)
+        array = program.body.fetch(0)
+        expect(array.elements.values_at(0, 5).map(&:keyword)).to eq(%w[mark cleartomark])
+        expect(array[6].value).to eq(3)
+      end
+
       it "closes the inner mark in either branch and the outer array after ifelse" do
         source = "[ [ 1 true { 2 ] } { ] } ifelse pop 3 ]"
         program = Eikogram::Ps.parse(source, engine: engine)

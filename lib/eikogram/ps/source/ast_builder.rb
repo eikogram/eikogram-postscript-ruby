@@ -174,7 +174,11 @@ module Eikogram
 
         # An unmatched ] in a procedure can close a caller's mark at runtime.
         # Two such branches followed by ifelse consume the same mark once.
-        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches)
+        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches, :poppable_marks) do
+          def initialize
+            super([], false, 0, 0)
+          end
+        end
 
         def array_ends
           @array_ends ||= index_arrays
@@ -182,10 +186,10 @@ module Eikogram
 
         def index_arrays
           ends = {}
-          scopes = [ArrayScope.new([], false, 0)]
+          scopes = [ArrayScope.new]
           tokens.each_with_index do |token, index|
             case token.type
-            when :proc_open, :dict_open then scopes << ArrayScope.new([], false, 0)
+            when :proc_open, :dict_open then scopes << ArrayScope.new
             when :proc_close, :dict_close
               close_scope(scopes, ends) if scopes.size > 1
             when :dsc then next
@@ -198,6 +202,7 @@ module Eikogram
         def close_scope(scopes, ends)
           child = scopes.pop
           parent = scopes.last
+          parent.poppable_marks = 0
           if child.closes_mark
             parent.closing_branches += 1
             ends[parent.pending.last] = :mark if parent.pending.any?
@@ -218,16 +223,29 @@ module Eikogram
             end
           when :operator then track_mark(token.value, scope, ends, index)
           end
+          scope.poppable_marks = 0 unless token.type == :operator
           scope.closing_branches = 0
         end
 
+        # Count the consecutive marks still on top. Each pop exposes the
+        # previous one, while another operand breaks the run.
         def track_mark(keyword, scope, ends, index)
           pending = scope.pending
           case keyword
-          when "mark" then pending << index
-          when "pop" then pending.pop if pending.last == index - 1
-          when "ifelse" then pending.pop if scope.closing_branches >= 2
-          when "cleartomark", "pdfmark" then ends[pending.pop] = :mark if pending.any?
+          when "mark"
+            pending << index
+            scope.poppable_marks += 1
+          when "pop"
+            return if scope.poppable_marks.zero?
+
+            pending.pop
+            scope.poppable_marks -= 1
+          else
+            scope.poppable_marks = 0
+            case keyword
+            when "ifelse" then pending.pop if scope.closing_branches >= 2
+            when "cleartomark", "pdfmark" then ends[pending.pop] = :mark if pending.any?
+            end
           end
         end
 
