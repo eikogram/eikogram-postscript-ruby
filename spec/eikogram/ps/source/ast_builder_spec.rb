@@ -18,6 +18,7 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     "[ mark 1 { cleartomark } exec 2 ]",
   ]
   plain_marks = [
+    "[ 1 2",
     "[ 1 2 3 counttomark array astore",
     "[ 1 2 counttomark {pop} repeat pop",
     "[",
@@ -27,6 +28,18 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     "[ /X 1 /DOCINFO {pdfmark} exec",
     "/pm {pdfmark} def [ /Title (x) /DOCINFO pm",
   ]
+  procedures_with_marks = [
+    "/m { 1 [ } def",
+    "/m { /x [ } def m pop",
+    "true { (a) [ } if",
+  ]
+  arrays_with_inner_marks = [
+    "[ [ 1 { ] } exec ]",
+    "[ [ 1 true { ] } if ]",
+    "[ [ /T (x) /DOCINFO /pdfmark load exec 2 ]",
+  ]
+
+  trailing_comments = %w[EOF Trailer]
 
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
@@ -68,6 +81,35 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
           program = Eikogram::Ps.parse("%!PS\n#{source}\n", engine: engine)
           expect(program.body.grep(Eikogram::Ps::Model::UnknownOperator).map(&:keyword))
             .to include("[")
+        end
+      end
+
+      procedures_with_marks.each do |source|
+        it "keeps the mark after a procedure operand in #{source}" do
+          program = Eikogram::Ps.parse(source, engine: engine)
+          procedure = program.body.grep(Eikogram::Ps::Model::Literals::Procedure).fetch(0)
+          expect(procedure.body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+          expect(procedure.body.last.keyword).to eq("[")
+        end
+      end
+
+      trailing_comments.each do |comment|
+        it "keeps a plain mark before %%#{comment}" do
+          program = Eikogram::Ps.parse("%!PS\n[\n%%#{comment}\n", engine: engine)
+          expect(program.body.first).to be_a(Eikogram::Ps::Model::UnknownOperator)
+          expect(program.body.first.keyword).to eq("[")
+          expect(program.dsc_comments.map(&:text)).to include("%%#{comment}")
+        end
+      end
+
+      arrays_with_inner_marks.each do |source|
+        it "pairs the outer brackets when code consumes the inner mark in #{source}" do
+          program = Eikogram::Ps.parse(source, engine: engine)
+          expect(program.body.size).to eq(1)
+          array = program.body.first
+          expect(array).to be_a(Eikogram::Ps::Model::Literals::ArrayLiteral)
+          expect(array.first).to be_a(Eikogram::Ps::Model::UnknownOperator)
+          expect(array.first.keyword).to eq("[")
         end
       end
 
@@ -150,8 +192,8 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     "[ [1]" => [3, "unbalanced array_close"],
     "<< /key << /nested 1 >>" => [3, "unbalanced dict_close"],
   }.each do |source, (column, message)|
-    it "positions #{message} at the opening token" do
-      expect { parse("% heading\n  #{source}") }
+    it "positions #{message} at the opening token during grammar validation" do
+      expect { Eikogram::Ps::Source.parse("% heading\n  #{source}", strict_arrays: true) }
         .to raise_error(Eikogram::Ps::SyntaxError, message) { |error|
           expect(error.source_position).to eq([2, column])
         }

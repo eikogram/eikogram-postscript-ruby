@@ -32,8 +32,11 @@ module Eikogram
       end
 
       # One-shot convenience: PS source -> Model::Program.
-      def parse(source, engine: :ruby)
-        AstBuilder.build(tokenize(source, engine: engine))
+      # Grammar validation requests diagnostics for incomplete array literals.
+      # Program parsing also admits brackets executed as plain marks.
+      def parse(source, engine: :ruby, strict_arrays: false)
+        tokens = tokenize(source, engine: engine)
+        AstBuilder.build(tokens, strict_arrays: strict_arrays)
       end
 
       # PS source -> array of Model::Token.

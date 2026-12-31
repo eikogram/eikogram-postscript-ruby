@@ -16,8 +16,9 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0)
+        def initialize(tokens, in_body: false, depth: 0, strict_arrays: false)
           @tokens = tokens
+          @strict_arrays = strict_arrays
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
           @last_document_token = tokens.last unless in_body
@@ -30,8 +31,8 @@ module Eikogram
           @recursion_depth = depth
         end
 
-        def self.build(tokens)
-          new(tokens).build
+        def self.build(tokens, strict_arrays: false)
+          new(tokens, strict_arrays: strict_arrays).build
         end
 
         def build
@@ -159,7 +160,7 @@ module Eikogram
         def consume_array(after:, collected:)
           start_index = find_index(after)
           end_index = array_ends[start_index]
-          unless end_index || standalone_mark?(start_index)
+          if @strict_arrays && end_index.nil?
             raise SyntaxError.new("unbalanced array_close",
                                   source_position: tokens[start_index].position)
           end
@@ -172,17 +173,11 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        # Preserve the diagnostic for an unfinished sequence of literal
-        # operands. A lone [ is itself an executable statement.
-        def standalone_mark?(opening)
-          opening == tokens.length - 1 && stack.empty?
-        end
-
-        # Pair source brackets within each procedure or dictionary. An
-        # explicit mark inside a bracketed array is an ordinary element.
-        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches) do
+        # Pair brackets within each procedure or dictionary. Unpaired brackets
+        # are executable names and may operate on a caller's operand stack.
+        ArrayScope = Struct.new(:pending, :closes_mark) do
           def initialize
-            super([], false, 0)
+            super([], false)
           end
         end
 
@@ -200,7 +195,7 @@ module Eikogram
               if scopes.size > 1
                 close_scope(scopes, ends)
               elsif token.type == :dict_close
-                track_mark(">>", scopes.last, ends)
+                track_mark(scopes.last, ends)
               end
             when :dsc then next
             else track_array_token(token, scopes.last, ends, index)
@@ -212,12 +207,7 @@ module Eikogram
         def close_scope(scopes, ends)
           child = scopes.pop
           parent = scopes.last
-          if child.closes_mark
-            parent.closing_branches += 1
-            ends[parent.pending.last] ||= :mark if parent.pending.any?
-          else
-            parent.closing_branches = 0
-          end
+          track_mark(parent, ends) if child.closes_mark
         end
 
         def track_array_token(token, scope, ends, index)
@@ -230,9 +220,8 @@ module Eikogram
             else
               pair_brackets(pending, ends, index)
             end
-          when :operator then track_mark(token.value, scope, ends)
+          when :operator then track_mark(scope, ends)
           end
-          scope.closing_branches = 0
         end
 
         # Prefer balanced source brackets. When the inner mark may already
@@ -240,20 +229,13 @@ module Eikogram
         # array. Its own ] takes precedence if one follows.
         def pair_brackets(pending, ends, index)
           opening = pending.pop
-          ends[pending.last] = index if pending.any? && ends[opening] == :consumed
+          ends[pending.last] = index if pending.any? && ends[opening] == :mark
           ends[opening] = index
         end
 
         # Any executable name can use a mark, including a user-defined alias.
-        def track_mark(keyword, scope, ends)
-          opening = scope.pending.last
-          return unless opening
-
-          ends[opening] ||= :mark
-          if %w[cleartomark pdfmark >>].include?(keyword) ||
-              (keyword == "ifelse" && scope.closing_branches >= 2)
-            ends[opening] = :consumed
-          end
+        def track_mark(scope, ends)
+          ends[scope.pending.last] ||= :mark if scope.pending.any?
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded
@@ -291,7 +273,8 @@ module Eikogram
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1).build
+                                               depth: recursion_depth + 1,
+                                               strict_arrays: @strict_arrays).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected

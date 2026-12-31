@@ -13,7 +13,7 @@ module Eikogram
             end
             return native_check(source) if engine == :native
 
-            Source.parse(source, engine: engine)
+            Source.parse(source, engine: engine, strict_arrays: true)
             []
           rescue ParseError => e
             line, column = e.source_position

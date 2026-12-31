@@ -36,8 +36,8 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
   end
 
   it "retains unknown positions on parse errors" do
-    allow(Eikogram::Ps::Source).to receive(:parse).with("",
-                                                        engine: :ruby)
+    allow(Eikogram::Ps::Source).to receive(:parse)
+      .with("", engine: :ruby, strict_arrays: true)
       .and_raise(Eikogram::Ps::ParseError.new("unknown position"))
 
     expect(described_class.check("").first.to_h).to include(
