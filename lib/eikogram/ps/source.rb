@@ -33,8 +33,23 @@ module Eikogram
 
       # One-shot convenience: PS source -> Model::Program.
       def parse(source, engine: :ruby)
-        AstBuilder.build(tokenize(source, engine: engine))
+        AstBuilder.build(tokenize(mask_preamble(source.to_s), engine: engine))
       end
+
+      # Printer jobs can start with a PJL escape, Ctrl-D or a BOM. Mask the
+      # bytes before the signature so both lexers retain the original positions.
+      # Stop at comments, strings and composites that could contain a signature.
+      def mask_preamble(source)
+        return source if source.start_with?("%")
+
+        bytes = source.b
+        prefix = bytes[/\A(?:\e%-12345X)?[^%(<\[{]*+(?=%!PS)/]
+        return source unless prefix
+
+        bytes[0, prefix.bytesize] = prefix.tr("^\r\n", " ")
+        bytes.force_encoding(source.encoding)
+      end
+      private_class_method :mask_preamble
 
       # PS source -> array of Model::Token.
       def tokenize(source, engine: :ruby)
