@@ -22,6 +22,10 @@ RSpec.describe Eikogram::Ps do
       "Ctrl-D" => "\x04",
       "UTF-8 BOM" => "\uFEFF",
       "PJL" => "\e%-12345X@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
+      "PJL (parentheses)" => "\e%-12345X@PJL JOB NAME=\"Report (1)\"\r\n" \
+                             "@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
+      "PJL (percent)" => "@PJL JOB NAME=\"100% complete\"\r\n" \
+                         "@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
     }.each do |name, prefix|
       it "reads the DSC header after a #{name} prefix" do
         program = described_class.parse(prefix + eps_source)
@@ -35,6 +39,16 @@ RSpec.describe Eikogram::Ps do
         expect(header).to include("%%BoundingBox: 0 0 100 50\n")
         expect(body).not_to include("%%BoundingBox")
       end
+    end
+
+    it "keeps code before an inline signature comment and DSC in the body" do
+      source = "1 2 moveto %!PS\n%%Title: Body\nshowpage\n"
+      program = described_class.parse(source)
+
+      moveto = described_class::Model::Operators::Path::Moveto
+      expect(program.body[2]).to be_a(moveto)
+      expect(program.body[3].text).to eq("Title: Body")
+      expect(program.header.title).to be_nil
     end
 
     it "keeps a signature inside a string and subsequent DSC in the body" do

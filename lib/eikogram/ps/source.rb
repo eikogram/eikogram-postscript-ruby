@@ -36,14 +36,21 @@ module Eikogram
         AstBuilder.build(tokenize(mask_preamble(source.to_s), engine: engine))
       end
 
-      # Printer jobs can start with a PJL escape, Ctrl-D or a BOM. Mask the
-      # bytes before the signature so both lexers retain the original positions.
-      # Stop at comments, strings and composites that could contain a signature.
+      # Only consume printer controls and complete PJL lines. A %!PS comment
+      # after executable PostScript does not start a new document.
+      PREAMBLE = /\A(?:
+        [\x00\x04\s] |
+        \xEF\xBB\xBF |
+        \e%-12345X |
+        @PJL\b[^\r\n]*[\r\n]
+      )+(?=%!PS)/xn
+
+      # Preserve byte columns and line numbers for both lexers.
       def mask_preamble(source)
         return source if source.start_with?("%")
 
         bytes = source.b
-        prefix = bytes[/\A(?:\e%-12345X)?[^%(<\[{]*+(?=%!PS)/]
+        prefix = bytes[PREAMBLE]
         return source unless prefix
 
         bytes[0, prefix.bytesize] = prefix.tr("^\r\n", " ")
