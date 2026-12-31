@@ -4,6 +4,60 @@ require "spec_helper"
 
 RSpec.describe Eikogram::Ps do
   describe ".parse" do
+    let(:eps_source) do
+      <<~PS
+        %!PS-Adobe-3.0 EPSF-3.0
+        %%BoundingBox: 0 0 100 50
+        %%Title: T
+        %%LanguageLevel: 2
+        %%EndComments
+        1 2 moveto
+        shfill
+        showpage
+        %%EOF
+      PS
+    end
+
+    {
+      "Ctrl-D" => "\x04",
+      "UTF-8 BOM" => "\uFEFF",
+      "PJL" => "\e%-12345X@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
+      "PJL (parentheses)" => "\e%-12345X@PJL JOB NAME=\"Report (1)\"\r\n" \
+                             "@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
+      "PJL (percent)" => "@PJL JOB NAME=\"100% complete\"\r\n" \
+                         "@PJL ENTER LANGUAGE=POSTSCRIPT\r\n",
+    }.each do |name, prefix|
+      it "reads the DSC header after a #{name} prefix" do
+        program = described_class.parse(prefix + eps_source)
+
+        expect(program.header.bounding_box).to eq([0.0, 0.0, 100.0, 50.0])
+        expect(program.header.title).to eq("T")
+        violations = described_class.level_violations(program)
+        expect(violations.map(&:keyword)).to eq(["shfill"])
+        eps = described_class.serialize(program, eps: true)
+        header, body = eps.split("%%EndComments\n", 2)
+        expect(header).to include("%%BoundingBox: 0 0 100 50\n")
+        expect(body).not_to include("%%BoundingBox")
+      end
+    end
+
+    it "keeps code before an inline signature comment and DSC in the body" do
+      source = "1 2 moveto %!PS\n%%Title: Body\nshowpage\n"
+      program = described_class.parse(source)
+
+      moveto = described_class::Model::Operators::Path::Moveto
+      expect(program.body[2]).to be_a(moveto)
+      expect(program.body[3].text).to eq("Title: Body")
+      expect(program.header.title).to be_nil
+    end
+
+    it "keeps a signature inside a string and subsequent DSC in the body" do
+      program = described_class.parse("(%!PS) show\n%%Title: Body\n")
+
+      expect(program.body.first.value).to eq("%!PS")
+      expect(program.header.title).to be_nil
+    end
+
     it "keeps the operands and operator after a CR-terminated comment" do
       program = described_class.parse("%comment\r1 2 moveto")
 
