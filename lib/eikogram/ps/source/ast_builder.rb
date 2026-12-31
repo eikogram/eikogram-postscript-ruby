@@ -158,13 +158,55 @@ module Eikogram
         # as well as literals, or the program loses information.
         def consume_array(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_until(start_index + 1, :array_close,
-                                               :array_open)
-          elements = sub_build(body_tokens, collected: collected)
+          end_index = array_ends[start_index]
+          return consume_operator(tokens[start_index], collected) if end_index == :mark
+          unless end_index
+            raise SyntaxError.new("unbalanced array_close",
+                                  source_position: tokens[start_index].position)
+          end
+
+          elements = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
           array = Model::Literals::ArrayLiteral.new(elements)
           @stack.push(array)
           append_statement(array, collected)
           end_index - start_index + 1
+        end
+
+        # Each procedure has its own bracket pairs. A stray ] in a procedure
+        # can close a caller's mark at run time, as in "[ { ] } { ] } ifelse".
+        # Keep that mark as an operator unless it also has a local closing ].
+        def array_ends
+          @array_ends ||= index_arrays
+        end
+
+        def index_arrays
+          ends = {}
+          scopes = [[]]
+          tokens.each_with_index do |token, index|
+            case token.type
+            when :proc_open, :dict_open then scopes << []
+            when :proc_close, :dict_close then scopes.pop if scopes.size > 1
+            when :array_open then scopes.last << index
+            when :array_close then close_array(scopes, ends, index)
+            when :operator then track_mark(token.value, scopes.last, ends, index)
+            end
+          end
+          ends
+        end
+
+        def close_array(scopes, ends, index)
+          if scopes.last.any?
+            ends[scopes.last.pop] = index
+          elsif scopes.first.any?
+            ends[scopes.first.last] = :mark
+          end
+        end
+
+        def track_mark(keyword, pending, ends, index)
+          case keyword
+          when "mark" then pending << index
+          when "cleartomark", "pdfmark" then ends[pending.pop] = :mark if pending.any?
+          end
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded

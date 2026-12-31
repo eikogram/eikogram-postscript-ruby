@@ -8,6 +8,48 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
   end
 
   %i[ruby native].each do |engine|
+    context "with the #{engine} lexer" do
+      before do
+        skip "parsanol native engine unavailable" if engine == :native &&
+          !Eikogram::Ps::Source::NativeEngine.available?
+      end
+
+      it "keeps the mark and pdfmark arguments in source order" do
+        program = Eikogram::Ps.parse("%!PS\n[ /Title (Doc) /DOCINFO pdfmark\nshowpage\n",
+                                     engine: engine)
+        expect(program.body.grep(Eikogram::Ps::Model::UnknownOperator).map(&:keyword))
+          .to eq(["[", "pdfmark"])
+        expect(program.body[1..3]).to match(
+          [have_attributes(value: "Title", literal: true),
+           have_attributes(value: "Doc"),
+           have_attributes(value: "DOCINFO", literal: true)],
+        )
+        expect(program.body.last.keyword).to eq("showpage")
+      end
+
+      it "keeps a mark cleared by cleartomark" do
+        program = Eikogram::Ps.parse("[ 1 2 cleartomark", engine: engine)
+        expect(program.body.values_at(0, 3).map(&:keyword)).to eq(["[", "cleartomark"])
+      end
+
+      it "pairs the surrounding array across a mark and a procedure" do
+        program = Eikogram::Ps.parse("[ [ [1] cleartomark { ] } 2 ]", engine: engine)
+        array = program.body.fetch(0)
+        expect(array[0].keyword).to eq("[")
+        expect(array[1].elements.map(&:value)).to eq([1])
+        expect(array[3].body.first.keyword).to eq("]")
+        expect(array[4].value).to eq(2)
+      end
+
+      it "keeps the closing operators inside both branches" do
+        program = Eikogram::Ps.parse("[ 1 true { 2 ] } { ] } ifelse pop", engine: engine)
+        expect(program.body.first.keyword).to eq("[")
+        expect(program.body.values_at(3, 4).map { |proc| proc.body.last.keyword })
+          .to eq(["]", "]"])
+        expect(program.body.last.keyword).to eq("pop")
+      end
+    end
+
     it "rejects a stray closing procedure delimiter with the #{engine} lexer" do
       skip "parsanol native engine unavailable" if engine == :native &&
         !Eikogram::Ps::Source::NativeEngine.available?
