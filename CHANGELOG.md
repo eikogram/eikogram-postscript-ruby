@@ -2,6 +2,13 @@
 
 All notable changes to the eikogram-ps gem will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+* Depend on `lens_core` `~> 0.1` (the embedded conformance lens' diagnostics
+  library) and require Ruby >= 3.1.0, matching the other folded lens gems.
+
 ## [0.2.8] — 2026-12-31
 
 ### Fixed
