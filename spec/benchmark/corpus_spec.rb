@@ -44,19 +44,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
   end
 
   describe "unknown-operator counts" do
-    # The `[%` comments out the closing `]`. Strict grammar checking
-    # diagnoses the incomplete array, while program parsing preserves [.
-    expected_error_files = ["ps2svg/new_tests/11_level2_level3.ps"]
-
-    expected_error_files.each do |path|
-      it "pins the grammar error for #{path}" do
-        source = read_fixture(path)
-
-        expect { Eikogram::Ps::Source.parse(source, strict_arrays: true) }
-          .to raise_error(Eikogram::Ps::SyntaxError, "unbalanced array_close")
-      end
-    end
-
     {
       "eps2svg/img.eps" => {
         "restore" => 1,

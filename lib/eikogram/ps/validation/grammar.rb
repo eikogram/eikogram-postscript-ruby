@@ -13,7 +13,7 @@ module Eikogram
             end
             return native_check(source) if engine == :native
 
-            Source.parse(source, engine: engine, strict_arrays: true)
+            Source.parse(source, engine: engine)
             []
           rescue ParseError => e
             line, column = e.source_position
@@ -34,13 +34,8 @@ module Eikogram
             offset = input.offset(failure[:offset]) if failure[:offset]
             return check(source, engine: :ruby) if ruby_fallback?(bytes, offset)
 
-            # PARG requires a ] for every [. The strict AST check can also
-            # recognize a mark consumed by an operator. Keep PARG's location
-            # and expectations when the array really is incomplete.
-            if failure[:expected].include?("']'") &&
-                check(source, engine: :ruby).empty?
-              return []
-            end
+            # PARG requires pairs for delimiters the lexer accepts as operators.
+            return [] if check(source, engine: :ruby).empty?
 
             [native_diagnostic(failure, bytes, offset)]
           end

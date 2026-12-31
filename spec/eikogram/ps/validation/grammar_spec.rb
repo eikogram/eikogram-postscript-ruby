@@ -3,11 +3,23 @@
 require "spec_helper"
 
 RSpec.describe Eikogram::Ps::Validation::Grammar do
+  valid_marks = [
+    "[1 2",
+    "%!PS\n[ /Title (Doc) /DOCINFO pdfmark\nshowpage\n",
+    "[ 1 2 cleartomark",
+    "[ 1 true { 2 ] } { ] } ifelse pop",
+  ]
+
+  valid_marks.each do |source|
+    it "accepts a plain mark in #{source.inspect}" do
+      expect(described_class.check(source, engine: :ruby)).to eq([])
+    end
+  end
+
   {
     "{ unclosed" => [0, 1, "unbalanced procedure braces"],
     "(unterminated" => [0, 1, "unterminated string literal"],
     "<hex" => [1, 2, "invalid hex digit \"h\" in a hex string"],
-    "[1 2" => [0, 1, "unbalanced array_close"],
     "<< /key 1" => [0, 1, "unbalanced dict_close"],
   }.each do |source, (offset, column, message)|
     it "reports the lexer position for #{source.inspect}" do
@@ -35,13 +47,9 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
     expect(described_class.check(source)).to eq([])
   end
 
-  it "accepts an outer array after pops remove a sum and its inner mark" do
-    expect(described_class.check("[ [ 1 2 add pop pop 3 ]")).to eq([])
-  end
-
   it "retains unknown positions on parse errors" do
-    allow(Eikogram::Ps::Source).to receive(:parse)
-      .with("", engine: :ruby, strict_arrays: true)
+    allow(Eikogram::Ps::Source).to receive(:parse).with("",
+                                                        engine: :ruby)
       .and_raise(Eikogram::Ps::ParseError.new("unknown position"))
 
     expect(described_class.check("").first.to_h).to include(
@@ -60,11 +68,16 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
         Eikogram::Ps::Source::NativeEngine.available?
     end
 
+    valid_marks.each do |source|
+      it "accepts a plain mark in #{source.inspect}" do
+        expect(described_class.check(source, engine: :native)).to eq([])
+      end
+    end
+
     {
       "{ unclosed" => [10, "'}'"],
       "(unterminated" => [13, "')'"],
       "<hex" => [1, "'>'"],
-      "[1 2" => [4, "']'"],
       "<< /key 1" => [9, "'>>'"],
     }.each do |source, (offset, expected)|
       it "reports PARG's failure for #{source.inspect}" do
@@ -117,11 +130,6 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
                                    engine: :native)).to eq([])
     end
 
-    it "accepts an outer array after pops remove a sum and its inner mark" do
-      source = "[ [ 1 2 add pop pop 3 ]"
-      expect(described_class.check(source, engine: :native)).to eq([])
-    end
-
     it "reports malformed ASCII85 groups at the offending byte" do
       diagnostic = described_class.check("<~!z~>", engine: :native).first
       expect(diagnostic.to_h).to include(offset: 3, line: 1, column: 4,
@@ -129,9 +137,9 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
     end
 
     it "reports syntax errors after an ASCII85 literal" do
-      source = "(é) <~z~> pop\r\n[1"
+      source = "(é) <~z~> pop\r\n{1"
       diagnostic = described_class.check(source, engine: :native).first
-      expect(diagnostic.to_h).to include(offset: source.b.index("["),
+      expect(diagnostic.to_h).to include(offset: source.b.index("{"),
                                          line: 2, column: 1)
     end
 

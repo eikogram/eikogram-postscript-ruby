@@ -16,9 +16,8 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0, strict_arrays: false)
+        def initialize(tokens, in_body: false, depth: 0)
           @tokens = tokens
-          @strict_arrays = strict_arrays
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
           @last_document_token = tokens.last unless in_body
@@ -31,8 +30,8 @@ module Eikogram
           @recursion_depth = depth
         end
 
-        def self.build(tokens, strict_arrays: false)
-          new(tokens, strict_arrays: strict_arrays).build
+        def self.build(tokens)
+          new(tokens).build
         end
 
         def build
@@ -145,8 +144,12 @@ module Eikogram
         # so the renderer can visit it standalone.
         def consume_procedure(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_braces(start_index + 1)
-          body_nodes = sub_build(body_tokens)
+          end_index = @composite_ends[start_index]
+          unless end_index
+            raise SyntaxError.new("unbalanced procedure braces",
+                                  source_position: tokens[start_index].position)
+          end
+          body_nodes = sub_build(tokens[(start_index + 1)...end_index])
           procedure = Model::Literals::Procedure.new(body_nodes)
           @stack.push(procedure)
           append_statement(procedure, collected)
@@ -159,12 +162,8 @@ module Eikogram
         # as well as literals, or the program loses information.
         def consume_array(after:, collected:)
           start_index = find_index(after)
-          end_index = composite_ends[start_index]
-          if @strict_arrays && end_index.nil?
-            raise SyntaxError.new("unbalanced array_close",
-                                  source_position: tokens[start_index].position)
-          end
-          return consume_operator(tokens[start_index], collected) unless end_index.is_a?(Integer)
+          end_index = @composite_ends[start_index]
+          return consume_operator(tokens[start_index], collected) unless end_index
 
           elements = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
           array = Model::Literals::ArrayLiteral.new(elements)
@@ -173,164 +172,44 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        # Pair brackets within each procedure or dictionary. Unpaired brackets
-        # are executable names and may operate on a caller's operand stack.
-        ArrayScope = Struct.new(:opening, :closer, :pending, :closes_mark) do
-          def initialize(opening = nil, closer = nil)
-            super(opening, closer, [], false)
-          end
+        def find_index(line_col)
+          index_composites unless @positions
+          @positions.fetch(line_col, tokens.length)
         end
 
-        # Count literals and computed operands above [ and each explicit mark.
-        # Only apply known stack effects that stay above the current mark.
-        class PendingArray
-          attr_reader :index
-
-          def initialize(index)
-            @index = index
-            @depths = [0]
-          end
-
-          def push_operand
-            @depths[-1] += 1 if @depths.last
-          end
-
-          # Yield only when a consumer reaches [ itself.
-          def consume_mark
-            if @depths.size > 1
-              @depths.pop
-            else
-              @depths[0] = nil
-              yield
-            end
-          end
-
-          def track_operator(keyword, &)
-            case keyword
-            when "mark" then @depths << 0
-            when "cleartomark", "pdfmark" then consume_mark(&)
-            when "pop" then pop_operand(&)
-            else @depths[-1] = depth_after(Model::Operators[keyword])
-            end
-          end
-
-          private
-
-          def depth_after(operator)
-            depth = @depths.last
-            return unless depth && known_arity?(operator)
-            return if operator.consumes > depth
-
-            depth - operator.consumes + operator.produces
-          end
-
-          def known_arity?(operator)
-            return false unless operator&.consumes && operator.produces
-
-            # Registration defaults to 0/0 even for operators with results
-            # whose arity is unspecified, such as currentpoint.
-            operator.consumes.positive? || operator.produces.positive?
-          end
-
-          def pop_operand(&)
-            return unless @depths.last
-
-            if @depths.last.zero?
-              consume_mark(&)
-            else
-              @depths[-1] -= 1
-            end
-          end
-        end
-
-        def composite_ends
-          @composite_ends ||= index_composites
-        end
-
+        # Pair delimiters as written. The model records source structure
+        # without guessing which mark an operator consumes at runtime.
+        # Each { or << starts a stack of [ openers above its own index.
         def index_composites
-          ends = {}
-          scopes = [ArrayScope.new]
+          @positions = {}
+          @composite_ends = {}
+          scopes = [[]]
           tokens.each_with_index do |token, index|
+            @positions[token_position(token)] = index
             case token.type
-            when :proc_open then scopes << ArrayScope.new(index, :proc_close)
-            when :dict_open then scopes << ArrayScope.new(index, :dict_close)
-            when :proc_close, :dict_close
-              close_scope(token.type, index, scopes, ends)
-            when :dsc then next
-            else track_array_token(token, scopes.last, ends, index)
+            when :proc_open, :dict_open then scopes << [index]
+            when :array_open then scopes.last << index
+            when :array_close
+              top = scopes.last.last
+              @composite_ends[scopes.last.pop] = index if top && tokens[top].type == :array_open
+            when :dict_close, :proc_close
+              opening = close_scope(scopes, token.type)
+              @composite_ends[opening] = index if opening
             end
           end
-          ends
         end
 
-        def close_scope(type, index, scopes, ends)
-          scope = scopes.last
-          if type == scope.closer
+        def close_scope(scopes, type)
+          while scopes.size > 1
+            opening = scopes.last.first
+            if type == :dict_close && tokens[opening].type == :proc_open
+              return nil
+            end
+
             scopes.pop
-            ends[scope.opening] = index
-            scopes.last.pending.last&.push_operand
-            track_mark(scopes.last, ends) if scope.closes_mark
-          elsif type == :dict_close
-            # Without a local <<, >> builds a dictionary from a stack mark.
-            # Leave the procedure open and any following ] in its body.
-            close_dictionary_mark(scope.pending, ends)
+            return opening if type == :dict_close || tokens[opening].type == :proc_open
           end
-        end
-
-        def close_dictionary_mark(pending, ends)
-          opening = pending.last
-          return unless opening
-
-          opening.consume_mark { ends[pending.pop.index] = :mark }
-          pending.last&.push_operand
-        end
-
-        def track_array_token(token, scope, ends, index)
-          pending = scope.pending
-          case token.type
-          when :array_open then pending << PendingArray.new(index)
-          when :array_close
-            if pending.empty?
-              scope.closes_mark = true
-            else
-              pair_brackets(pending, ends, index)
-            end
-          when :operator then track_array_operator(token.value, scope, ends)
-          else pending.last&.push_operand
-          end
-        end
-
-        # Match the nearest [ first. Only offer its ] to an unmatched outer
-        # array when the inner [ looks like a consumed mark and the outer
-        # one does not. A later ] always completes the outer array directly.
-        def pair_brackets(pending, ends, index)
-          opening = pending.pop.index
-          outer = pending.last
-          outer&.push_operand
-          if outer && ends[opening] == :mark && ends[outer.index] != :mark
-            ends[outer.index] = index
-          end
-          ends[opening] = index
-        end
-
-        # An executable name can be an alias, so it suffices for grammar
-        # validation. Ordinary calculations inside [ ... ] give no reason
-        # to move the closing bracket to an earlier opening.
-        def track_array_operator(keyword, scope, ends)
-          opening = scope.pending.last
-          return unless opening
-
-          ends[opening.index] ||= :operator
-          opening.track_operator(keyword) { track_mark(scope, ends) }
-          if keyword == "exec" && !ends[opening.index].is_a?(Integer)
-            ends[opening.index] = :mark
-          end
-        end
-
-        # A pending opening can only have a provisional closing bracket.
-        # A mark consumer after it leaves that bracket with the inner array.
-        def track_mark(scope, ends)
-          ends[scope.pending.last.index] = :mark if scope.pending.any?
+          nil
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded
@@ -338,7 +217,7 @@ module Eikogram
         # stack) so visitors and level checks see its entries.
         def consume_dict(after:, collected:)
           start_index = find_index(after)
-          end_index = composite_ends[start_index]
+          end_index = @composite_ends[start_index]
           unless end_index
             raise SyntaxError.new("unbalanced dict_close",
                                   source_position: tokens[start_index].position)
@@ -371,8 +250,7 @@ module Eikogram
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1,
-                                               strict_arrays: @strict_arrays).build
+                                               depth: recursion_depth + 1).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
@@ -383,31 +261,6 @@ module Eikogram
           end
           markers.each { |marker| append_statement(marker, collected) }
           values
-        end
-
-        def find_index(line_col)
-          line, col = line_col
-          tokens.each_with_index do |tok, idx|
-            return idx if tok.line == line && tok.column == col
-          end
-          tokens.length
-        end
-
-        def match_braces(start_index)
-          depth = 1
-          i = start_index
-          while i < tokens.length
-            tok = tokens[i]
-            if tok.type == :proc_open
-              depth += 1
-            elsif tok.type == :proc_close
-              depth -= 1
-              return [tokens[start_index...i], i] if depth.zero?
-            end
-            i += 1
-          end
-          raise SyntaxError.new("unbalanced procedure braces",
-                                source_position: token_position(tokens[start_index - 1]))
         end
 
         def consume_operator(token, collected)
