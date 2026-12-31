@@ -11,6 +11,9 @@ All notable changes to the eikogram-ps gem will be documented in this file.
 
 ### Changed
 
+* Repository and guide references point at the renamed `eikogram-ps`
+  repositories, and the vendored grammar is synced to `eikogram-ps-parg`
+  (postscript.json regenerated; comments end at CR or LF as in the Ruby lexer).
 * `Serializer` now writes a top-level unknown operator as its keyword instead
   of the comment `% unhandled operator: <name>`, so parse→serialize no longer
   drops unmodeled operators and round-trips are stable (output change).

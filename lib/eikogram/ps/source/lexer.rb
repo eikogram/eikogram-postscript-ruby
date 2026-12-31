@@ -162,7 +162,7 @@ module Eikogram
         # Deviation, deliberate: this set includes VT (0x0B), which the
         # Guide's whitespace list does not (guide: docs/syntax/tokens.adoc,
         # "Whitespace" — only NUL HT LF FF CR SPACE). It matches the PARG
-        # grammar's ws rule (postscript-parg postscript.parg, "VT is
+        # grammar's ws rule (eikogram-ps-parg postscript.parg, "VT is
         # included to match the lexer"), and NativeLexer must produce
         # exactly Lexer's tokens; changing one side alone breaks that
         # agreement. Needs the same grammar change first (issue #26).
