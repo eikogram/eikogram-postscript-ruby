@@ -35,9 +35,31 @@ module Eikogram
       # Grammar validation requests diagnostics for incomplete array literals.
       # Program parsing also admits brackets executed as plain marks.
       def parse(source, engine: :ruby, strict_arrays: false)
-        tokens = tokenize(source, engine: engine)
+        tokens = tokenize(mask_preamble(source.to_s), engine: engine)
         AstBuilder.build(tokens, strict_arrays: strict_arrays)
       end
+
+      # Only consume printer controls and complete PJL lines. A %!PS comment
+      # after executable PostScript does not start a new document.
+      PREAMBLE = /\A(?:
+        [\x00\x04\s] |
+        \xEF\xBB\xBF |
+        \e%-12345X |
+        @PJL\b[^\r\n]*[\r\n]
+      )+(?=%!PS)/xn
+
+      # Preserve byte columns and line numbers for both lexers.
+      def mask_preamble(source)
+        return source if source.start_with?("%")
+
+        bytes = source.b
+        prefix = bytes[PREAMBLE]
+        return source unless prefix
+
+        bytes[0, prefix.bytesize] = prefix.tr("^\r\n", " ")
+        bytes.force_encoding(source.encoding)
+      end
+      private_class_method :mask_preamble
 
       # PS source -> array of Model::Token.
       def tokenize(source, engine: :ruby)
