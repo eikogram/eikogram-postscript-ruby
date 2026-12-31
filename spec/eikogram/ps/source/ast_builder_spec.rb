@@ -7,6 +7,27 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     Eikogram::Ps::Source.parse(src)
   end
 
+  arrays_with_marks = [
+    "[ mark 1 2 ]",
+    "[ mark 1 2 ] pop pop",
+    "[ 1 mark exch pop ]",
+    "[ mark /x pop pop ]",
+    "[ mark dup pop pop 1 ]",
+    "[ 1 mark 2 3 counttomark array astore exch pop ]",
+    "[ mark 1 2 counttomark {pop} repeat pop 3 ]",
+    "[ mark 1 { cleartomark } exec 2 ]",
+  ]
+  plain_marks = [
+    "[ 1 2 3 counttomark array astore",
+    "[ 1 2 counttomark {pop} repeat pop",
+    "[",
+    "[ pop",
+    "[ /a 1 >>",
+    "[ /Title (x) /DOCINFO /pdfmark load exec",
+    "[ /X 1 /DOCINFO {pdfmark} exec",
+    "/pm {pdfmark} def [ /Title (x) /DOCINFO pm",
+  ]
+
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       before do
@@ -32,6 +53,24 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         expect(program.body.values_at(0, 3).map(&:keyword)).to eq(["[", "cleartomark"])
       end
 
+      arrays_with_marks.each do |source|
+        it "preserves the bracketed array in #{source}" do
+          program = Eikogram::Ps.parse("%!PS\n#{source}\n", engine: engine)
+          array = program.body.first
+          expect(array).to be_a(Eikogram::Ps::Model::Literals::ArrayLiteral)
+          expect(array.elements).to include(have_attributes(keyword: "mark"))
+          expect(program.body.drop(1).map(&:keyword)).to eq(source.partition("]").last.split)
+        end
+      end
+
+      plain_marks.each do |source|
+        it "preserves the plain mark in #{source}" do
+          program = Eikogram::Ps.parse("%!PS\n#{source}\n", engine: engine)
+          expect(program.body.grep(Eikogram::Ps::Model::UnknownOperator).map(&:keyword))
+            .to include("[")
+        end
+      end
+
       it "closes the array after pop removes an explicit mark" do
         program = Eikogram::Ps.parse("[ 1 mark pop 2 ]", engine: engine)
         expect(program.body.fetch(0).elements).to match(
@@ -54,6 +93,15 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         array = program.body.fetch(0)
         expect(array.elements.values_at(0, 5).map(&:keyword)).to eq(%w[mark cleartomark])
         expect(array[6].value).to eq(3)
+      end
+
+      it "keeps nested array boundaries when cleartomark removes an explicit mark" do
+        source = "[ [ mark 1 2 cleartomark 3 ] 4 ]"
+        program = Eikogram::Ps.parse(source, engine: engine)
+        expect(program.body.size).to eq(1)
+        outer = program.body.first
+        expect(outer[0].elements.first.keyword).to eq("mark")
+        expect(outer[1].value).to eq(4)
       end
 
       it "closes the inner mark in either branch and the outer array after ifelse" do

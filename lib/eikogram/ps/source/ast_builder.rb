@@ -159,11 +159,11 @@ module Eikogram
         def consume_array(after:, collected:)
           start_index = find_index(after)
           end_index = array_ends[start_index]
-          return consume_operator(tokens[start_index], collected) if end_index == :mark
-          unless end_index
+          unless end_index || standalone_mark?(start_index)
             raise SyntaxError.new("unbalanced array_close",
                                   source_position: tokens[start_index].position)
           end
+          return consume_operator(tokens[start_index], collected) unless end_index.is_a?(Integer)
 
           elements = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
           array = Model::Literals::ArrayLiteral.new(elements)
@@ -172,11 +172,17 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        # An unmatched ] in a procedure can close a caller's mark at runtime.
-        # Two such branches followed by ifelse consume the same mark once.
-        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches, :poppable_marks) do
+        # Preserve the diagnostic for an unfinished sequence of literal
+        # operands. A lone [ is itself an executable statement.
+        def standalone_mark?(opening)
+          opening == tokens.length - 1 && stack.empty?
+        end
+
+        # Pair source brackets within each procedure or dictionary. An
+        # explicit mark inside a bracketed array is an ordinary element.
+        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches) do
           def initialize
-            super([], false, 0, 0)
+            super([], false, 0)
           end
         end
 
@@ -191,7 +197,11 @@ module Eikogram
             case token.type
             when :proc_open, :dict_open then scopes << ArrayScope.new
             when :proc_close, :dict_close
-              close_scope(scopes, ends) if scopes.size > 1
+              if scopes.size > 1
+                close_scope(scopes, ends)
+              elsif token.type == :dict_close
+                track_mark(">>", scopes.last, ends)
+              end
             when :dsc then next
             else track_array_token(token, scopes.last, ends, index)
             end
@@ -202,10 +212,9 @@ module Eikogram
         def close_scope(scopes, ends)
           child = scopes.pop
           parent = scopes.last
-          parent.poppable_marks = 0
           if child.closes_mark
             parent.closing_branches += 1
-            ends[parent.pending.last] = :mark if parent.pending.any?
+            ends[parent.pending.last] ||= :mark if parent.pending.any?
           else
             parent.closing_branches = 0
           end
@@ -219,33 +228,31 @@ module Eikogram
             if pending.empty?
               scope.closes_mark = true
             else
-              ends[pending.pop] = index
+              pair_brackets(pending, ends, index)
             end
-          when :operator then track_mark(token.value, scope, ends, index)
+          when :operator then track_mark(token.value, scope, ends)
           end
-          scope.poppable_marks = 0 unless token.type == :operator
           scope.closing_branches = 0
         end
 
-        # Count the consecutive marks still on top. Each pop exposes the
-        # previous one, while another operand breaks the run.
-        def track_mark(keyword, scope, ends, index)
-          pending = scope.pending
-          case keyword
-          when "mark"
-            pending << index
-            scope.poppable_marks += 1
-          when "pop"
-            return if scope.poppable_marks.zero?
+        # Prefer balanced source brackets. When the inner mark may already
+        # have been consumed, retain this ] as a fallback for the surrounding
+        # array. Its own ] takes precedence if one follows.
+        def pair_brackets(pending, ends, index)
+          opening = pending.pop
+          ends[pending.last] = index if pending.any? && ends[opening] == :consumed
+          ends[opening] = index
+        end
 
-            pending.pop
-            scope.poppable_marks -= 1
-          else
-            scope.poppable_marks = 0
-            case keyword
-            when "ifelse" then pending.pop if scope.closing_branches >= 2
-            when "cleartomark", "pdfmark" then ends[pending.pop] = :mark if pending.any?
-            end
+        # Any executable name can use a mark, including a user-defined alias.
+        def track_mark(keyword, scope, ends)
+          opening = scope.pending.last
+          return unless opening
+
+          ends[opening] ||= :mark
+          if %w[cleartomark pdfmark >>].include?(keyword) ||
+              (keyword == "ifelse" && scope.closing_branches >= 2)
+            ends[opening] = :consumed
           end
         end
 
