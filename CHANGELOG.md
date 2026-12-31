@@ -2,7 +2,7 @@
 
 All notable changes to the eikogram-ps gem will be documented in this file.
 
-## [Unreleased]
+## [0.2.9] — 2026-12-31
 
 ### Changed
 
