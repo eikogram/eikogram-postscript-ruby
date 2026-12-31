@@ -276,6 +276,8 @@ module Eikogram
       # in a composite, so round-trips lose nothing.
       def emit_inline(statement, buffer)
         case statement
+        when Model::Program::InlineData
+          buffer.force_encoding(Encoding::BINARY) << statement.bytes
         when Model::Program::DSCMarker
           buffer << "\n"
           emit_body_marker(statement, buffer)
@@ -305,9 +307,14 @@ module Eikogram
         when Model::Literals::ArrayLiteral, Model::Literals::Dictionary
           dictionary = statement.is_a?(Model::Literals::Dictionary)
           buffer << (dictionary ? "<< " : "[ ")
-          statement.elements.each do |element|
+          statement.elements.each_with_index do |element, index|
             emit_inline(element, buffer)
-            buffer << " "
+            following = statement.elements[index + 1]
+            if program.delimited_reader?(element) || following.is_a?(Model::Program::InlineData)
+              buffer << reader_separator(following)
+            else
+              buffer << " "
+            end
           end
           buffer << (dictionary ? ">>" : "]")
         when Model::Literals::Procedure

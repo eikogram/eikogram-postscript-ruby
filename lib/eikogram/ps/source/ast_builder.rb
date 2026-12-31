@@ -16,7 +16,7 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0)
+        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil)
           @tokens = tokens
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
@@ -25,6 +25,7 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
+          @reader_boundaries = in_body ? reader_boundaries : @delimited_readers
           @dict_stack = [{}] # global dictionary
           @header = Model::Program::Header.new
           @recursion_depth = depth
@@ -65,11 +66,11 @@ module Eikogram
         # When the reader was immediately followed by a delimiter or EOF,
         # adding whitespace would make the lexer consume the next statement.
         def record_reader_boundary(index)
-          return unless recursion_depth.zero?
+          return unless @reader_boundaries
           return if tokens[index]&.type == :inline_data
           return unless InlineImage.new(tokens, end_index: index).extent
 
-          @delimited_readers[@body.last] = true
+          @reader_boundaries[@body.last] = true
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
@@ -165,7 +166,8 @@ module Eikogram
           end_index = @composite_ends[start_index]
           return consume_operator(tokens[start_index], collected) unless end_index
 
-          elements = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
+          elements = sub_build(tokens[(start_index + 1)...end_index],
+                               collected: collected, reader_boundaries: @reader_boundaries)
           array = Model::Literals::ArrayLiteral.new(elements)
           @stack.push(array)
           append_statement(array, collected)
@@ -239,18 +241,18 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        def sub_build(sub_tokens, collected: nil)
-          # Build a temporary AstBuilder over a sub-token-stream and
-          # harvest its body. The temp builder shares no state with the
-          # outer one. Count all composites, including empty ones, before
-          # descending.
+        def sub_build(sub_tokens, collected: nil, reader_boundaries: nil)
+          # Only arrays inherit the enclosing reader boundaries, matching
+          # the lexer's handling of procedures and dictionaries.
+          # Count all composites, including empty ones, before descending.
           if recursion_depth >= MAX_PROC_DEPTH
             raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
           end
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1).build
+                                               depth: recursion_depth + 1,
+                                               reader_boundaries: reader_boundaries).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
