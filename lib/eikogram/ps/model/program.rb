@@ -161,13 +161,13 @@ module Eikogram
           yield literal_name(node.name), category
         end
 
-        def composite_operands(node, nodes, index, &block)
+        def composite_operands(node, nodes, index, &)
           return unless adjacent?(nodes, index, node.cid_fonts)
 
           children = descendant_names(node.cid_fonts)
           return unless children
 
-          composite_names(node, nodes, index - 1, &block)
+          composite_names(node, nodes, index - 1, &)
           children.each { |name| yield name, "CIDFont" }
         end
 

@@ -13,7 +13,7 @@ RSpec.describe Eikogram::Ps::Source::NativeLexer do
 
   let(:lexer) { Eikogram::Ps::Source::Lexer }
 
-  def outcome(source, &tokenize)
+  def outcome(source, &)
     yield(source).map do |t|
       [t.type, t.value, t.value.encoding, t.line, t.column, t.literal]
     end

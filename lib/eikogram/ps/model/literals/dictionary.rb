@@ -17,7 +17,7 @@ module Eikogram
 
           def [](key) = @entries[key]
           def key?(key) = @entries.key?(key)
-          def each(&block) = @entries.each(&block)
+          def each(&) = @entries.each(&)
 
           def accept(visitor, ctx)
             visitor.visit_dictionary(self, ctx)

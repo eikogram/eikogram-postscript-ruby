@@ -16,8 +16,8 @@ module Eikogram
             freeze
           end
 
-          def each(&block)
-            @elements.each(&block)
+          def each(&)
+            @elements.each(&)
           end
 
           def length = @elements.length
