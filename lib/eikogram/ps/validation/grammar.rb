@@ -34,6 +34,14 @@ module Eikogram
             offset = input.offset(failure[:offset]) if failure[:offset]
             return check(source, engine: :ruby) if ruby_fallback?(bytes, offset)
 
+            # PARG requires a ] for every [. The strict AST check can also
+            # recognize a mark consumed by an operator. Keep PARG's location
+            # and expectations when the array really is incomplete.
+            if failure[:expected].include?("']'") &&
+                check(source, engine: :ruby).empty?
+              return []
+            end
+
             [native_diagnostic(failure, bytes, offset)]
           end
 

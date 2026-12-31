@@ -181,8 +181,8 @@ module Eikogram
           end
         end
 
-        # Count literal operands above [ and each explicit mark. Arbitrary
-        # executable names leave the operand count unknown.
+        # Count literals and computed operands above [ and each explicit mark.
+        # Only apply known stack effects that stay above the current mark.
         class PendingArray
           attr_reader :index
 
@@ -210,11 +210,27 @@ module Eikogram
             when "mark" then @depths << 0
             when "cleartomark", "pdfmark" then consume_mark(&)
             when "pop" then pop_operand(&)
-            else @depths[-1] = nil
+            else @depths[-1] = depth_after(Model::Operators[keyword])
             end
           end
 
           private
+
+          def depth_after(operator)
+            depth = @depths.last
+            return unless depth && known_arity?(operator)
+            return if operator.consumes > depth
+
+            depth - operator.consumes + operator.produces
+          end
+
+          def known_arity?(operator)
+            return false unless operator&.consumes && operator.produces
+
+            # Registration defaults to 0/0 even for operators with results
+            # whose arity is unspecified, such as currentpoint.
+            operator.consumes.positive? || operator.produces.positive?
+          end
 
           def pop_operand(&)
             return unless @depths.last

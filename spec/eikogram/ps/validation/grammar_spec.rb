@@ -35,6 +35,10 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
     expect(described_class.check(source)).to eq([])
   end
 
+  it "accepts an outer array after pops remove a sum and its inner mark" do
+    expect(described_class.check("[ [ 1 2 add pop pop 3 ]")).to eq([])
+  end
+
   it "retains unknown positions on parse errors" do
     allow(Eikogram::Ps::Source).to receive(:parse)
       .with("", engine: :ruby, strict_arrays: true)
@@ -111,6 +115,11 @@ RSpec.describe Eikogram::Ps::Validation::Grammar do
     it "returns no diagnostics for valid source" do
       expect(described_class.check("{ (é) } [1] << /a 2 >> <ab>",
                                    engine: :native)).to eq([])
+    end
+
+    it "accepts an outer array after pops remove a sum and its inner mark" do
+      source = "[ [ 1 2 add pop pop 3 ]"
+      expect(described_class.check(source, engine: :native)).to eq([])
     end
 
     it "reports malformed ASCII85 groups at the offending byte" do

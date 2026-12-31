@@ -37,6 +37,9 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
   arrays_with_inner_marks = [
     "[ [ 1 pop pop 2 ]",
     "[ [ [1] pop pop 2 ]",
+    "[ [ 1 2 add pop pop 3 ]",
+    "[ [ 2 dup mul neg pop pop 3 ]",
+    "[ [ mark 1 2 sub pop pop pop 3 ]",
     "[ [ mark 1 pop pop /x 1 >> 2 ]",
     "[ [ 1 { ] } exec ]",
     "[ [ 1 true { ] } if ]",
@@ -206,6 +209,22 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         expect(body.last.elements).to match(
           [have_attributes(value: 1), have_attributes(keyword: "pop"), have_attributes(value: 2)],
         )
+      end
+
+      it "keeps the inner array when only the computed value is popped" do
+        body = Eikogram::Ps.parse("[ [ 1 2 add pop 3 ]", engine: engine).body
+        expect(body.first).to have_attributes(keyword: "[")
+        expect(body.last.elements).to match(
+          [have_attributes(value: 1), have_attributes(value: 2), have_attributes(keyword: "add"),
+           have_attributes(keyword: "pop"), have_attributes(value: 3)],
+        )
+      end
+
+      it "does not infer a popped mark from an operator without declared arity" do
+        source = "0 0 moveto [ [ currentpoint pop ]"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body[-2]).to have_attributes(keyword: "[")
+        expect(body.last.elements.map(&:keyword)).to eq(%w[currentpoint pop])
       end
 
       it "keeps nested array boundaries when cleartomark removes an explicit mark" do
