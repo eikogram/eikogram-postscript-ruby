@@ -70,6 +70,56 @@ RSpec.describe Eikogram::Ps::Source::InlineImage do
         expect(ps.parse(output, engine: engine).body[-2].bytes).to eq("()")
       end
 
+      it "reads a delimiter byte after a plain mark and resumes parsing" do
+        source = "[ 1 2 cleartomark\n" \
+                 "currentfile 1 string readstring\n)\npop pop"
+        tokens = ps.tokenize(source, engine: engine)
+        expect(tokens[-3]).to have_attributes(type: :inline_data,
+                                              value: ")", position: [3, 1])
+        program = ps.parse(source, engine: engine)
+        expect(program.body.first.keyword).to eq("[")
+        expect(program.body[-3].bytes).to eq(")")
+        expect(program.body.last(2).map(&:keyword)).to eq(%w[pop pop])
+        reparsed = ps.parse(ps.serialize(program), engine: engine)
+        expect(reparsed.body.grep(ps::Model::Program::InlineData).map(&:bytes))
+          .to eq([")"])
+      end
+
+      it "keeps an image byte after pdfmark out of the bracket pairs" do
+        source = "[ /Title (D) /DOCINFO pdfmark\n" \
+                 "1 1 8 [1 0 0 -1 0 1] currentfile image\n]showpage"
+        body = ps.parse(source, engine: engine).body
+        expect(body.first.keyword).to eq("[")
+        expect(body[-2].bytes).to eq("]")
+        expect(body.last.keyword).to eq("showpage")
+      end
+
+      it "does not start a read after a mark-based dictionary in a procedure" do
+        source = "{ [ /x 1 >> currentfile 1 string readstring pop }"
+        procedure = ps.parse(source, engine: engine).body.first
+        expect(procedure.body.last(2).map(&:keyword)).to eq(%w[readstring pop])
+      end
+
+      it "round-trips a payload inside paired brackets" do
+        source = "[ currentfile 1 string readstring\n]\npop pop ]"
+        program = ps.parse(source, engine: engine)
+        reparsed = ps.parse(ps.serialize(program), engine: engine)
+        [program, reparsed].each do |result|
+          elements = result.body.first.elements
+          expect(elements[-3].bytes).to eq("]")
+          expect(elements.last(2).map(&:keyword)).to eq(%w[pop pop])
+        end
+      end
+
+      it "keeps a literal adjacent to a reader inside paired brackets" do
+        source = "[ currentfile 2 string readstring(ab) pop ]"
+        program = ps.parse(source, engine: engine)
+        reparsed = ps.parse(ps.serialize(program), engine: engine)
+        literal = reparsed.body.first.elements[-2]
+        expect(literal).to be_a(ps::Model::Literals::StringLiteral)
+        expect(literal.value).to eq("ab")
+      end
+
       it "keeps normal line breaks for an image with a literal source" do
         source = "currentfile pop 1 1 8 [1 0 0 -1 0 1] (x) image(a)pop"
         output = ps.serialize(ps.parse(source, engine: engine))

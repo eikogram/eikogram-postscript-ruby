@@ -19,7 +19,7 @@ module Eikogram
         def initialize(source, &on_data)
           @source = source.to_s
           @on_data = on_data
-          @composite_depth = 0
+          @reader_scopes = []
           @position = 0
           @line = 1
           @column = 1
@@ -426,7 +426,7 @@ module Eikogram
             end
           @tokens << Model::Token.new(type, bytes, line: line, column: col)
           @saw_currentfile = true if bytes == "currentfile"
-          return unless @composite_depth.zero? && DATA_READERS.include?(bytes)
+          return unless @reader_scopes.empty? && DATA_READERS.include?(bytes)
 
           scan_inline_data if @saw_currentfile || bytes == "StartData"
         end
@@ -492,11 +492,13 @@ module Eikogram
         NUMBER_RE = /\A[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\z/
 
         def emit(type, value)
+          # A [ may be a plain mark. Only pair brackets in the AST, after
+          # reading payload bytes that may themselves look like delimiters.
           case type
-          when :proc_open, :array_open, :dict_open
-            @composite_depth += 1
-          when :proc_close, :array_close, :dict_close
-            @composite_depth -= 1 if @composite_depth.positive?
+          when :proc_open then @reader_scopes << :proc_close
+          when :dict_open then @reader_scopes << :dict_close
+          when :proc_close, :dict_close
+            @reader_scopes.pop if @reader_scopes.last == type
           end
           @tokens << Model::Token.new(type, value, line: @line, column: @column)
           value.bytesize.times { advance }

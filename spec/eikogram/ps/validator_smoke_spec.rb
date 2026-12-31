@@ -9,12 +9,22 @@ RSpec.describe Eikogram::Ps::Validator do
   kinds = %w[accept reject]
   engines = %i[ruby native]
 
+  # Raw PARG requires a closing ], but the gem accepts a lone [ as a mark.
+  plain_mark_input = "[1 2"
+
   # Capture cases check tokenizer output, not validator acceptance.
-  corpus.select do |test|
-    test.fetch("entry") == "main" && kinds.include?(test.fetch("kind"))
-  end.each do |test|
-    context "with PARG #{test.fetch('kind')} #{test.fetch('input').inspect}" do
-      let(:source) { test.fetch("input") }
+  cases = corpus.filter_map do |test|
+    kind = test.fetch("kind")
+    next unless test.fetch("entry") == "main" && kinds.include?(kind)
+
+    input = test.fetch("input")
+    kind = "accept" if input == plain_mark_input
+    [kind, input]
+  end
+
+  cases.each do |kind, input|
+    context "with PARG #{kind} #{input.inspect}" do
+      let(:source) { input }
 
       engines.each do |engine|
         it "validates with #{engine}" do
@@ -28,7 +38,7 @@ RSpec.describe Eikogram::Ps::Validator do
             diagnostic.kind == "grammar"
           end
 
-          expect(grammar.size).to eq(test.fetch("kind") == "accept" ? 0 : 1)
+          expect(grammar.size).to eq(kind == "accept" ? 0 : 1)
           unless grammar.empty?
             expect_grammar_finding(grammar.first, source, engine)
           end
@@ -42,7 +52,7 @@ RSpec.describe Eikogram::Ps::Validator do
         ruby = Eikogram::Ps.validate(source, engine: :ruby)
         native = Eikogram::Ps.validate(source, engine: :native)
 
-        if test.fetch("kind") == "accept"
+        if kind == "accept"
           expect(native.to_h).to eq(ruby.to_h)
         else
           expect(native.valid).to eq(ruby.valid)

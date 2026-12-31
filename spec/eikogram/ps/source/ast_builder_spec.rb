@@ -7,7 +7,120 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     Eikogram::Ps::Source.parse(src)
   end
 
+  def round_trip_body(source, engine)
+    program = Eikogram::Ps.parse(source, engine: engine)
+    reparsed = Eikogram::Ps.parse(Eikogram::Ps.serialize(program), engine: engine)
+    # Canonical serialization completes fragments with a final showpage.
+    showpage = Eikogram::Ps::Model::Operators::Device::Showpage
+    expected = program.body
+    expected += [showpage.new] unless expected.last.is_a?(showpage)
+    expect(Marshal.dump(reparsed.body)).to eq(Marshal.dump(expected))
+    program.body
+  end
+
+  nearest_brackets = ["[ [1]", "[ [ 1 pop pop 2 ]", "[ [ 1 { ] } exec ]"]
+
   %i[ruby native].each do |engine|
+    context "with the #{engine} lexer" do
+      before do
+        skip "parsanol native engine unavailable" if engine == :native &&
+          !Eikogram::Ps::Source::NativeEngine.available?
+      end
+
+      it "round-trips the mark and pdfmark arguments in source order" do
+        source = "%!PS\n[ /Title (Doc) /DOCINFO pdfmark\nshowpage\n"
+        body = round_trip_body(source, engine)
+        expect(body.grep(Eikogram::Ps::Model::UnknownOperator).map(&:keyword))
+          .to eq(["[", "pdfmark"])
+        expect(body[1..3]).to match(
+          [have_attributes(value: "Title", literal: true), have_attributes(value: "Doc"),
+           have_attributes(value: "DOCINFO", literal: true)],
+        )
+        expect(body.last.keyword).to eq("showpage")
+      end
+
+      it "round-trips a mark followed by cleartomark" do
+        body = round_trip_body("[ 1 2 cleartomark", engine)
+        expect(body.values_at(0, 3).map(&:keyword)).to eq(["[", "cleartomark"])
+        expect(body[1..2].map(&:value)).to eq([1, 2])
+      end
+
+      it "round-trips closing operators inside both branches" do
+        body = round_trip_body("[ 1 true { 2 ] } { ] } ifelse pop", engine)
+        expect(body.values_at(0, 2, 5, 6).map(&:keyword)).to eq(["[", "true", "ifelse", "pop"])
+        expect(body[1].value).to eq(1)
+        expect(body[3].body).to match([have_attributes(value: 2), have_attributes(keyword: "]")])
+        expect(body[4].body.map(&:keyword)).to eq(["]"])
+      end
+
+      it "keeps an array assigned by def separate from an earlier pdfmark" do
+        source = "[ /Title (D) /DOCINFO pdfmark /m [ matrix currentmatrix ] def"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.values_at(0, 4).map(&:keyword)).to eq(["[", "pdfmark"])
+        expect(body[5].value).to eq("m")
+        expect(body[6].elements.map(&:keyword)).to eq(%w[matrix currentmatrix])
+        expect(body.last).to have_attributes(keyword: "def", key: body[5], value: body[6])
+      end
+
+      it "keeps an array argument inside the pdfmark operands" do
+        source = "[ /Rect [ 0 0 10 20 ] /ANN pdfmark"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.values_at(0, 4).map(&:keyword)).to eq(["[", "pdfmark"])
+        expect(body[2].elements.map(&:value)).to eq([0, 0, 10, 20])
+      end
+
+      it "leaves an unmatched opening bracket in a procedure" do
+        body = Eikogram::Ps.parse("/m { /x [ } def", engine: engine).body
+        expect(body[1].body).to match([have_attributes(value: "x"), have_attributes(keyword: "[")])
+        expect(body.last.keyword).to eq("def")
+      end
+
+      it "keeps a procedure's dictionary closer separate from an enclosing dictionary" do
+        source = "<< /p { [ /x 1 >> } /y 2 >>"
+        dictionary = Eikogram::Ps.parse(source, engine: engine).body.fetch(0)
+        expect(dictionary["p"].body.values_at(0, 3).map(&:keyword)).to eq(["[", ">>"])
+        expect(dictionary["y"].value).to eq(2)
+      end
+
+      it "closes a dictionary across a plain mark" do
+        dictionary = Eikogram::Ps.parse("<< /a [ 1 >>", engine: engine).body.first
+        expect(dictionary["a"]).to have_attributes(keyword: "[")
+        expect(dictionary.elements.last.value).to eq(1)
+      end
+
+      it "leaves the array open across an unmatched dictionary closer" do
+        body = Eikogram::Ps.parse("[ /x 1 >> ]", engine: engine).body
+        expect(body.size).to eq(1)
+        expect(body.first.elements.last.keyword).to eq(">>")
+      end
+
+      nearest_brackets.each do |source|
+        it "pairs the nearest brackets in #{source}" do
+          body = Eikogram::Ps.parse(source, engine: engine).body
+          expect(body.size).to eq(2)
+          expect(body.first).to be_a(Eikogram::Ps::Model::UnknownOperator)
+          expect(body.first.keyword).to eq("[")
+          expect(body.last).to be_a(Eikogram::Ps::Model::Literals::ArrayLiteral)
+          expect(body.last.first.value).to eq(1)
+        end
+      end
+
+      it "pairs brackets across cleartomark" do
+        body = Eikogram::Ps.parse("[ 1 cleartomark 2 ]", engine: engine).body
+        expect(body.size).to eq(1)
+        expect(body.first.elements[1].keyword).to eq("cleartomark")
+      end
+
+      it "preserves page boundaries between pdfmark and a computed array" do
+        program = Eikogram::Ps.parse(two_page_source, engine: engine)
+        expect(program.body.grep(Eikogram::Ps::Model::Operator).map(&:keyword))
+          .to eq(["[", "pdfmark", "moveto", "lineto", "stroke", "showpage", "pop", "showpage"])
+        output = Eikogram::Ps.serialize(program)
+        expect(output.lines.map(&:chomp).grep(/^(?:pdfmark|%%Page:|showpage)/))
+          .to eq(["pdfmark", "%%Page: 1 1", "showpage", "%%Page: 2 2", "showpage"])
+      end
+    end
+
     it "rejects a stray closing procedure delimiter with the #{engine} lexer" do
       skip "parsanol native engine unavailable" if engine == :native &&
         !Eikogram::Ps::Source::NativeEngine.available?
@@ -21,7 +134,7 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
 
   {
     "{ { 1 }" => [3, "unbalanced procedure braces"],
-    "[ [1]" => [3, "unbalanced array_close"],
+    "{ << /key 1 }" => [5, "unbalanced dict_close"],
     "<< /key << /nested 1 >>" => [3, "unbalanced dict_close"],
   }.each do |source, (column, message)|
     it "positions #{message} at the opening token" do
@@ -32,6 +145,19 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     end
   end
 
+  let(:two_page_source) do
+    <<~PS
+      %!PS-Adobe-3.0
+      %%Pages: 2
+      %%EndComments
+      [ /Title (D) /DOCINFO pdfmark
+      %%Page: 1 1
+      0 0 moveto 9 9 lineto stroke showpage
+      %%Page: 2 2
+      [ matrix currentmatrix ] pop showpage
+      %%EOF
+    PS
+  end
   let(:composite_source) do
     <<~PS
       1

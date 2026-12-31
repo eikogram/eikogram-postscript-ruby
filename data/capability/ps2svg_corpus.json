@@ -2323,8 +2323,50 @@
       }
     },
     {
-      "error": "Eikogram::Ps::SyntaxError: unbalanced array_close",
-      "path": "spec/fixtures/ps2svg/new_tests/11_level2_level3.ps"
+      "entries": [
+        {
+          "count": 1,
+          "keyword": "[",
+          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "source": "lib/postsvg/visitors/ps_visitor.rb",
+          "status": "dropped"
+        },
+        {
+          "count": 1,
+          "keyword": "def",
+          "reason": "Kept on the visitor's runtime dictionary stack.",
+          "source": "lib/postsvg/visitors/ps_visitor/dictionary.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "moveto",
+          "reason": "Converted to SVG path data.",
+          "source": "lib/postsvg/visitors/ps_visitor/path.rb",
+          "status": "full"
+        },
+        {
+          "count": 1,
+          "keyword": "show",
+          "reason": "Emitted as SVG text in a named font-family; glyph shapes and advances depend on the viewer.",
+          "source": "lib/postsvg/visitors/ps_visitor/font.rb",
+          "status": "approximate"
+        },
+        {
+          "count": 1,
+          "keyword": "showpage",
+          "reason": "SVG output is single-page; content after the first showpage joins the same canvas.",
+          "source": "lib/postsvg/visitors/ps_visitor/device.rb",
+          "status": "approximate"
+        }
+      ],
+      "path": "spec/fixtures/ps2svg/new_tests/11_level2_level3.ps",
+      "totals": {
+        "approximate": 2,
+        "dropped": 1,
+        "full": 2,
+        "unknown": 0
+      }
     },
     {
       "entries": [
@@ -2659,9 +2701,9 @@
   ],
   "target": "svg",
   "totals": {
-    "approximate": 224,
-    "dropped": 95,
-    "full": 1130,
+    "approximate": 226,
+    "dropped": 96,
+    "full": 1132,
     "unknown": 0
   }
 }

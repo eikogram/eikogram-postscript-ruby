@@ -34,6 +34,9 @@ module Eikogram
             offset = input.offset(failure[:offset]) if failure[:offset]
             return check(source, engine: :ruby) if ruby_fallback?(bytes, offset)
 
+            # PARG requires pairs for delimiters the lexer accepts as operators.
+            return [] if check(source, engine: :ruby).empty?
+
             [native_diagnostic(failure, bytes, offset)]
           end
 

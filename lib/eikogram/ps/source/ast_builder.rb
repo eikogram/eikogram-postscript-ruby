@@ -16,7 +16,7 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0)
+        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil)
           @tokens = tokens
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
@@ -25,6 +25,7 @@ module Eikogram
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
+          @reader_boundaries = in_body ? reader_boundaries : @delimited_readers
           @dict_stack = [{}] # global dictionary
           @header = Model::Program::Header.new
           @recursion_depth = depth
@@ -65,11 +66,11 @@ module Eikogram
         # When the reader was immediately followed by a delimiter or EOF,
         # adding whitespace would make the lexer consume the next statement.
         def record_reader_boundary(index)
-          return unless recursion_depth.zero?
+          return unless @reader_boundaries
           return if tokens[index]&.type == :inline_data
           return unless InlineImage.new(tokens, end_index: index).extent
 
-          @delimited_readers[@body.last] = true
+          @reader_boundaries[@body.last] = true
         end
 
         # rubocop:disable-next Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity
@@ -144,8 +145,12 @@ module Eikogram
         # so the renderer can visit it standalone.
         def consume_procedure(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_braces(start_index + 1)
-          body_nodes = sub_build(body_tokens)
+          end_index = @composite_ends[start_index]
+          unless end_index
+            raise SyntaxError.new("unbalanced procedure braces",
+                                  source_position: tokens[start_index].position)
+          end
+          body_nodes = sub_build(tokens[(start_index + 1)...end_index])
           procedure = Model::Literals::Procedure.new(body_nodes)
           @stack.push(procedure)
           append_statement(procedure, collected)
@@ -158,13 +163,55 @@ module Eikogram
         # as well as literals, or the program loses information.
         def consume_array(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_until(start_index + 1, :array_close,
-                                               :array_open)
-          elements = sub_build(body_tokens, collected: collected)
+          end_index = @composite_ends[start_index]
+          return consume_operator(tokens[start_index], collected) unless end_index
+
+          elements = sub_build(tokens[(start_index + 1)...end_index],
+                               collected: collected, reader_boundaries: @reader_boundaries)
           array = Model::Literals::ArrayLiteral.new(elements)
           @stack.push(array)
           append_statement(array, collected)
           end_index - start_index + 1
+        end
+
+        def find_index(line_col)
+          index_composites unless @positions
+          @positions.fetch(line_col, tokens.length)
+        end
+
+        # Pair delimiters as written. The model records source structure
+        # without guessing which mark an operator consumes at runtime.
+        # Each { or << starts a stack of [ openers above its own index.
+        def index_composites
+          @positions = {}
+          @composite_ends = {}
+          scopes = [[]]
+          tokens.each_with_index do |token, index|
+            @positions[token_position(token)] = index
+            case token.type
+            when :proc_open, :dict_open then scopes << [index]
+            when :array_open then scopes.last << index
+            when :array_close
+              top = scopes.last.last
+              @composite_ends[scopes.last.pop] = index if top && tokens[top].type == :array_open
+            when :dict_close, :proc_close
+              opening = close_scope(scopes, token.type)
+              @composite_ends[opening] = index if opening
+            end
+          end
+        end
+
+        def close_scope(scopes, type)
+          while scopes.size > 1
+            opening = scopes.last.first
+            if type == :dict_close && tokens[opening].type == :proc_open
+              return nil
+            end
+
+            scopes.pop
+            return opening if type == :dict_close || tokens[opening].type == :proc_open
+          end
+          nil
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded
@@ -172,11 +219,14 @@ module Eikogram
         # stack) so visitors and level checks see its entries.
         def consume_dict(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_until(start_index + 1, :dict_close,
-                                               :dict_open)
+          end_index = @composite_ends[start_index]
+          unless end_index
+            raise SyntaxError.new("unbalanced dict_close",
+                                  source_position: tokens[start_index].position)
+          end
           entries = {}
           pending_key = nil
-          sub_nodes = sub_build(body_tokens, collected: collected)
+          sub_nodes = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
           sub_nodes.each do |node|
             if pending_key
               entries[pending_key] = node
@@ -191,18 +241,18 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        def sub_build(sub_tokens, collected: nil)
-          # Build a temporary AstBuilder over a sub-token-stream and
-          # harvest its body. The temp builder shares no state with the
-          # outer one. Count all composites, including empty ones, before
-          # descending.
+        def sub_build(sub_tokens, collected: nil, reader_boundaries: nil)
+          # Only arrays inherit the enclosing reader boundaries, matching
+          # the lexer's handling of procedures and dictionaries.
+          # Count all composites, including empty ones, before descending.
           if recursion_depth >= MAX_PROC_DEPTH
             raise RecursionLimitError, "composite depth exceeded #{MAX_PROC_DEPTH}"
           end
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
-                                               depth: recursion_depth + 1).build
+                                               depth: recursion_depth + 1,
+                                               reader_boundaries: reader_boundaries).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
@@ -213,48 +263,6 @@ module Eikogram
           end
           markers.each { |marker| append_statement(marker, collected) }
           values
-        end
-
-        def find_index(line_col)
-          line, col = line_col
-          tokens.each_with_index do |tok, idx|
-            return idx if tok.line == line && tok.column == col
-          end
-          tokens.length
-        end
-
-        def match_braces(start_index)
-          depth = 1
-          i = start_index
-          while i < tokens.length
-            tok = tokens[i]
-            if tok.type == :proc_open
-              depth += 1
-            elsif tok.type == :proc_close
-              depth -= 1
-              return [tokens[start_index...i], i] if depth.zero?
-            end
-            i += 1
-          end
-          raise SyntaxError.new("unbalanced procedure braces",
-                                source_position: token_position(tokens[start_index - 1]))
-        end
-
-        def match_until(start_index, close_type, open_type)
-          depth = 1
-          i = start_index
-          while i < tokens.length
-            tok = tokens[i]
-            if tok.type == open_type
-              depth += 1
-            elsif tok.type == close_type
-              depth -= 1
-              return [tokens[start_index...i], i] if depth.zero?
-            end
-            i += 1
-          end
-          raise SyntaxError.new("unbalanced #{close_type}",
-                                source_position: token_position(tokens[start_index - 1]))
         end
 
         def consume_operator(token, collected)

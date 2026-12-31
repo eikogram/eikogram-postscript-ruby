@@ -44,19 +44,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
   end
 
   describe "unknown-operator counts" do
-    # The `[%` comments out the closing `]`, leaving the array unbalanced.
-    expected_error_files = ["ps2svg/new_tests/11_level2_level3.ps"]
-
-    expected_error_files.each do |path|
-      it "pins the parse error for #{path}" do
-        source = read_fixture(path)
-
-        expect { Eikogram::Ps.parse(source) }.to raise_error(
-          Eikogram::Ps::SyntaxError, "unbalanced array_close"
-        )
-      end
-    end
-
     {
       "eps2svg/img.eps" => {
         "restore" => 1,
@@ -138,6 +125,7 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "=" => 1,
         "mydict" => 1,
       },
+      "ps2svg/new_tests/11_level2_level3.ps" => { "[" => 1 },
       "ps2svg/new_tests/12_full_feature_test.ps" => {},
       "ps2svg/prog.ps" => {
         "h" => 2,
