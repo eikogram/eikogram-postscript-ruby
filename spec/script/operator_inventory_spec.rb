@@ -38,6 +38,12 @@ RSpec.describe OperatorInventory do
       end
     end
 
+    it "retains the 0.2.6 counters, which matched 0.2.5 at every level" do
+      history = YAML.safe_load(committed)
+
+      expect(history.fetch("0.2.6")).to eq(history.fetch("0.2.5"))
+    end
+
     it "records the live registry counts for the current version" do
       current = YAML.safe_load(committed).fetch(Eikogram::Ps::VERSION)
 
