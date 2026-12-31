@@ -2,7 +2,7 @@
 
 Pure-Ruby PostScript (PS) / EPS parser, typed domain model, and
 serializer. The lower layer of the
-https://github.com/eikogram/eikogram-postsvg[postsvg] converter. Independently
+claricle PostScript/EPS converter. Independently
 reusable for any tool that needs to read, write, or transform
 PostScript source.
 
