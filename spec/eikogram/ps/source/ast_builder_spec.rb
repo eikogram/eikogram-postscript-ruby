@@ -32,6 +32,26 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         expect(program.body.values_at(0, 3).map(&:keyword)).to eq(["[", "cleartomark"])
       end
 
+      it "closes the array after pop removes an explicit mark" do
+        program = Eikogram::Ps.parse("[ 1 mark pop 2 ]", engine: engine)
+        expect(program.body.fetch(0).elements).to match(
+          [have_attributes(value: 1), have_attributes(keyword: "mark"),
+           have_attributes(keyword: "pop"), have_attributes(value: 2)],
+        )
+      end
+
+      it "closes the inner mark in either branch and the outer array after ifelse" do
+        source = "[ [ 1 true { 2 ] } { ] } ifelse pop 3 ]"
+        program = Eikogram::Ps.parse(source, engine: engine)
+        expect(program.body.size).to eq(1)
+        elements = program.body.first.elements
+        expect(elements.first.keyword).to eq("[")
+        expect(elements.values_at(3, 4).map { |branch| branch.body.last.keyword })
+          .to eq(["]", "]"])
+        expect(elements.values_at(5, 6).map(&:keyword)).to eq(%w[ifelse pop])
+        expect(elements.last.value).to eq(3)
+      end
+
       it "pairs the surrounding array across a mark and a procedure" do
         program = Eikogram::Ps.parse("[ [ [1] cleartomark { ] } 2 ]", engine: engine)
         array = program.body.fetch(0)

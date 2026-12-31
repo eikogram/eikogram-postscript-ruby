@@ -172,39 +172,61 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        # Each procedure has its own bracket pairs. A stray ] in a procedure
-        # can close a caller's mark at run time, as in "[ { ] } { ] } ifelse".
-        # Keep that mark as an operator unless it also has a local closing ].
+        # An unmatched ] in a procedure can close a caller's mark at runtime.
+        # Two such branches followed by ifelse consume the same mark once.
+        ArrayScope = Struct.new(:pending, :closes_mark, :closing_branches)
+
         def array_ends
           @array_ends ||= index_arrays
         end
 
         def index_arrays
           ends = {}
-          scopes = [[]]
+          scopes = [ArrayScope.new([], false, 0)]
           tokens.each_with_index do |token, index|
             case token.type
-            when :proc_open, :dict_open then scopes << []
-            when :proc_close, :dict_close then scopes.pop if scopes.size > 1
-            when :array_open then scopes.last << index
-            when :array_close then close_array(scopes, ends, index)
-            when :operator then track_mark(token.value, scopes.last, ends, index)
+            when :proc_open, :dict_open then scopes << ArrayScope.new([], false, 0)
+            when :proc_close, :dict_close
+              close_scope(scopes, ends) if scopes.size > 1
+            when :dsc then next
+            else track_array_token(token, scopes.last, ends, index)
             end
           end
           ends
         end
 
-        def close_array(scopes, ends, index)
-          if scopes.last.any?
-            ends[scopes.last.pop] = index
-          elsif scopes.first.any?
-            ends[scopes.first.last] = :mark
+        def close_scope(scopes, ends)
+          child = scopes.pop
+          parent = scopes.last
+          if child.closes_mark
+            parent.closing_branches += 1
+            ends[parent.pending.last] = :mark if parent.pending.any?
+          else
+            parent.closing_branches = 0
           end
         end
 
-        def track_mark(keyword, pending, ends, index)
+        def track_array_token(token, scope, ends, index)
+          pending = scope.pending
+          case token.type
+          when :array_open then pending << index
+          when :array_close
+            if pending.empty?
+              scope.closes_mark = true
+            else
+              ends[pending.pop] = index
+            end
+          when :operator then track_mark(token.value, scope, ends, index)
+          end
+          scope.closing_branches = 0
+        end
+
+        def track_mark(keyword, scope, ends, index)
+          pending = scope.pending
           case keyword
           when "mark" then pending << index
+          when "pop" then pending.pop if pending.last == index - 1
+          when "ifelse" then pending.pop if scope.closing_branches >= 2
           when "cleartomark", "pdfmark" then ends[pending.pop] = :mark if pending.any?
           end
         end
