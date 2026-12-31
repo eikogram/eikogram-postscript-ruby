@@ -41,6 +41,20 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
 
   trailing_comments = %w[EOF Trailer]
 
+  let(:two_page_source) do
+    <<~PS
+      %!PS-Adobe-3.0
+      %%Pages: 2
+      %%EndComments
+      [ /Title (D) /DOCINFO pdfmark
+      %%Page: 1 1
+      0 0 moveto 9 9 lineto stroke showpage
+      %%Page: 2 2
+      [ matrix currentmatrix ] pop showpage
+      %%EOF
+    PS
+  end
+
   %i[ruby native].each do |engine|
     context "with the #{engine} lexer" do
       before do
@@ -64,6 +78,41 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
       it "keeps a mark cleared by cleartomark" do
         program = Eikogram::Ps.parse("[ 1 2 cleartomark", engine: engine)
         expect(program.body.values_at(0, 3).map(&:keyword)).to eq(["[", "cleartomark"])
+      end
+
+      it "keeps the array assigned by def separate from an earlier pdfmark" do
+        source = "[ /Title (D) /DOCINFO pdfmark /m [ matrix currentmatrix ] def showpage"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.grep(Eikogram::Ps::Model::UnknownOperator).map(&:keyword))
+          .to eq(["[", "pdfmark"])
+        expect(body[6].elements.map(&:keyword)).to eq(%w[matrix currentmatrix])
+        expect(body[7]).to have_attributes(keyword: "def", key: body[5], value: body[6])
+        expect(body.last.keyword).to eq("showpage")
+      end
+
+      it "keeps computed arrays on either side of cleartomark intact" do
+        source = "[ [ 1 2 add ] cleartomark [ currentrgbcolor ] pop"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.values_at(0, 2, 4).map(&:keyword)).to eq(["[", "cleartomark", "pop"])
+        expect(body[1].elements.last.keyword).to eq("add")
+        expect(body[3].elements.map(&:keyword)).to eq(["currentrgbcolor"])
+      end
+
+      it "keeps an array that uses pop as a pdfmark argument" do
+        source = "[ /Rect [ 0 0 10 20 dup pop ] /ANN pdfmark"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.first).to have_attributes(keyword: "[")
+        expect(body[2].elements.last(2).map(&:keyword)).to eq(%w[dup pop])
+        expect(body.last.keyword).to eq("pdfmark")
+      end
+
+      it "preserves page boundaries between pdfmark and a computed array" do
+        program = Eikogram::Ps.parse(two_page_source, engine: engine)
+        expect(program.body.grep(Eikogram::Ps::Model::Operator).map(&:keyword))
+          .to eq(["[", "pdfmark", "moveto", "lineto", "stroke", "showpage", "pop", "showpage"])
+        output = Eikogram::Ps.serialize(program)
+        expect(output.lines.map(&:chomp).grep(/^(?:pdfmark|%%Page:|showpage)/))
+          .to eq(["pdfmark", "%%Page: 1 1", "showpage", "%%Page: 2 2", "showpage"])
       end
 
       arrays_with_marks.each do |source|

@@ -220,22 +220,44 @@ module Eikogram
             else
               pair_brackets(pending, ends, index)
             end
-          when :operator then track_mark(scope, ends)
+          when :operator then track_array_operator(token.value, scope, ends)
           end
         end
 
-        # Prefer balanced source brackets. When the inner mark may already
-        # have been consumed, retain this ] as a fallback for the surrounding
-        # array. Its own ] takes precedence if one follows.
+        # Match the nearest [ first. Only offer its ] to an unmatched outer
+        # array when the inner [ looks like a consumed mark and the outer
+        # one does not. A later ] always completes the outer array directly.
         def pair_brackets(pending, ends, index)
           opening = pending.pop
-          ends[pending.last] = index if pending.any? && ends[opening] == :mark
+          outer = pending.last
+          if outer && ends[opening] == :mark && ends[outer] != :mark
+            ends[outer] = index
+          end
           ends[opening] = index
         end
 
-        # Any executable name can use a mark, including a user-defined alias.
+        # An executable name can be an alias, so it suffices for grammar
+        # validation. Ordinary calculations inside [ ... ] give no reason
+        # to move the closing bracket to an earlier opening.
+        def track_array_operator(keyword, scope, ends)
+          opening = scope.pending.last
+          return unless opening
+
+          case keyword
+          when "cleartomark", "pdfmark"
+            track_mark(scope, ends)
+          when "pop", "exec"
+            # These may consume a mark or follow a completed array.
+            ends[opening] = :mark unless ends[opening].is_a?(Integer)
+          else
+            ends[opening] ||= :operator
+          end
+        end
+
+        # A pending opening can only have a provisional closing bracket.
+        # A mark consumer after it leaves that bracket with the inner array.
         def track_mark(scope, ends)
-          ends[scope.pending.last] ||= :mark if scope.pending.any?
+          ends[scope.pending.last] = :mark if scope.pending.any?
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded
