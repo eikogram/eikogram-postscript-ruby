@@ -18,6 +18,10 @@ concurrency:
 jobs:
   rake:
     uses: metanorma/ci/.github/workflows/generic-rake.yml@main
+    with:
+      # Drop the Windows-only mswin-4.1 row: its native toolchain cannot
+      # build the gem stack under MSVC (metanorma/ci#623).
+      excluded-rubies: '["mswin-4.1"]'
     secrets:
       pat_token: ${{ secrets.EIKOGRAM_CI_PAT_TOKEN }}
 
