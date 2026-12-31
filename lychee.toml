@@ -21,7 +21,10 @@ exclude = [
     # Exclude generated/temporary files
     "docs/docs/.*",
     ".*/node_modules/.*",
-    ".*/.git/.*"
+    ".*/.git/.*",
+    # Adobe serves 403 to non-browser clients for its public PDFs
+    "https?://www\\.adobe\\.com/.*",
+    "https?://adobe\\.com/.*"
 ]
 
 # Exclude certain link patterns
