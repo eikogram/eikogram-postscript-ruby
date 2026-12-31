@@ -80,7 +80,7 @@ max_concurrency = 8
 
 # Output format (compact, detailed, json, markdown)
 # This can be overridden via CLI
-format = "detailed"
+format = "Detailed"
 
 # Exclude specific domains that may have anti-bot measures
 # exclude_path can be used for this purpose if needed
