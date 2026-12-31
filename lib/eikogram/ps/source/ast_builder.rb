@@ -159,7 +159,7 @@ module Eikogram
         # as well as literals, or the program loses information.
         def consume_array(after:, collected:)
           start_index = find_index(after)
-          end_index = array_ends[start_index]
+          end_index = composite_ends[start_index]
           if @strict_arrays && end_index.nil?
             raise SyntaxError.new("unbalanced array_close",
                                   source_position: tokens[start_index].position)
@@ -175,28 +175,71 @@ module Eikogram
 
         # Pair brackets within each procedure or dictionary. Unpaired brackets
         # are executable names and may operate on a caller's operand stack.
-        ArrayScope = Struct.new(:pending, :closes_mark) do
-          def initialize
-            super([], false)
+        ArrayScope = Struct.new(:opening, :closer, :pending, :closes_mark) do
+          def initialize(opening = nil, closer = nil)
+            super(opening, closer, [], false)
           end
         end
 
-        def array_ends
-          @array_ends ||= index_arrays
+        # Count literal operands above [ and each explicit mark. Arbitrary
+        # executable names leave the operand count unknown.
+        class PendingArray
+          attr_reader :index
+
+          def initialize(index)
+            @index = index
+            @depths = [0]
+          end
+
+          def push_operand
+            @depths[-1] += 1 if @depths.last
+          end
+
+          # Yield only when a consumer reaches [ itself.
+          def consume_mark
+            if @depths.size > 1
+              @depths.pop
+            else
+              @depths[0] = nil
+              yield
+            end
+          end
+
+          def track_operator(keyword, &)
+            case keyword
+            when "mark" then @depths << 0
+            when "cleartomark", "pdfmark" then consume_mark(&)
+            when "pop" then pop_operand(&)
+            else @depths[-1] = nil
+            end
+          end
+
+          private
+
+          def pop_operand(&)
+            return unless @depths.last
+
+            if @depths.last.zero?
+              consume_mark(&)
+            else
+              @depths[-1] -= 1
+            end
+          end
         end
 
-        def index_arrays
+        def composite_ends
+          @composite_ends ||= index_composites
+        end
+
+        def index_composites
           ends = {}
           scopes = [ArrayScope.new]
           tokens.each_with_index do |token, index|
             case token.type
-            when :proc_open, :dict_open then scopes << ArrayScope.new
+            when :proc_open then scopes << ArrayScope.new(index, :proc_close)
+            when :dict_open then scopes << ArrayScope.new(index, :dict_close)
             when :proc_close, :dict_close
-              if scopes.size > 1
-                close_scope(scopes, ends)
-              elsif token.type == :dict_close
-                track_mark(scopes.last, ends)
-              end
+              close_scope(token.type, index, scopes, ends)
             when :dsc then next
             else track_array_token(token, scopes.last, ends, index)
             end
@@ -204,16 +247,32 @@ module Eikogram
           ends
         end
 
-        def close_scope(scopes, ends)
-          child = scopes.pop
-          parent = scopes.last
-          track_mark(parent, ends) if child.closes_mark
+        def close_scope(type, index, scopes, ends)
+          scope = scopes.last
+          if type == scope.closer
+            scopes.pop
+            ends[scope.opening] = index
+            scopes.last.pending.last&.push_operand
+            track_mark(scopes.last, ends) if scope.closes_mark
+          elsif type == :dict_close
+            # Without a local <<, >> builds a dictionary from a stack mark.
+            # Leave the procedure open and any following ] in its body.
+            close_dictionary_mark(scope.pending, ends)
+          end
+        end
+
+        def close_dictionary_mark(pending, ends)
+          opening = pending.last
+          return unless opening
+
+          opening.consume_mark { ends[pending.pop.index] = :mark }
+          pending.last&.push_operand
         end
 
         def track_array_token(token, scope, ends, index)
           pending = scope.pending
           case token.type
-          when :array_open then pending << index
+          when :array_open then pending << PendingArray.new(index)
           when :array_close
             if pending.empty?
               scope.closes_mark = true
@@ -221,6 +280,7 @@ module Eikogram
               pair_brackets(pending, ends, index)
             end
           when :operator then track_array_operator(token.value, scope, ends)
+          else pending.last&.push_operand
           end
         end
 
@@ -228,10 +288,11 @@ module Eikogram
         # array when the inner [ looks like a consumed mark and the outer
         # one does not. A later ] always completes the outer array directly.
         def pair_brackets(pending, ends, index)
-          opening = pending.pop
+          opening = pending.pop.index
           outer = pending.last
-          if outer && ends[opening] == :mark && ends[outer] != :mark
-            ends[outer] = index
+          outer&.push_operand
+          if outer && ends[opening] == :mark && ends[outer.index] != :mark
+            ends[outer.index] = index
           end
           ends[opening] = index
         end
@@ -243,21 +304,17 @@ module Eikogram
           opening = scope.pending.last
           return unless opening
 
-          case keyword
-          when "cleartomark", "pdfmark"
-            track_mark(scope, ends)
-          when "pop", "exec"
-            # These may consume a mark or follow a completed array.
-            ends[opening] = :mark unless ends[opening].is_a?(Integer)
-          else
-            ends[opening] ||= :operator
+          ends[opening.index] ||= :operator
+          opening.track_operator(keyword) { track_mark(scope, ends) }
+          if keyword == "exec" && !ends[opening.index].is_a?(Integer)
+            ends[opening.index] = :mark
           end
         end
 
         # A pending opening can only have a provisional closing bracket.
         # A mark consumer after it leaves that bracket with the inner array.
         def track_mark(scope, ends)
-          ends[scope.pending.last] = :mark if scope.pending.any?
+          ends[scope.pending.last.index] = :mark if scope.pending.any?
         end
 
         # Consume an inline dictionary literal. The dictionary is recorded
@@ -265,11 +322,14 @@ module Eikogram
         # stack) so visitors and level checks see its entries.
         def consume_dict(after:, collected:)
           start_index = find_index(after)
-          body_tokens, end_index = match_until(start_index + 1, :dict_close,
-                                               :dict_open)
+          end_index = composite_ends[start_index]
+          unless end_index
+            raise SyntaxError.new("unbalanced dict_close",
+                                  source_position: tokens[start_index].position)
+          end
           entries = {}
           pending_key = nil
-          sub_nodes = sub_build(body_tokens, collected: collected)
+          sub_nodes = sub_build(tokens[(start_index + 1)...end_index], collected: collected)
           sub_nodes.each do |node|
             if pending_key
               entries[pending_key] = node
@@ -331,23 +391,6 @@ module Eikogram
             i += 1
           end
           raise SyntaxError.new("unbalanced procedure braces",
-                                source_position: token_position(tokens[start_index - 1]))
-        end
-
-        def match_until(start_index, close_type, open_type)
-          depth = 1
-          i = start_index
-          while i < tokens.length
-            tok = tokens[i]
-            if tok.type == open_type
-              depth += 1
-            elsif tok.type == close_type
-              depth -= 1
-              return [tokens[start_index...i], i] if depth.zero?
-            end
-            i += 1
-          end
-          raise SyntaxError.new("unbalanced #{close_type}",
                                 source_position: token_position(tokens[start_index - 1]))
         end
 

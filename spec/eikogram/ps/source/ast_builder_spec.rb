@@ -16,6 +16,7 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     "[ 1 mark 2 3 counttomark array astore exch pop ]",
     "[ mark 1 2 counttomark {pop} repeat pop 3 ]",
     "[ mark 1 { cleartomark } exec 2 ]",
+    "[ mark /x 1 >> ]",
   ]
   plain_marks = [
     "[ 1 2",
@@ -34,6 +35,9 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
     "true { (a) [ } if",
   ]
   arrays_with_inner_marks = [
+    "[ [ 1 pop pop 2 ]",
+    "[ [ [1] pop pop 2 ]",
+    "[ [ mark 1 pop pop /x 1 >> 2 ]",
     "[ [ 1 { ] } exec ]",
     "[ [ 1 true { ] } if ]",
     "[ [ /T (x) /DOCINFO /pdfmark load exec 2 ]",
@@ -186,6 +190,24 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         expect(array[6].value).to eq(3)
       end
 
+      it "keeps the outer array when pop removes an operand before a plain mark" do
+        body = Eikogram::Ps.parse("[ 1 pop [ 2 cleartomark 3 ]", engine: engine).body
+        expect(body.size).to eq(1)
+        expect(body.first.elements).to match(
+          [have_attributes(value: 1), have_attributes(keyword: "pop"),
+           have_attributes(keyword: "["), have_attributes(value: 2),
+           have_attributes(keyword: "cleartomark"), have_attributes(value: 3)],
+        )
+      end
+
+      it "keeps a pop of an ordinary operand inside its own array" do
+        body = Eikogram::Ps.parse("[ [ 1 pop 2 ]", engine: engine).body
+        expect(body.first).to have_attributes(keyword: "[")
+        expect(body.last.elements).to match(
+          [have_attributes(value: 1), have_attributes(keyword: "pop"), have_attributes(value: 2)],
+        )
+      end
+
       it "keeps nested array boundaries when cleartomark removes an explicit mark" do
         source = "[ [ mark 1 2 cleartomark 3 ] 4 ]"
         program = Eikogram::Ps.parse(source, engine: engine)
@@ -222,6 +244,24 @@ RSpec.describe Eikogram::Ps::Source::AstBuilder do
         expect(program.body.values_at(3, 4).map { |proc| proc.body.last.keyword })
           .to eq(["]", "]"])
         expect(program.body.last.keyword).to eq("pop")
+      end
+
+      it "keeps a dictionary made with a mark inside the closing branch" do
+        source = "[ true { [ /x 1 >> ] } { ] } ifelse pop"
+        body = Eikogram::Ps.parse(source, engine: engine).body
+        expect(body.values_at(0, 1, 4, 5).map(&:keyword)).to eq(["[", "true", "ifelse", "pop"])
+        expect(body[2].body).to match(
+          [have_attributes(keyword: "["), have_attributes(value: "x"),
+           have_attributes(value: 1), have_attributes(keyword: ">>"), have_attributes(keyword: "]")],
+        )
+        expect(body[3].body.map(&:keyword)).to eq(["]"])
+      end
+
+      it "keeps a procedure's dictionary closer separate from an enclosing dictionary" do
+        source = "<< /p { [ /x 1 >> } /y 2 >>"
+        dictionary = Eikogram::Ps.parse(source, engine: engine).body.fetch(0)
+        expect(dictionary["p"].body.last.keyword).to eq(">>")
+        expect(dictionary["y"].value).to eq(2)
       end
     end
 
