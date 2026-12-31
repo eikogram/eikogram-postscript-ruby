@@ -1,11 +1,11 @@
 # PostScript grammar -- PARG source (parsanol grammar language).
 # Normative source: the PostScript Language Guide
-# (claricle/postscript-guide); each rule cites the guide page it
+# (eikogram/eikogram-ps-guide); each rule cites the guide page it
 # derives from. Extraction target: the hand-written lexer/AST builder
-# in claricle/postscript lib/postscript/source/ -- the rules below
+# in eikogram/eikogram-ps-ruby lib/postscript/source/ -- the rules below
 # mirror that lexer's state machine (whitespace set, delimiter set,
 # string escape set, DSC comments).
-# Level 1/2/3 (per the design decision in claricle/postscript#4):
+# Level 1/2/3 (per the design decision in eikogram/eikogram-ps-ruby#4):
 # this grammar is LEVEL-AGNOSTIC -- the operator vocabulary is registry
 # metadata, not grammar structure. Level-gated literal forms (e.g.
 # radix numbers, Level 2+) are marked inline.
@@ -21,14 +21,13 @@ grammar PostScript version "0.1.0" {
   ## lists NUL HT LF FF CR SPACE; VT is included to match the lexer).
   ws = 1*( %x00 / %x09 / %x0A / %x0B / %x0C / %x0D / %x20 )
 
-  ## Comment: "%" to end of line (guide: docs/syntax/tokens.adoc). Only LF
-  ## ends it, as in the lexer; a lone CR is part of the comment.
-  comment = "%" 0*( !%x0A ANY )
+  ## Comment: "%" to end of line (guide: docs/syntax/tokens.adoc).
+  ## Leave CR, LF, or CRLF for ws.
+  comment = "%" 0*( !(%x0D / %x0A) ANY )
 
   ## DSC comment: "%%" line -- captured distinctly by the lexer
   ## (document structuring conventions; passes through to the model).
-  ## Only LF ends it, as for comment.
-  dsc_comment = "%%" 0*( !%x0A ANY )
+  dsc_comment = "%%" 0*( !(%x0D / %x0A) ANY )
 
   ## Objects (guide: docs/syntax/objects.adoc). Every object is captured
   ## under the name of its rule.
@@ -57,7 +56,7 @@ grammar PostScript version "0.1.0" {
   exponent = ( %x65 / %x45 ) [sign] 1*digit
 
   ## Radix number: base#value (e.g. 16#FF) -- LEVEL 2+ (marked per the
-  ## level-gating decision; see claricle/postscript#4).
+  ## level-gating decision; see eikogram/eikogram-ps-ruby#4).
   radix = 1*digit "#" 1*( digit / %x41-5A / %x61-7A ) !name_char
 
   ## ------------------------------------------------------------------
@@ -118,7 +117,7 @@ grammar PostScript version "0.1.0" {
   ## ------------------------------------------------------------------
   ## Operators are executable names -- the vocabulary is REGISTRY
   ## metadata (Model::Operators), gated per Level 1/2/3 by profile
-  ## validation after parsing (design decision: claricle/postscript#4).
+  ## validation after parsing (design decision: eikogram/eikogram-ps-ruby#4).
   ## The guide's docs/commands/** categories enumerate the vocabulary.
 
   ## ------------------------------------------------------------------
@@ -154,7 +153,9 @@ grammar PostScript version "0.1.0" {
     capture "[1 2]" { open: "[" close: "]" }
     capture "<< /A 1 >>" { open: "<<" close: ">>" }
     capture "{ %%Page: 1\n }" { dsc: "%%Page: 1" }
-    capture "%%A\rB\n1" { dsc: "%%A\rB" }
+    capture "%%A\rB\n1" { dsc: "%%A" name: "B" integer: "1" }
+    capture "% comment\r1 pop\r" { integer: "1" name: "pop" }
+    capture "%%Page: 1\r\n2 pop" { dsc: "%%Page: 1" integer: "2" }
     capture "\\Name" { literal_name: "\\Name" }
     capture "// x" { literal_name: "/" }
   }

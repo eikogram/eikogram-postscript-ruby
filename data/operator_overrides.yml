@@ -75,13 +75,13 @@ operators:
   and:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   ashow:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   awidthshow:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "beginbfchar":
     categories: [font-text]
     level: 3
@@ -136,7 +136,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   charpath:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "cleardictstack":
     categories: [dictionary]
     level: 1
@@ -164,7 +164,7 @@ operators:
   copypage:
     categories: [device-output]
     level: 1
-    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "countexecstack":
     categories: [control-flow]
     level: 1
@@ -211,10 +211,10 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   currentfont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   currentglobal:
     level: 2
-    reason: "Named only on level-2.adoc; no Guide category for VM operators; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; no Guide category for VM operators; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "currenthalftone":
     categories: [graphics-state]
     level: 2
@@ -234,7 +234,7 @@ operators:
   currentpagedevice:
     categories: [device-output]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "currentscreen":
     categories: [graphics-state]
     level: 1
@@ -277,7 +277,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   definefont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "defineresource":
     categories: [resource]
     level: 2
@@ -341,7 +341,7 @@ operators:
   eq:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "erasepage":
     categories: [painting]
     level: 1
@@ -373,7 +373,7 @@ operators:
   "false":
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "file":
     categories: [file-io]
     level: 1
@@ -389,7 +389,7 @@ operators:
   filter:
     categories: [file-io]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "findcolorrendering":
     categories: [resource]
     level: 3
@@ -400,7 +400,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
   findfont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "findresource":
     categories: [resource]
     level: 2
@@ -424,7 +424,7 @@ operators:
   ge:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "globaldict":
     categories: [dictionary]
     level: 2
@@ -436,7 +436,7 @@ operators:
   gt:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "image":
     categories: [painting]
     level: 1
@@ -479,7 +479,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 2; Appendix A.2 and operator details in section 8.2."
   kshow:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "languagelevel":
     categories: [miscellaneous]
     level: 2
@@ -487,22 +487,22 @@ operators:
   le:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   lt:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   makefont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   makepattern:
     categories: [color]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   ne:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "noaccess":
     categories: [type-conversion]
     level: 1
@@ -510,7 +510,7 @@ operators:
   not:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "null":
     categories: [miscellaneous]
     level: 1
@@ -518,11 +518,11 @@ operators:
   nulldevice:
     categories: [device-output]
     level: 1
-    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   or:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "pathbbox":
     categories: [path-construction]
     level: 1
@@ -625,7 +625,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   scalefont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "scheck":
     categories: [virtual-memory]
     level: 2
@@ -645,7 +645,7 @@ operators:
   setblackgeneration:
     categories: [color]
     level: 2
-    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2 (Level 1 CMYK color extension); Guide gaps: eikogram/eikogram-postscript-guide#11, eikogram/eikogram-postscript-guide#10"
+    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2 (Level 1 CMYK color extension); Guide gaps: eikogram/eikogram-ps-guide#11, eikogram/eikogram-ps-guide#10"
   "setcachedevice":
     categories: [font-text]
     level: 1
@@ -669,7 +669,7 @@ operators:
   setcolor:
     categories: [color]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "setcolorrendering":
     categories: [color]
     level: 2
@@ -681,7 +681,7 @@ operators:
   setcolorspace:
     categories: [color]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "setcolortransfer":
     categories: [color]
     level: 2
@@ -700,14 +700,14 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   setfont:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   setglobal:
     level: 2
-    reason: "Named only on level-2.adoc; no Guide category for VM operators; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; no Guide category for VM operators; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   sethalftone:
     categories: [graphics-state]
     level: 2
-    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2; Guide gaps: eikogram/eikogram-postscript-guide#11, eikogram/eikogram-postscript-guide#10"
+    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2; Guide gaps: eikogram/eikogram-ps-guide#11, eikogram/eikogram-ps-guide#10"
   "setobjectformat":
     categories: [file-io]
     level: 2
@@ -719,15 +719,15 @@ operators:
   setpacking:
     categories: [array-string]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2 (Level 1 version 25.0 extension); Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2 (Level 1 version 25.0 extension); Guide gap: eikogram/eikogram-ps-guide#11"
   setpagedevice:
     categories: [device-output]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   setpattern:
     categories: [color]
     level: 2
-    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-2.adoc; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#11"
   "setscreen":
     categories: [graphics-state]
     level: 1
@@ -739,7 +739,7 @@ operators:
   setsmoothness:
     categories: [graphics-state]
     level: 3
-    reason: "Named only on level-3.adoc; PLRM 3rd ed.: LanguageLevel 3; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-3.adoc; PLRM 3rd ed.: LanguageLevel 3; Guide gap: eikogram/eikogram-ps-guide#11"
   "setstrokeadjust":
     categories: [graphics-state]
     level: 2
@@ -767,7 +767,7 @@ operators:
   setundercolorremoval:
     categories: [color]
     level: 2
-    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2 (Level 1 CMYK color extension); Guide gaps: eikogram/eikogram-postscript-guide#11, eikogram/eikogram-postscript-guide#10"
+    reason: "Named only on level-3.adoc, which lists it; PLRM 3rd ed.: LanguageLevel 2 (Level 1 CMYK color extension); Guide gaps: eikogram/eikogram-ps-guide#11, eikogram/eikogram-ps-guide#10"
   "setuserparams":
     categories: [interpreter-parameters]
     level: 2
@@ -783,14 +783,14 @@ operators:
   shfill:
     categories: [painting]
     level: 3
-    reason: "Named only on level-3.adoc; PLRM 3rd ed.: LanguageLevel 3; Guide gap: eikogram/eikogram-postscript-guide#11"
+    reason: "Named only on level-3.adoc; PLRM 3rd ed.: LanguageLevel 3; Guide gap: eikogram/eikogram-ps-guide#11"
   show:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   showpage:
     categories: [device-output]
     level: 1
-    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "stack":
     categories: [file-io]
     level: 1
@@ -813,7 +813,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   stringwidth:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "systemdict":
     categories: [dictionary]
     level: 1
@@ -821,7 +821,7 @@ operators:
   "true":
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "uappend":
     categories: [path-construction]
     level: 2
@@ -876,7 +876,7 @@ operators:
     reason: "Absent from the Guide vocabulary; PLRM 3rd ed.: LanguageLevel 1; operator summary and details in sections 8.1 and 8.2."
   widthshow:
     level: 1
-    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#8"
+    reason: "Guide page states no level; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#8"
   "write":
     categories: [file-io]
     level: 1
@@ -896,7 +896,7 @@ operators:
   xor:
     categories: [relational-boolean]
     level: 1
-    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page and no Guide category for relational/boolean operators; PLRM 3rd ed.: LanguageLevel 1; Guide gap: eikogram/eikogram-ps-guide#9"
   "xshow":
     categories: [font-text]
     level: 2
@@ -904,7 +904,7 @@ operators:
   xyshow:
     categories: [font-text]
     level: 2
-    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-postscript-guide#9"
+    reason: "No Guide page; PLRM 3rd ed.: LanguageLevel 2; Guide gap: eikogram/eikogram-ps-guide#9"
   "yshow":
     categories: [font-text]
     level: 2
