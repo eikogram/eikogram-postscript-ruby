@@ -46,12 +46,13 @@ jobs:
           args: |
             --config lychee.toml
             --format markdown
-            --output link-check-results.md
             --verbose
             docs/*.adoc
             README.adoc
           # Fail the workflow if broken links are found
           fail: true
+          # Where the action writes the report (read by the upload/comment steps)
+          output: link-check-results.md
           # Cache lychee results for faster subsequent runs
           jobSummary: true
 
