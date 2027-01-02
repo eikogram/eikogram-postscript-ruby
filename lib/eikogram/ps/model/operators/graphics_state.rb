@@ -94,6 +94,58 @@ module Eikogram
             end
           end
 
+          class Currentcmykcolor < Operator
+            register_as "currentcmykcolor", produces: 4
+          end
+
+          class Currentdash < Operator
+            register_as "currentdash", produces: 2
+          end
+
+          class Currentgray < Operator
+            register_as "currentgray", produces: 1
+          end
+
+          class Currenthsbcolor < Operator
+            register_as "currenthsbcolor", produces: 3
+          end
+
+          class Currentlinecap < Operator
+            register_as "currentlinecap", produces: 1
+          end
+
+          class Currentlinejoin < Operator
+            register_as "currentlinejoin", produces: 1
+          end
+
+          class Currentlinewidth < Operator
+            register_as "currentlinewidth", produces: 1
+          end
+
+          class Currentmiterlimit < Operator
+            register_as "currentmiterlimit", produces: 1
+          end
+
+          class Currentrgbcolor < Operator
+            register_as "currentrgbcolor", produces: 3
+          end
+
+          class Sethalftone < Operator
+            register_as "sethalftone", consumes: 1
+            attr_reader :halftone
+
+            def initialize(halftone:)
+              @halftone = halftone
+              freeze
+            end
+
+            def operand_values = [halftone]
+
+            def self.from_operands(stack)
+              new(halftone: stack.pop)
+            end
+          end
+
           # Level 3: -  clipsave  -  /  -  cliprestore  -
           class Clipsave < Operator
             register_as "clipsave"

@@ -81,6 +81,11 @@ module Eikogram
       # its purpose is to keep the parse-stack shape in sync with the
       # runtime stack so chained operators parse cleanly.
       Computed = ::Struct.new(:operator_keyword, keyword_init: true) do
+        def matrix?
+          %w[matrix defaultmatrix identmatrix invertmatrix concatmatrix]
+            .include?(operator_keyword)
+        end
+
         def to_s
           "<computed:#{operator_keyword}>"
         end

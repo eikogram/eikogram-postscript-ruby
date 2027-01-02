@@ -80,9 +80,7 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "cairo_point_y" => 1,
         "cairo_selectfont" => 3,
         "cairo_store_point" => 4,
-        "concatmatrix" => 1,
         "copy" => 2,
-        "currentpagedevice" => 2,
         "flushfile" => 1,
         "image" => 1,
         "imagemask" => 1,
@@ -91,7 +89,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "null" => 1,
         "pdfmark" => 2,
         "setcachedevice" => 1,
-        "setpagedevice" => 1,
         "status" => 1,
         "type" => 1,
         "where" => 5,
@@ -119,7 +116,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       },
       "ps2svg/new_tests/09_page_device.ps" => {
         "initgraphics" => 1,
-        "setpagedevice" => 1,
       },
       "ps2svg/new_tests/10_procedures_dicts.ps" => {
         "=" => 1,

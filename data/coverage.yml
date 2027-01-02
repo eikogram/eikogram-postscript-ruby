@@ -123,17 +123,17 @@
       unknown: 34
 0.2.9:
   total: 381
-  modeled: 168
-  unknown: 213
+  modeled: 185
+  unknown: 196
   levels:
     level_1:
       total: 229
-      modeled: 119
-      unknown: 110
+      modeled: 132
+      unknown: 97
     level_2:
       total: 113
-      modeled: 44
-      unknown: 69
+      modeled: 48
+      unknown: 65
     level_3:
       total: 39
       modeled: 5

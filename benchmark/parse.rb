@@ -3,14 +3,19 @@
 
 # Times Eikogram::Ps.parse on the fixture corpus with one engine.
 #
-#   bundle exec ruby benchmark/parse.rb --engine ruby [--corpus]
+#   bundle exec ruby benchmark/parse.rb [--corpus] [--summary PATH]
 #   bundle exec ruby benchmark/parse.rb --engine native [--corpus]
+#   bundle exec ruby benchmark/check_budgets.rb tmp/summary.json
+#
+# Summary v1 records engine, runtime and inputs keyed by display name.
+# Time and allocations are per warmed parse. Peak RSS covers the entire
+# worker including warm-up (Linux VmHWM or sampled ps, in KiB).
 #
 # Inputs are the fixtures that parse, plus ps2svg/img.ps repeated to
 # about 250 KB and 1 MB. A requested native run fails if parsanol's
 # native engine is unavailable.
 
-require "benchmark"
+require_relative "measure"
 require "digest"
 require "fileutils"
 require "net/http"
@@ -57,7 +62,11 @@ end
 
 engine = :ruby
 corpus = false
+summary = File.expand_path("../tmp/summary.json", __dir__)
 OptionParser.new do |opts|
+  opts.on("--summary PATH", "JSON output (default tmp/summary.json)") do |path|
+    summary = path
+  end
   opts.on("--corpus", "Use the pinned corpus manifest") { corpus = true }
   opts.on("--engine ENGINE", %w[ruby native], "ruby (default) or native") do |e|
     engine = e.to_sym
@@ -77,7 +86,6 @@ else
 end
 
 if engine == :native
-  require_relative "../lib/eikogram/ps/source/native_engine"
   Eikogram::Ps::Source::NativeEngine.available? ||
     abort("engine: native is unavailable (needs parsanol >= " \
           "#{Eikogram::Ps::Source::NativeEngine::MINIMUM_VERSION})")
@@ -87,20 +95,27 @@ else
 end
 puts "ruby #{RUBY_VERSION}, #{RUBY_PLATFORM}"
 
-parsed = failed = 0
+results = {}
 total = 0.0
 inputs.each do |name, source|
-  Eikogram::Ps.parse(source, engine: engine) # warm up
-  reps = source.bytesize < 50_000 ? 10 : 1
-  seconds = Benchmark.realtime do
-    reps.times { Eikogram::Ps.parse(source, engine: engine) }
-  end / reps
-  total += seconds
-  parsed += 1
-  printf("  %-44s %9d B %10.1f ms\n", name, source.bytesize, seconds * 1000)
-rescue Eikogram::Ps::ParseError => e
-  failed += 1
-  printf("  %-44s %9d B  fails: %s\n", name, source.bytesize, e.class)
+  metrics = ParseBenchmark.measure(source, engine)
+  results[name] = metrics.merge("bytes" => source.bytesize)
+  if metrics["error"]
+    printf("  %-44s %9d B  fails: %s\n", name, source.bytesize,
+           metrics["error"])
+    next
+  end
+
+  total += metrics.fetch("time_ms")
+  printf("  %-44s %9d B %10.1f ms %8d KiB %10d objects\n",
+         name, source.bytesize, metrics.fetch("time_ms"),
+         metrics.fetch("peak_rss_kb"), metrics.fetch("allocated_objects"))
 end
+failed = results.count { |_, metrics| metrics["error"] }
 printf("%d parsed, %d failed (expected: invalid input), %.1f ms in all\n",
-       parsed, failed, total * 1000)
+       results.size - failed, failed, total)
+report = { schema_version: 1, engine: engine, ruby_version: RUBY_VERSION,
+           platform: RUBY_PLATFORM, corpus: corpus ? "postsvg" : "fixtures",
+           inputs: results }
+FileUtils.mkdir_p(File.dirname(summary))
+File.write(summary, JSON.pretty_generate(report) << "\n")

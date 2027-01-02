@@ -80,6 +80,32 @@ lexer; where the grammar rejects the source, the Ruby lexer tokenizes
 it. It is currently slower than the Ruby lexer, so the default is
 `engine: :ruby`. `benchmark/parse.rb --engine native` measures both.
 
+== Canonical PS and EPS serialization
+
+Use `Eikogram::Ps.serialize(program, canonical: true)` for PS or add
+`eps: true` for EPS. The serializer never reads the clock. Canonical
+output omits `%%CreationDate` even when supplied by the source.
+By default, serialization preserves supplied dates for round trips.
+
+* The first line is `%!PS-Adobe-3.0`, with ` EPSF-3.0` appended for EPS.
+  `%%Creator` follows, using the source creator or `Eikogram::Ps` without
+  a version. A custom `creator:` overrides the source.
+* Next come `%%BoundingBox`, `%%HiResBoundingBox`, `%%Title` and `%%Pages`
+  when present, then `%%LanguageLevel` (default 3), resource lists,
+  other comments in source order and `%%EndComments`. Values deferred
+  to the trailer retain their `(atend)` markers.
+* Numbers use a decimal point and at most four fractional digits.
+  Trailing fractional zeros disappear, integers have no decimal point,
+  and values that round to zero print as `0`. Non-finite values raise
+  `ArgumentError`.
+* Dictionaries keep insertion order. Output ends with `%%EOF` and a
+  newline.
+
+The SHA-256 manifest in `spec/fixtures/serialization_hashes.yml` covers
+both output formats for every `.ps` and `.eps` fixture. After an intentional
+byte change, regenerate it with `bundle exec ruby script/serialization_hashes.rb --write`
+and review the diff.
+
 == Language levels
 
 One grammar parses every language level; levels are vocabulary data,

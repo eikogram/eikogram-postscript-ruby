@@ -17,13 +17,13 @@ module Eikogram
       DEFAULT_LANGUAGE_LEVEL = 3
       DEFAULT_CREATOR = "Eikogram::Ps"
 
-      def self.call(program, eps: false, creator: DEFAULT_CREATOR, **_options)
-        new(program, eps: eps, creator: creator).call
+      def self.call(program, eps: false, creator: DEFAULT_CREATOR, canonical: false, **_options)
+        new(program, eps: eps, creator: creator, canonical: canonical).call
       end
 
       attr_reader :program, :eps, :creator
 
-      def initialize(program, eps:, creator:)
+      def initialize(program, eps:, creator:, canonical: false)
         unless program.is_a?(Model::Program)
           raise ArgumentError,
                 "program must be a Model::Program"
@@ -32,6 +32,7 @@ module Eikogram
         @program = program
         @eps = eps
         @creator = creator
+        @canonical = canonical
       end
 
       def call
@@ -77,6 +78,7 @@ module Eikogram
         end
         Model::Program::Header::TEXT_FIELDS.each do |keyword, field|
           next if field == :creator
+          next if @canonical && field == :creation_date
 
           value = program.header.public_send(field)
           emit_dsc_text(buffer, keyword, value) if value
@@ -100,7 +102,11 @@ module Eikogram
           end
         end
         orphan_safe = false
+        omit_date = false
         program.header.comments.each do |keyword, value|
+          # Colon-less header comments have separate %%+ entries.
+          omit_date = omit_creation_date?(keyword) unless keyword == "+"
+          next if omit_date
           next if value == "(atend)" && resolved_dsc_value?(keyword) && !deferred_to_trailer?(keyword)
 
           if keyword == "+"
@@ -115,6 +121,11 @@ module Eikogram
           orphan_safe = keyword == "+" || value.nil?
         end
       end
+
+      def omit_creation_date?(keyword)
+        @canonical && /\ACreationDate(?:[ \t]|\z)/.match?(keyword)
+      end
+      private :omit_creation_date?
 
       def emit_dsc_text(buffer, keyword, value)
         # Each line break becomes a %%+ continuation, so no raw CR or LF
@@ -264,6 +275,8 @@ module Eikogram
       end
 
       def emit_body_marker(statement, buffer)
+        return if omit_creation_date?(statement.keyword)
+
         # Keep an orphan continuation detached after whitespace is normalized.
         buffer << "\n" if statement.text.lstrip.start_with?("+")
         buffer << "%%" << statement.text.b << "\n"
