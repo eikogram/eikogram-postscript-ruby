@@ -15,7 +15,7 @@ module Eikogram
         MAX_PROC_DEPTH = 64
 
         SETUP_OPERATORS = %w[
-          begin end currentdict dict def load put undef pop dup exch
+          begin end currentdict dict def load put get undef pop dup exch index copy
         ].freeze
         private_constant :SETUP_OPERATORS
 
@@ -281,7 +281,7 @@ module Eikogram
           keyword = token.value
 
           # Resolve user-defined names to InvokeProcedure.
-          value = lookup_user_definition(keyword)
+          value = lookup_value(keyword)
           if value.is_a?(Model::Literals::Procedure)
             inv = Model::InvokeProcedure.new(name: keyword, procedure: value)
             append_statement(inv, collected)
@@ -290,12 +290,10 @@ module Eikogram
           end
 
           operator_class = Model::Operators[keyword]
-          unless operator_class
-            reference = named_dictionary(keyword, value)
-            @stack.push(reference) if reference
+          if value || !operator_class
+            @stack.push(value) if value
             unknown = Model::UnknownOperator.new(keyword: keyword)
-            @body << unknown
-            collected << unknown
+            append_statement(unknown, collected)
             return 1
           end
 
@@ -320,16 +318,25 @@ module Eikogram
           return unless procedure.is_a?(Model::Literals::Procedure)
           return unless setup_procedure?(procedure)
 
-          @stack.reserve_expansion(procedure.length)
+          # An unresolved call may consume earlier operands. Leave the whole
+          # procedure opaque instead of replaying just the pushes before it.
+          return if procedure.any? { |node| unresolved_call?(node) }
+
           procedure.each do |node|
             case node
             when Model::UnknownOperator
-              reference = named_dictionary(node.keyword)
-              @stack.push(reference) if reference
+              @stack.push(lookup_value(node.keyword))
             when Model::Operator then apply_operator(node.class)
             else @stack.push(node)
             end
           end
+        end
+
+        def unresolved_call?(node)
+          return false unless node.is_a?(Model::UnknownOperator)
+
+          value = lookup_value(node.keyword)
+          value.nil? || value.is_a?(Model::Literals::Procedure)
         end
 
         def setup_procedure?(procedure)
@@ -358,14 +365,17 @@ module Eikogram
           when Model::Operators::Dictionary::Def
             @dict_stack.last[dictionary_key(operator.key)] = operator.value
           when Model::Operators::Dictionary::Load
-            # Keep the load result in the AST, but share the dictionary's
-            # bindings with direct references and other loads.
-            reference = named_dictionary(dictionary_key(operator.key))
-            @dictionary_refs[@stack.peek] = bindings_for(reference) if reference
+            replace_result(lookup_value(dictionary_key(operator.key)))
           when Model::Operators::Dictionary::Undef
             bindings_for(operator.dict).delete(dictionary_key(operator.key))
           when Model::Operators::Dictionary::Where
             push_lookup(dictionary_key(operator.key))
+          when Model::Operators::Container::Get
+            replace_result(collection_value(operator.operand, operator.key))
+          when Model::Operators::Stack::Copy
+            copy_dictionary(operator.source, operator.destination)
+          when Model::Operators::ControlFlow::Exec
+            apply_exec(operator.operand)
           when Model::Operators::Container::Put
             return unless dictionary_reference?(operator.operand)
 
@@ -376,6 +386,48 @@ module Eikogram
           when Model::Operators::ControlFlow::Ifelse
             apply_branch(operator.condition, operator.if_body,
                          operator.else_body)
+          end
+        end
+
+        # The source operator stays in the AST. Replace its computed stack
+        # placeholder only when the referenced value is known.
+        def replace_result(value)
+          return if value.nil?
+
+          @stack.pop
+          @stack.push(value)
+        end
+
+        def collection_value(collection, key)
+          if dictionary_reference?(collection)
+            return bindings_for(collection)[dictionary_key(key)]
+          end
+
+          values = @stack.array_values(collection)
+          index = Model::Computed.integer(key)
+          values[index] if values && index&.between?(0, values.length - 1)
+        end
+
+        def copy_dictionary(source, destination)
+          return unless dictionary_reference?(source) &&
+            dictionary_reference?(destination)
+
+          entries = bindings_for(source)
+          target = bindings_for(destination)
+          growth = entries.each_key.count { |key| !target.key?(key) }
+          @stack.reserve_expansion(growth)
+          target.merge!(entries)
+          replace_result(destination)
+        end
+
+        def apply_exec(operand)
+          if operand.is_a?(Model::Literals::Name) && operand.executable?
+            operand = lookup_value(operand.value)
+          end
+          if operand.is_a?(Model::Literals::Procedure)
+            apply_procedure(operand)
+          elsif operand
+            @stack.push(operand)
           end
         end
 
@@ -398,15 +450,17 @@ module Eikogram
           end
         end
 
-        # A dictionary name remains a source token even when its target
-        # is known well enough for a subsequent begin or undef.
-        def named_dictionary(key, value = lookup_user_definition(key))
-          return value if dictionary_reference?(value)
-          return unless value.nil? && @permanent_dicts.key?(key)
+        def lookup_value(key)
+          dict = defining_dictionary(key)
+          return dict.fetch(key) if dict
+          return unless @permanent_dicts.key?(key)
 
-          reference = Model::Computed.new(operator_keyword: key)
-          @dictionary_refs[reference] = @permanent_dicts.fetch(key)
-          reference
+          @permanent_refs ||= {}
+          @permanent_refs[key] ||= begin
+            reference = Model::Computed.new(operator_keyword: key)
+            @dictionary_refs[reference] = @permanent_dicts.fetch(key)
+            reference
+          end
         end
 
         def dictionary_key(key)
@@ -420,10 +474,6 @@ module Eikogram
 
         def defining_dictionary(name)
           @dict_stack.reverse_each.find { |dict| dict.key?(name) }
-        end
-
-        def lookup_user_definition(name)
-          defining_dictionary(name)&.fetch(name)
         end
 
         def push_lookup(key)

@@ -13,7 +13,17 @@ module Eikogram
           BASE_ALLOWANCE = 65_536
 
           def initialize(token_count)
-            @remaining = BASE_ALLOWANCE + token_count
+            @limit = BASE_ALLOWANCE + token_count
+            @remaining = @limit
+          end
+
+          # Reusing a procedure's literals costs space only while they are
+          # on the stack. Count bulk copies separately as they can be retained
+          # by a packed array or dictionary after being popped.
+          def check_depth(depth)
+            if depth > @limit
+              raise SizeLimitError, "parse-time operand expansion limit exceeded"
+            end
           end
 
           def consume(count)
@@ -69,6 +79,7 @@ module Eikogram
         end
 
         def push(value)
+          @budget.check_depth(@items.length + 1)
           @items.push(value)
           self
         end

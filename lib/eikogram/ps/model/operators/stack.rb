@@ -60,7 +60,13 @@ module Eikogram
             end
 
             def self.from_operands(stack)
-              new(index: stack.pop_number.to_i)
+              new(index: Computed.integer(stack.pop))
+            end
+
+            def push_results(stack)
+              return super unless index&.between?(0, stack.length - 1)
+
+              stack.push(stack.peek(index))
             end
           end
 
