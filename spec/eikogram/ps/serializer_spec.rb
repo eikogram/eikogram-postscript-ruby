@@ -17,6 +17,21 @@ RSpec.describe Eikogram::Ps::Serializer do
     Eikogram::Ps::Serializer.call(program, **opts)
   end
 
+  [" ", "\t"].product(%i[header body]).each do |separator, location|
+    it "omits a colon-less #{location} date after #{separator.inspect}" do
+      date = "%%CreationDate#{separator}2024-01-01\n%%+ 12:00\n%%+ UTC\n"
+      header = "%!PS\n%%CreationDateSource: Writer\n"
+      body = "%%EndComments\nshowpage\n"
+      suffix = "%%Vendor: retained\n"
+      source = location == :header ? header + date + body : header + body + date
+      program = Eikogram::Ps.parse(source + suffix)
+      clean = Eikogram::Ps.parse(header + body + suffix)
+
+      expect(serialize(program, canonical: true)).to eq(serialize(clean))
+      expect(serialize(program)).to include(date)
+    end
+  end
+
   [
     "<< /a 1 2 add /b 3 >> pop",
     "<< /b 3 /a 1 2 add >> pop",
