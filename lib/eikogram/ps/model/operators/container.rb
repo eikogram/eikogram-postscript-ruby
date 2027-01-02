@@ -250,7 +250,7 @@ module Eikogram
             def push_results(stack)
               if array.is_a?(Literals::ArrayLiteral) ||
                   array.is_a?(Literals::Procedure)
-                array.each { |element| stack.push(element) }
+                stack.load_elements(array)
               end
               stack.push(array)
             end
@@ -267,8 +267,8 @@ module Eikogram
             end
 
             def self.from_operands(stack)
-              count = stack.pop_number.to_i
-              size = count.clamp(0, stack.length)
+              count = Computed.integer(stack.pop)
+              size = count.to_i.clamp(0, stack.length)
               elements = ::Array.new(size) { stack.pop }.reverse
               new(count: count, elements: elements)
             end

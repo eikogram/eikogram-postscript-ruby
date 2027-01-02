@@ -19,9 +19,15 @@ module Eikogram
 
           class Begin < Operator
             register_as "begin", consumes: 1, produces: 0
+            attr_reader :dict
+
+            def initialize(dict: nil)
+              @dict = dict
+              freeze
+            end
+
             def self.from_operands(stack)
-              stack.pop
-              new
+              new(dict: stack.pop)
             end
           end
 
@@ -140,8 +146,9 @@ module Eikogram
           end
 
           class Where < Operator
-            # A successful lookup pushes the dictionary and true.
-            register_as "where", consumes: 1, produces: 2
+            # The builder knows the active dictionaries and pushes either
+            # the defining dictionary and true, or just false.
+            register_as "where", consumes: 1, produces: nil
             attr_reader :key
 
             def initialize(key:)

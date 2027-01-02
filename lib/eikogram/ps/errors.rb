@@ -47,7 +47,7 @@ module Eikogram
     # A procedure invocation chain exceeded the depth limit.
     class RecursionLimitError < RenderError; end
 
-    # Output exceeded the configured byte limit.
+    # Parse-time operand expansion or rendered output exceeded its size limit.
     class SizeLimitError < RenderError; end
 
     # Model -> PS source serialization failed.

@@ -140,7 +140,7 @@ module Eikogram
               if top.is_a?(Literals::Number) || top.is_a?(Numeric) ||
                   Computed.integer_operand?(top)
                 count = top.is_a?(Computed) ? top : top.to_i
-                copy_items(stack, Computed.integer(count))
+                stack.copy(Computed.integer(count))
                 return new(count: count)
               end
 
@@ -148,15 +148,6 @@ module Eikogram
               stack.push(Computed.new(operator_keyword: registered_keyword))
               operator
             end
-
-            def self.copy_items(stack, count)
-              return unless count&.between?(1, stack.length)
-
-              # Each push moves the next original into the same offset.
-              count.times { stack.push(stack.peek(count - 1)) }
-            end
-
-            private_class_method :copy_items
           end
         end
       end

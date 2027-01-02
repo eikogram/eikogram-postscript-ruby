@@ -16,17 +16,19 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil)
+        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil,
+                       stack: OperandStack.new(token_count: tokens.length))
           @tokens = tokens
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
           @last_document_token = tokens.last unless in_body
-          @stack = OperandStack.new
+          @stack = stack
           @body = []
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
           @reader_boundaries = in_body ? reader_boundaries : @delimited_readers
-          @dict_stack = [{}] # global dictionary
+          @dict_stack = [{}] # userdict
+          @dictionary_refs = {}.compare_by_identity
           @header = Model::Program::Header.new
           @recursion_depth = depth
         end
@@ -251,6 +253,7 @@ module Eikogram
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
+                                               stack: @stack.nested,
                                                depth: recursion_depth + 1,
                                                reader_boundaries: reader_boundaries).build
           # A composite occupies one statement in the enclosing body.
@@ -269,8 +272,9 @@ module Eikogram
           keyword = token.value
 
           # Resolve user-defined names to InvokeProcedure.
-          if (proc_value = lookup_user_definition(keyword)) && proc_value.is_a?(Model::Literals::Procedure)
-            inv = Model::InvokeProcedure.new(name: keyword, procedure: proc_value)
+          value = lookup_user_definition(keyword)
+          if value.is_a?(Model::Literals::Procedure)
+            inv = Model::InvokeProcedure.new(name: keyword, procedure: value)
             @body << inv
             collected << inv
             return 1
@@ -278,6 +282,7 @@ module Eikogram
 
           operator_class = Model::Operators[keyword]
           unless operator_class
+            push_named_dictionary(keyword, value)
             unknown = Model::UnknownOperator.new(keyword: keyword)
             @body << unknown
             collected << unknown
@@ -295,22 +300,72 @@ module Eikogram
           1
         end
 
-        # When a `def` operator is constructed, capture the binding into
-        # the active dictionary so subsequent operator tokens can resolve
-        # to InvokeProcedure.
+        # Keep mutable bindings out of the AST. A currentdict or where
+        # result can still refer to its dictionary after begin or end.
         def apply_side_effects(operator)
           case operator
+          when Model::Operators::Dictionary::Dict
+            @dictionary_refs[@stack.peek] = {}
+          when Model::Operators::Dictionary::Begin
+            @dict_stack << bindings_for(operator.dict)
+          when Model::Operators::Dictionary::End
+            @dict_stack.pop if @dict_stack.size > 1
+          when Model::Operators::Dictionary::Currentdict
+            @dictionary_refs[@stack.peek] = @dict_stack.last
           when Model::Operators::Dictionary::Def
-            @dict_stack.last[operator.key.to_s.delete_prefix("/")] =
-              operator.value
+            @dict_stack.last[dictionary_key(operator.key)] = operator.value
+          when Model::Operators::Dictionary::Undef
+            bindings_for(operator.dict).delete(dictionary_key(operator.key))
+          when Model::Operators::Dictionary::Where
+            push_lookup(dictionary_key(operator.key))
           end
         end
 
-        def lookup_user_definition(name)
-          @dict_stack.reverse_each do |dict|
-            return dict[name] if dict.key?(name)
+        def bindings_for(reference)
+          @dictionary_refs[reference] ||= begin
+            reference.is_a?(Model::Literals::Dictionary) ? reference.entries.dup : {}
           end
-          nil
+        end
+
+        # A dictionary name remains a source token even when its target
+        # is known well enough for a subsequent begin or undef.
+        def push_named_dictionary(keyword, value)
+          if @dictionary_refs.key?(value) || value.is_a?(Model::Literals::Dictionary)
+            @stack.push(value)
+          elsif value.nil? && keyword == "userdict"
+            reference = Model::Computed.new(operator_keyword: keyword)
+            @dictionary_refs[reference] = @dict_stack.first
+            @stack.push(reference)
+          end
+        end
+
+        def dictionary_key(key)
+          case key
+          when Model::Literals::Name then key.value
+          when Model::Literals::StringLiteral, Model::Literals::HexLiteral
+            key.bytes
+          else key
+          end
+        end
+
+        def defining_dictionary(name)
+          @dict_stack.reverse_each.find { |dict| dict.key?(name) }
+        end
+
+        def lookup_user_definition(name)
+          defining_dictionary(name)&.fetch(name)
+        end
+
+        def push_lookup(key)
+          dict = defining_dictionary(key)
+          if dict || Model::Vocabulary.entry(key)
+            reference = Model::Computed.new(operator_keyword: "where")
+            @dictionary_refs[reference] = dict if dict
+            @stack.push(reference)
+            @stack.push(Model::Computed.new(operator_keyword: "true"))
+          else
+            @stack.push(Model::Computed.new(operator_keyword: "false"))
+          end
         end
 
         # Section markers are a fallback when the outer header omits EndComments.

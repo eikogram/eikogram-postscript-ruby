@@ -5,8 +5,45 @@ module Eikogram
     module Source
       # Parse-time operand stack. Wraps an Array with type-aware pops.
       class OperandStack
-        def initialize
+        # Count all variable-size expansions, including values subsequently
+        # consumed by packedarray. Nested builders share one document budget.
+        class ExpansionBudget
+          # Allow a full 64K stack expansion even in a small document,
+          # then keep additional allocation linear in the input size.
+          BASE_ALLOWANCE = 65_536
+
+          def initialize(token_count)
+            @remaining = BASE_ALLOWANCE + token_count
+          end
+
+          def consume(count)
+            if count > @remaining
+              raise SizeLimitError, "parse-time operand expansion limit exceeded"
+            end
+
+            @remaining -= count
+          end
+        end
+
+        def initialize(token_count: 0, budget: ExpansionBudget.new(token_count))
+          @budget = budget
           @items = []
+        end
+
+        def nested
+          self.class.new(budget: @budget)
+        end
+
+        def copy(count)
+          return unless count&.between?(1, length)
+
+          @budget.consume(count)
+          @items.concat(@items.last(count))
+        end
+
+        def load_elements(array)
+          @budget.consume(array.length)
+          array.each { |element| push(element) }
         end
 
         def push(value)

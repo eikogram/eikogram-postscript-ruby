@@ -76,6 +76,57 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(definition.key).to equal(program.body.first)
   end
 
+  ["1 1 add", "3 1 xor", "(2) cvi", "count 1 sub"].each do |expr|
+    it "packs exactly the number of elements computed by #{expr}" do
+      body = Eikogram::Ps.parse("/key 10 20 #{expr} packedarray def").body
+      packed, definition = body.last(2)
+
+      expect(packed.count).to eq(2)
+      expect(packed.elements).to eq(body[1..2])
+      expect(definition.key).to equal(body.first)
+      expect(definition.value.operator_keyword).to eq("packedarray")
+    end
+  end
+
+  it "leaves earlier operands alone for a computed zero packedarray count" do
+    body = Eikogram::Ps.parse("/key 1 1 sub packedarray def").body
+
+    expect(body[-2]).to have_attributes(count: 0, elements: [])
+    expect(body.last.key).to equal(body.first)
+  end
+
+  it "bounds repeated doubling of the parse stack by count copy" do
+    source = "1 #{'count copy ' * 17}"
+
+    expect { Eikogram::Ps.parse(source) }
+      .to raise_error(Eikogram::Ps::SizeLimitError, /operand/)
+  end
+
+  it "allows the last budgeted copy and rejects the next before pushing" do
+    stack = Eikogram::Ps::Source::OperandStack.new
+    stack.push(42)
+    16.times { stack.copy(stack.length) }
+    stack.copy(1)
+
+    expect(stack.length).to eq(65_537)
+    expect { stack.copy(1) }.to raise_error(Eikogram::Ps::SizeLimitError)
+    expect(stack.length).to eq(65_537)
+  end
+
+  it "shares the operand expansion limit across nested parse stacks" do
+    procedure = "{ 1 #{'count copy ' * 16}count packedarray }"
+
+    expect { Eikogram::Ps.parse(procedure * 2) }
+      .to raise_error(Eikogram::Ps::SizeLimitError, /operand/)
+  end
+
+  it "charges repeated aload and copy to the same expansion limit" do
+    source = "1 #{'count copy ' * 16}[1 2 3 4] #{'aload ' * 16}"
+
+    expect { Eikogram::Ps.parse(source) }
+      .to raise_error(Eikogram::Ps::SizeLimitError, /operand/)
+  end
+
   it "distinguishes a copy count from a composite destination" do
     body = Eikogram::Ps.parse("1 1 copy (a) (b) copy").body
 
@@ -339,5 +390,95 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
 
     expect(body.last.key).to equal(body[1])
     expect(body.last.dict.operator_keyword).to eq("currentdict")
+  end
+
+  it "stops resolving a procedure removed from the current dictionary" do
+    body = Eikogram::Ps.parse("/p { stop } def p currentdict /p undef p").body
+
+    expect(body[3]).to be_a(Eikogram::Ps::Model::InvokeProcedure)
+    expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "restores a built-in operator after removing its user definition" do
+    source = "/pop { stop } def currentdict /pop undef pop"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.last).to be_a(described_class::Pop)
+  end
+
+  it "retains a procedure when undef targets another dictionary" do
+    body = Eikogram::Ps.parse("/p { stop } def 1 dict /p undef p").body
+
+    expect(body.last.procedure).to equal(body[1])
+  end
+
+  it "removes a top-level procedure through userdict" do
+    body = Eikogram::Ps.parse("/p { stop } def userdict /p undef p").body
+
+    expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "resolves a saved dictionary name when applying undef" do
+    source = "/p { stop } def /d currentdict def d /p undef p"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "removes a procedure before the same dictionary is reopened" do
+    source = "/d 1 dict def d begin /p { stop } def end " \
+             "d begin p end d /p undef d begin p end"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[12]).to be_a(Eikogram::Ps::Model::InvokeProcedure)
+    expect(body[-2]).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "exposes the outer procedure when undef removes an inner definition" do
+    source = "/p { stop } def 1 dict begin /p { pop } def " \
+             "currentdict /p undef p end p"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[-3].procedure).to equal(body[1])
+    expect(body.last.procedure).to equal(body[1])
+  end
+
+  it "removes a binding from the dictionary saved before begin" do
+    source = "/p { stop } def currentdict 1 dict begin " \
+             "/p { pop } def /p undef p end p"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[-3].procedure).to equal(body[8])
+    expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "leaves just false on a failed where lookup" do
+    body = Eikogram::Ps.parse("/key /missing where def").body
+
+    expect(body.last.key).to equal(body.first)
+    expect(body.last.value.operator_keyword).to eq("false")
+  end
+
+  it "returns the defining dictionary below true for a successful where" do
+    source = "/p { stop } def 1 dict begin /p where pop /p undef end p"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "reports false once the matching procedure has been removed" do
+    source = "/p { stop } def currentdict /p undef /key /p where def"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.last.key.value).to eq("key")
+    expect(body.last.value.operator_keyword).to eq("false")
+  end
+
+  it "leaves a dictionary and true for a built-in name" do
+    body = Eikogram::Ps.parse("/key 42 /pop where def def").body
+
+    expect(body[-2].key.operator_keyword).to eq("where")
+    expect(body[-2].value.operator_keyword).to eq("true")
+    expect(body.last).to have_attributes(key: body.first, value: body[1])
   end
 end
