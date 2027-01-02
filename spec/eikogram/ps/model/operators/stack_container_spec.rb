@@ -127,6 +127,59 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(body.last).to have_attributes(key: body.first, value: body[1])
   end
 
+  ["3 2 and", "0 2 or", "3 1 xor", "-3 not", "1 2 add 1 xor"].each do |expr|
+    it "copies both operands using the integer result of #{expr}" do
+      body = Eikogram::Ps.parse("/k 42 #{expr} copy def def").body
+      copy, copied, original = body.last(3)
+
+      expect(copy.count).to have_attributes(operator_keyword: expr.split.last,
+                                            integer_value: 2)
+      expect(copied).to have_attributes(key: body.first, value: body[1])
+      expect(original).to have_attributes(key: body.first, value: body[1])
+    end
+  end
+
+  ["1 2 and", "0 0 or", "3 3 xor", "-1 not"].each do |expression|
+    it "preserves the original binding when #{expression} yields zero" do
+      body = Eikogram::Ps.parse("/k 42 #{expression} copy def").body
+
+      expect(body[-2].count.integer_value).to eq(0)
+      expect(body.last).to have_attributes(key: body.first, value: body[1])
+    end
+  end
+
+  [
+    "rand not",
+    "rand rrand or",
+    "rand not 1 and",
+    "countdictstack",
+    "currentdict maxlength",
+  ].each do |expr|
+    it "preserves the original operands for an unresolved #{expr} count" do
+      body = Eikogram::Ps.parse("/k 42 #{expr} copy def").body
+
+      expect(body[-2].count).to have_attributes(
+        operator_keyword: expr.split.last, integer_value: nil,
+      )
+      expect(body.last).to have_attributes(key: body.first, value: body[1])
+    end
+  end
+
+  [
+    "true false and",
+    "true false or",
+    "true false xor",
+    "false not",
+  ].each do |expr|
+    it "keeps the boolean result of #{expr} distinct from integer counts" do
+      result = Eikogram::Ps.parse("/k #{expr} def").body.last.value
+
+      expect(result.operator_keyword).to eq(expr.split.last)
+      expect(result.result_type).not_to eq(:integer)
+      expect(result.integer_value).to be_nil
+    end
+  end
+
   it "keeps the count producer and both copies after abs" do
     body = Eikogram::Ps.parse("/k 42 -2 abs copy def def").body
     copy, copied, original = body.last(3)

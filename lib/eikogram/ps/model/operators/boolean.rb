@@ -112,52 +112,55 @@ module Eikogram
             end
           end
 
-          class And < Operator
+          # The same operators accept booleans or integers. Only the
+          # bitwise form can supply an integer to a later stack operator.
+          class LogicalBinary < Operator
+            attr_reader :operand_a, :operand_b
+
+            def self.from_operands(stack)
+              b = stack.pop
+              new(operand_a: stack.pop, operand_b: b)
+            end
+
+            def initialize(operand_a:, operand_b:)
+              @operand_a = operand_a
+              @operand_b = operand_b
+              freeze
+            end
+
+            def push_results(stack)
+              return super unless Computed.integer_operand?(operand_a) ||
+                Computed.integer_operand?(operand_b)
+
+              left = Computed.integer(operand_a)
+              right = Computed.integer(operand_b)
+              result = calculate(left, right) if left && right
+              push_integer_result(stack, result)
+            end
+          end
+
+          class And < LogicalBinary
             register_as "and", consumes: 2, produces: 1
-            def self.from_operands(stack)
-              b = stack.pop
-              a = stack.pop
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
 
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            private
+
+            def calculate(left, right) = left & right
           end
 
-          class Or < Operator
+          class Or < LogicalBinary
             register_as "or", consumes: 2, produces: 1
-            def self.from_operands(stack)
-              b = stack.pop
-              a = stack.pop
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
 
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            private
+
+            def calculate(left, right) = left | right
           end
 
-          class Xor < Operator
+          class Xor < LogicalBinary
             register_as "xor", consumes: 2, produces: 1
-            def self.from_operands(stack)
-              b = stack.pop
-              a = stack.pop
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
 
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            private
+
+            def calculate(left, right) = left ^ right
           end
 
           class Not < Operator
@@ -171,6 +174,13 @@ module Eikogram
 
             def self.from_operands(stack)
               new(operand: stack.pop)
+            end
+
+            def push_results(stack)
+              return super unless Computed.integer_operand?(operand)
+
+              value = Computed.integer(operand)
+              push_integer_result(stack, value && ~value)
             end
           end
 

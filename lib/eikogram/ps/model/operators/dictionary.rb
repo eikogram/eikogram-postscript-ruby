@@ -98,7 +98,7 @@ module Eikogram
           end
 
           class Countdictstack < Operator
-            register_as "countdictstack", consumes: 0, produces: 1
+            register_as "countdictstack", produces: 1, result_type: :integer
           end
 
           class Dictstack < Operator
@@ -110,7 +110,8 @@ module Eikogram
           end
 
           class Maxlength < Operator
-            register_as "maxlength", consumes: 1, produces: 1
+            register_as "maxlength", consumes: 1, produces: 1,
+                                     result_type: :integer
             def self.from_operands(stack)
               new(operand: stack.pop)
             end

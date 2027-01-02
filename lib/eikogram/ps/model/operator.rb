@@ -15,6 +15,7 @@ module Eikogram
       # - +self.consumes+ / +self.produces+ (stack arity). +consumes+ is nil
       #   when the count is variable and only known at run time
       #   (+setcolor+, +setpattern+).
+      # - +result_type+ when a result has a known type but no parse-time value
       #
       # The visitor calls +operator.accept(visitor, ctx)+ which routes to
       # +visitor.visit_<visit_name>(operator, ctx)+ via +public_send+.
@@ -27,15 +28,16 @@ module Eikogram
           # once when the category loads (which happens in the main Ractor)
           # and never mutated again. The frozen keyword is what keeps these
           # class ivars shareable, so worker Ractors can read them.
-          def register_as(keyword, consumes: 0, produces: 0)
+          def register_as(keyword, consumes: 0, produces: 0, result_type: nil)
             keyword = keyword.dup.freeze
             Operators.register(keyword, self)
             @registered_keyword = keyword
             @consumes = consumes
             @produces = produces
+            @result_type = result_type
           end
 
-          attr_reader :consumes, :produces, :registered_keyword
+          attr_reader :consumes, :produces, :registered_keyword, :result_type
 
           # Language level from the vocabulary, or nil if unregistered.
           def language_level
@@ -73,7 +75,8 @@ module Eikogram
         # known values can put those values back on the parse stack directly.
         def push_results(stack)
           self.class.produces.to_i.times do
-            stack.push(Computed.new(operator_keyword: keyword))
+            stack.push(Computed.new(operator_keyword: keyword,
+                                    result_type: self.class.result_type))
           end
         end
 
@@ -81,6 +84,7 @@ module Eikogram
           # Out-of-range arithmetic results cannot supply an integer count.
           value = nil unless value&.between?(-2**31, (2**31) - 1)
           stack.push(Computed.new(operator_keyword: keyword,
+                                  result_type: :integer,
                                   integer_value: value))
         end
         private :push_integer_result
@@ -91,10 +95,16 @@ module Eikogram
         end
       end
 
-      # Preserve the producer even when an integer result is known. Variable
-      # arity operators such as copy need that value to track the stack.
-      Computed = ::Struct.new(:operator_keyword, :integer_value,
+      # A result can be known to be an integer even when its value is
+      # unavailable (e.g. rand). This distinguishes counts from composites.
+      Computed = ::Struct.new(:operator_keyword, :integer_value, :result_type,
                               keyword_init: true) do
+        def self.integer_operand?(item)
+          return true if item.is_a?(Computed) && item.result_type == :integer
+
+          !integer(item).nil?
+        end
+
         def self.integer(item)
           case item
           when Integer then item

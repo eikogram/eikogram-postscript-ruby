@@ -135,18 +135,10 @@ module Eikogram
               freeze
             end
 
-            # A computed destination can come from a lookup or any number
-            # of composite operations. Only assume a count for numeric results.
-            COUNT_RESULTS = %w[
-              abs add bitshift ceiling count countdictstack counttomark cvi
-              floor idiv length maxlength mod mul neg rand round rrand sub
-              truncate
-            ].freeze
-
             def self.from_operands(stack)
               top = stack.pop
-              if computed_count?(top) || top.is_a?(Literals::Number) ||
-                  top.is_a?(Numeric)
+              if top.is_a?(Literals::Number) || top.is_a?(Numeric) ||
+                  Computed.integer_operand?(top)
                 count = top.is_a?(Computed) ? top : top.to_i
                 copy_items(stack, Computed.integer(count))
                 return new(count: count)
@@ -157,11 +149,6 @@ module Eikogram
               operator
             end
 
-            def self.computed_count?(item)
-              item.is_a?(Computed) &&
-                COUNT_RESULTS.include?(item.operator_keyword)
-            end
-
             def self.copy_items(stack, count)
               return unless count&.between?(1, stack.length)
 
@@ -169,7 +156,7 @@ module Eikogram
               count.times { stack.push(stack.peek(count - 1)) }
             end
 
-            private_class_method :copy_items, :computed_count?
+            private_class_method :copy_items
           end
         end
       end

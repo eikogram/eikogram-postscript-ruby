@@ -253,11 +253,11 @@ module Eikogram
           end
 
           class Rand < Operator
-            register_as "rand", produces: 1
+            register_as "rand", produces: 1, result_type: :integer
           end
 
           class Rrand < Operator
-            register_as "rrand", produces: 1
+            register_as "rrand", produces: 1, result_type: :integer
           end
 
           class Srand < Operator
