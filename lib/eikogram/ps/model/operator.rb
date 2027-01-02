@@ -69,6 +69,14 @@ module Eikogram
 
         def operator? = true
 
+        # Most results are unknown until execution. Operators that rearrange
+        # known values can put those values back on the parse stack directly.
+        def push_results(stack)
+          self.class.produces.to_i.times do
+            stack.push(Computed.new(operator_keyword: keyword))
+          end
+        end
+
         # Language level from the vocabulary for this operator's keyword.
         def language_level
           Vocabulary.level(keyword)
@@ -77,7 +85,7 @@ module Eikogram
 
       # Sentinel value the parser pushes onto the operand stack when an
       # operator's runtime result is unknown at parse time (e.g. the
-      # output of +findfont+, +add+, +dup+). Carries no semantic value;
+      # output of +findfont+, +add+). Carries no semantic value;
       # its purpose is to keep the parse-stack shape in sync with the
       # runtime stack so chained operators parse cleanly.
       Computed = ::Struct.new(:operator_keyword, keyword_init: true) do

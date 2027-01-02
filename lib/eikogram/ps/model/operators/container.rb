@@ -270,7 +270,20 @@ module Eikogram
             register_as "cvi", consumes: 1, produces: 1
           end
 
-          class Cvlit < UnaryOperand
+          # Changing executability preserves the object. Names carry the
+          # attribute explicitly, so leave the source token immutable.
+          class ExecutionAttribute < UnaryOperand
+            def push_results(stack)
+              if operand.is_a?(Literals::Name)
+                name = Literals::Name.new(operand.value, literal: is_a?(Cvlit))
+                stack.push(name)
+              else
+                stack.push(operand)
+              end
+            end
+          end
+
+          class Cvlit < ExecutionAttribute
             register_as "cvlit", consumes: 1, produces: 1
           end
 
@@ -282,7 +295,7 @@ module Eikogram
             register_as "cvr", consumes: 1, produces: 1
           end
 
-          class Cvx < UnaryOperand
+          class Cvx < ExecutionAttribute
             register_as "cvx", consumes: 1, produces: 1
           end
 

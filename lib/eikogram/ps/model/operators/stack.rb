@@ -17,19 +17,36 @@ module Eikogram
           class Exch < Operator
             register_as "exch", consumes: 2, produces: 2
 
+            def initialize(lower: nil, upper: nil)
+              @lower = lower
+              @upper = upper
+              freeze
+            end
+
             def self.from_operands(stack)
-              stack.pop
-              stack.pop
-              new
+              upper = stack.pop
+              new(lower: stack.pop, upper: upper)
+            end
+
+            def push_results(stack)
+              stack.push(@upper).push(@lower)
             end
           end
 
           class Dup < Operator
             register_as "dup", consumes: 1, produces: 2
 
+            def initialize(operand: nil)
+              @operand = operand
+              freeze
+            end
+
             def self.from_operands(stack)
-              stack.pop
-              new
+              new(operand: stack.pop)
+            end
+
+            def push_results(stack)
+              stack.push(@operand).push(@operand)
             end
           end
 
@@ -106,7 +123,13 @@ module Eikogram
               freeze
             end
 
-            COMPOSITE_RESULTS = %w[array string dict matrix currentdict].freeze
+            # A computed destination can come from a lookup or any number
+            # of composite operations. Only assume a count for numeric results.
+            COUNT_RESULTS = %w[
+              abs add bitshift ceiling count countdictstack counttomark cvi
+              floor idiv length maxlength mod mul neg rand round rrand sub
+              truncate
+            ].freeze
 
             def self.from_operands(stack)
               top = stack.pop
@@ -114,9 +137,18 @@ module Eikogram
                 return copy_items(stack, top.to_i)
               end
 
-              operator = from_destination(stack, top)
+              operator = if computed_count?(top)
+                           new(count: top)
+                         else
+                           new(source: stack.pop, destination: top)
+                         end
               stack.push(Computed.new(operator_keyword: registered_keyword))
               operator
+            end
+
+            def self.computed_count?(item)
+              item.is_a?(Computed) &&
+                COUNT_RESULTS.include?(item.operator_keyword)
             end
 
             def self.copy_items(stack, count)
@@ -127,16 +159,7 @@ module Eikogram
               new(count: count)
             end
 
-            def self.from_destination(stack, top)
-              # An unresolved count must not consume an unrelated source.
-              if top.is_a?(Computed) &&
-                  !COMPOSITE_RESULTS.include?(top.operator_keyword)
-                return new(count: top)
-              end
-
-              new(source: stack.pop, destination: top)
-            end
-            private_class_method :copy_items, :from_destination
+            private_class_method :copy_items, :computed_count?
           end
         end
       end

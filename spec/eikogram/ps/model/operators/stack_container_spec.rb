@@ -92,6 +92,82 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(body.last.destination.operator_keyword).to eq("array")
   end
 
+  [
+    "/p { 10 10 moveto } cvx def p",
+    "/p cvx { 10 10 moveto } def p",
+    "/p cvlit { 10 10 moveto } def p",
+    "/p { 10 10 moveto } bind cvx def p",
+  ].each do |source|
+    it "retains the procedure binding in #{source}" do
+      body = Eikogram::Ps.parse(source).body
+      invocation = body.last
+      procedure = body.grep(Eikogram::Ps::Model::Literals::Procedure).first
+
+      expect(invocation).to be_a(Eikogram::Ps::Model::InvokeProcedure)
+      expect(invocation.name).to eq("p")
+      expect(invocation.procedure).to equal(procedure)
+    end
+  end
+
+  it "passes the original executable procedure to exec" do
+    body = Eikogram::Ps.parse("{ 10 10 moveto } cvx exec").body
+
+    expect(body.last.operand).to equal(body.first)
+  end
+
+  it "passes the original executable procedure to for" do
+    body = Eikogram::Ps.parse("1 1 3 { pop } cvx for").body
+
+    expect(body.last.body).to equal(body[3])
+  end
+
+  it "changes the execution attribute without rewriting the source name" do
+    body = Eikogram::Ps.parse("/p cvx cvlit exec").body
+
+    expect(body.first).to be_literal
+    expect(body[2].operand).to be_executable
+    expect(body.last.operand).to be_literal
+  end
+
+  [
+    "(a) 3 string cvx",
+    "(ab) 2 string exch",
+    "(a) /d load",
+    "(a) dup",
+    "(a) (bc) 0 1 getinterval",
+  ].each do |operands|
+    it "consumes both composites in #{operands} copy" do
+      body = Eikogram::Ps.parse("/k #{operands} copy def").body
+      copy, definition = body.last(2)
+
+      expect(copy.count).to be_nil
+      expect(copy.source).not_to be_nil
+      expect(copy.destination).not_to be_nil
+      expect(definition.key).to equal(body.first)
+    end
+  end
+
+  it "records the exchanged copy operands in source and destination order" do
+    body = Eikogram::Ps.parse("(ab) 2 string exch copy").body
+
+    expect(body.last.source.operator_keyword).to eq("string")
+    expect(body.last.destination).to equal(body.first)
+  end
+
+  it "retains both references to the duplicated composite" do
+    body = Eikogram::Ps.parse("(a) dup copy").body
+
+    expect(body.last.source).to equal(body.first)
+    expect(body.last.destination).to equal(body.first)
+  end
+
+  it "keeps a computed numeric copy count separate from the source" do
+    body = Eikogram::Ps.parse("/k (a) 1 1 add copy pop def").body
+
+    expect(body[-3].count.operator_keyword).to eq("add")
+    expect(body.last.key).to equal(body.first)
+  end
+
   it "clears through the nearest mark and leaves earlier operands in place" do
     source = "/key mark 1 mark 2 cleartomark cleartomark 3 def"
     body = Eikogram::Ps.parse(source).body

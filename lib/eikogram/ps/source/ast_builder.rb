@@ -287,14 +287,7 @@ module Eikogram
           operator = operator_class.from_operands(@stack)
           return 1 if operator.nil?
 
-          # Reflect the runtime stack shape: push a +Computed+ sentinel
-          # for each value the operator would have produced at runtime.
-          # This lets chained operators (findfont ... scalefont, add +
-          # mul, etc.) parse cleanly even though their intermediate
-          # results aren't yet known.
-          operator.class.produces.to_i.times do
-            @stack.push(Model::Computed.new(operator_keyword: keyword))
-          end
+          operator.push_results(@stack)
 
           @body << operator
           collected << operator

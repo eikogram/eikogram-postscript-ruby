@@ -69,8 +69,6 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
       "ps2svg/img.ps" => {
         "CairoData" => 2,
         "CairoDataIndex" => 3,
-        "aload" => 2,
-        "array" => 4,
         "bind" => 32,
         "cairo_ascii85_file" => 2,
         "cairo_flush_ascii85_file" => 2,
@@ -81,20 +79,16 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "cairo_selectfont" => 3,
         "cairo_store_point" => 4,
         "concatmatrix" => 1,
-        "copy" => 2,
         "currentpagedevice" => 2,
         "flushfile" => 1,
         "image" => 1,
         "imagemask" => 1,
         "languagelevel" => 1,
-        "mark" => 2,
         "null" => 1,
         "pdfmark" => 2,
         "setcachedevice" => 1,
         "setpagedevice" => 1,
         "status" => 1,
-        "type" => 1,
-        "where" => 5,
       },
       "ps2svg/new_tests/01_paths.ps" => {
         "evenodd" => 1,
@@ -134,6 +128,12 @@ RSpec.describe "benchmark/corpus.yml" do # rubocop:disable RSpec/DescribeClass
         "y" => 1,
       },
     }.each do |path, expected|
+      it "excludes registered operators from the unknown pins for #{path}" do
+        operators = Eikogram::Ps::Model::Operators.load_all!
+
+        expect(expected.keys & operators.keywords).to be_empty
+      end
+
       it "pins #{path}" do
         source = read_fixture(path)
         entry = files.find do |file|
