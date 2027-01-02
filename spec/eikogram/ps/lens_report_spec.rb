@@ -10,6 +10,13 @@ RSpec.describe Eikogram::Ps::LensReport do
     Eikogram::Ps.validate(source, engine: :ruby, **options)
   end
 
+  it "documents every requirement ID in the README validation section" do
+    readme = File.read(File.expand_path("../../../README.adoc", __dir__))
+    validation = readme.partition("== Validation\n").last.split("\n== ").first
+
+    expect(validation).to include(*described_class::REQUIREMENTS.values)
+  end
+
   {
     "{ unclosed" => ["grammar", "postscript.grammar.syntax", false],
     "0 0 moveto shfill" => ["level", "postscript.level.operator-available",
