@@ -5,15 +5,14 @@ require "yaml"
 module Eikogram
   module Ps
     module Model
-      # The PostScript operator vocabulary. data/guide_operators.yml is
-      # generated from the PostScript Language Guide;
-      # data/operator_overrides.yml
-      # supplies levels and categories the Guide lacks, each with a reason.
-      # Per operator, an override's fields replace the Guide's, and operators
-      # listed only in the overrides are included.
+      # The PostScript Language Reference supplies the full vocabulary.
+      # For names covered by the Language Guide or overrides, keep their
+      # existing metadata, including any intentionally empty categories.
       module Vocabulary
         # The packaged data files, frozen so that they are shareable: an
         # unfrozen constant is unreadable from a worker Ractor.
+        PLRM = File.expand_path("../../../../data/plrm_operators.yml",
+                                __dir__).freeze
         GUIDE = File.expand_path("../../../../data/guide_operators.yml",
                                  __dir__).freeze
         OVERRIDES = File.expand_path("../../../../data/operator_overrides.yml",
@@ -75,10 +74,17 @@ module Eikogram
             merged = guide.merge(overrides) do |_keyword, original, override|
               original.merge(override)
             end
-            merged.each_with_object({}) do |(keyword, fields), result|
-              source = overrides.key?(keyword) ? :override : :guide
-              result[keyword] = build_entry(keyword, fields, source)
-            end.freeze
+            operators(PLRM).merge(merged).to_h do |keyword, fields|
+              source = source_for(keyword, guide, overrides)
+              [keyword, build_entry(keyword, fields, source)]
+            end
+          end
+
+          def source_for(keyword, guide, overrides)
+            return :override if overrides.key?(keyword)
+            return :guide if guide.key?(keyword)
+
+            :plrm
           end
 
           # Not YAML.safe_load_file: it needs Psych 3.3.2, and Ruby 3.0

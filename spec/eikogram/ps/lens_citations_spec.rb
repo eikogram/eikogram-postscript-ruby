@@ -43,6 +43,16 @@ RSpec.describe "Eikogram::Ps::LensCitations",
     end
   end
 
+  it "cites the reference directly for PLRM-only entries" do
+    entry = vocabulary::Entry.new(keyword: "shfill", level: 3, source: :plrm)
+    citation = citations.entry(entry)
+
+    expect(citation.uri).to eq(citations::PLRM_URI)
+    expect(citation.label).to include(
+      "PLRM 3rd ed.", "shfill", "LanguageLevel 3"
+    )
+  end
+
   it "cites moveto's Guide page at the recorded commit" do
     metadata = YAML.safe_load_file(vocabulary::GUIDE).fetch("guide")
     entry = vocabulary.entry("moveto")

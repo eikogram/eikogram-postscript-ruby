@@ -32,13 +32,7 @@ module Eikogram
         end
 
         def entry(vocabulary_entry)
-          guide = vocabulary_entry.source == :guide
-          uri = guide ? guide_uri(vocabulary_entry.keyword) : override_uri
-          title = if guide
-                    "PostScript Language Guide"
-                  else
-                    override_reason(vocabulary_entry.keyword)
-                  end
+          uri, title = entry_source(vocabulary_entry)
           LensCore::Citation.new(
             uri: uri,
             label: "#{title}: #{vocabulary_entry.keyword}, " \
@@ -47,6 +41,17 @@ module Eikogram
         end
 
         private
+
+        def entry_source(entry)
+          case entry.source
+          when :plrm
+            [PLRM_URI, "PLRM 3rd ed."]
+          when :guide
+            [guide_uri(entry.keyword), "PostScript Language Guide"]
+          when :override
+            [override_uri, override_reason(entry.keyword)]
+          end
+        end
 
         def override_uri
           "https://github.com/eikogram/eikogram-ps-ruby/blob/" \
