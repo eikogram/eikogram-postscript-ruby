@@ -116,6 +116,10 @@ module Eikogram
             end
           end
 
+          class Stop < Operator
+            register_as "stop"
+          end
+
           class Stopped < Operator
             register_as "stopped"
             attr_reader :body

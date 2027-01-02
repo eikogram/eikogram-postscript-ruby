@@ -71,6 +71,57 @@ module Eikogram
           class Count < Operator
             register_as "count", consumes: 0, produces: 1
           end
+
+          class Mark < Operator
+            register_as "mark", produces: 1
+          end
+
+          class Cleartomark < Operator
+            register_as "cleartomark", consumes: nil
+
+            def self.from_operands(stack)
+              depth = (0...stack.length).find do |offset|
+                item = stack.peek(offset)
+                item.is_a?(Computed) && item.operator_keyword == "mark"
+              end
+              (depth + 1).times { stack.pop } if depth
+              new
+            end
+          end
+
+          class Counttomark < Operator
+            register_as "counttomark", produces: 1
+          end
+
+          class Copy < Operator
+            # The count form copies a variable number of objects. The
+            # composite form returns the destination after copying into it.
+            register_as "copy", consumes: nil, produces: 1
+            attr_reader :count, :source, :destination
+
+            def initialize(count: nil, source: nil, destination: nil)
+              @count = count
+              @source = source
+              @destination = destination
+              freeze
+            end
+
+            COMPOSITE_RESULTS = %w[array string dict matrix currentdict].freeze
+
+            def self.from_operands(stack)
+              top = stack.pop
+              return new(count: top.to_i) if top.is_a?(Literals::Number) ||
+                top.is_a?(Numeric)
+
+              # An unresolved count must not consume an unrelated source.
+              if top.is_a?(Computed) &&
+                  !COMPOSITE_RESULTS.include?(top.operator_keyword)
+                return new(count: top)
+              end
+
+              new(source: stack.pop, destination: top)
+            end
+          end
         end
       end
     end

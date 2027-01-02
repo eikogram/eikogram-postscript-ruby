@@ -205,6 +205,114 @@ module Eikogram
               new(value: value, target: target)
             end
           end
+
+          class Array < Operator
+            register_as "array", consumes: 1, produces: 1
+            attr_reader :count
+
+            def initialize(count:)
+              @count = count
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(count: stack.pop_number.to_i)
+            end
+          end
+
+          class Aload < Operator
+            # The array itself is returned above its runtime elements.
+            register_as "aload", consumes: 1, produces: 1
+            attr_reader :array
+
+            def initialize(array:)
+              @array = array
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(array: stack.pop)
+            end
+          end
+
+          class Packedarray < Operator
+            register_as "packedarray", consumes: nil, produces: 1
+            attr_reader :count, :elements
+
+            def initialize(count:, elements:)
+              @count = count
+              @elements = elements.freeze
+              freeze
+            end
+
+            def self.from_operands(stack)
+              count = stack.pop_number.to_i
+              size = count.clamp(0, stack.length)
+              elements = ::Array.new(size) { stack.pop }.reverse
+              new(count: count, elements: elements)
+            end
+          end
+
+          class UnaryOperand < Operator
+            attr_reader :operand
+
+            def initialize(operand:)
+              @operand = operand
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(operand: stack.pop)
+            end
+          end
+
+          class Cvi < UnaryOperand
+            register_as "cvi", consumes: 1, produces: 1
+          end
+
+          class Cvlit < UnaryOperand
+            register_as "cvlit", consumes: 1, produces: 1
+          end
+
+          class Cvn < UnaryOperand
+            register_as "cvn", consumes: 1, produces: 1
+          end
+
+          class Cvr < UnaryOperand
+            register_as "cvr", consumes: 1, produces: 1
+          end
+
+          class Cvx < UnaryOperand
+            register_as "cvx", consumes: 1, produces: 1
+          end
+
+          class Rcheck < UnaryOperand
+            register_as "rcheck", consumes: 1, produces: 1
+          end
+
+          class Wcheck < UnaryOperand
+            register_as "wcheck", consumes: 1, produces: 1
+          end
+
+          class Xcheck < UnaryOperand
+            register_as "xcheck", consumes: 1, produces: 1
+          end
+
+          class Type < UnaryOperand
+            register_as "type", consumes: 1, produces: 1
+          end
+
+          class Setpacking < UnaryOperand
+            register_as "setpacking", consumes: 1
+          end
+
+          class Setglobal < UnaryOperand
+            register_as "setglobal", consumes: 1
+          end
+
+          class Currentglobal < Operator
+            register_as "currentglobal", produces: 1
+          end
         end
       end
     end

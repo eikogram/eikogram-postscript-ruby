@@ -289,6 +289,28 @@ module Eikogram
               freeze
             end
           end
+
+          class Rand < Operator
+            register_as "rand", produces: 1
+          end
+
+          class Rrand < Operator
+            register_as "rrand", produces: 1
+          end
+
+          class Srand < Operator
+            register_as "srand", consumes: 1
+            attr_reader :seed
+
+            def initialize(seed:)
+              @seed = seed
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(seed: stack.pop_number.to_i)
+            end
+          end
         end
       end
     end

@@ -121,6 +121,37 @@ module Eikogram
               freeze
             end
           end
+
+          class Undef < Operator
+            register_as "undef", consumes: 2
+            attr_reader :dict, :key
+
+            def initialize(dict:, key:)
+              @dict = dict
+              @key = key
+              freeze
+            end
+
+            def self.from_operands(stack)
+              key = stack.pop
+              new(dict: stack.pop, key: key)
+            end
+          end
+
+          class Where < Operator
+            # A successful lookup pushes the dictionary and true.
+            register_as "where", consumes: 1, produces: 2
+            attr_reader :key
+
+            def initialize(key:)
+              @key = key
+              freeze
+            end
+
+            def self.from_operands(stack)
+              new(key: stack.pop)
+            end
+          end
         end
       end
     end
