@@ -83,6 +83,72 @@ module Eikogram
             register_as "matrix", consumes: 0, produces: 1
           end
 
+          class Initmatrix < Operator
+            register_as "initmatrix"
+          end
+
+          class MatrixDestination < Operator
+            attr_reader :matrix
+
+            def initialize(matrix:)
+              @matrix = matrix
+              freeze
+            end
+
+            def operand_values = [matrix]
+
+            def self.from_operands(stack)
+              new(matrix: stack.pop)
+            end
+          end
+
+          class Defaultmatrix < MatrixDestination
+            register_as "defaultmatrix", consumes: 1, produces: 1
+          end
+
+          class Identmatrix < MatrixDestination
+            register_as "identmatrix", consumes: 1, produces: 1
+          end
+
+          class Invertmatrix < Operator
+            register_as "invertmatrix", consumes: 2, produces: 1
+            attr_reader :matrix, :destination
+
+            def initialize(matrix:, destination:)
+              @matrix = matrix
+              @destination = destination
+              freeze
+            end
+
+            def operand_values = [matrix, destination]
+
+            def self.from_operands(stack)
+              destination = stack.pop
+              new(matrix: stack.pop, destination: destination)
+            end
+          end
+
+          class Concatmatrix < Operator
+            register_as "concatmatrix", consumes: 3, produces: 1
+            attr_reader :matrix1, :matrix2, :destination
+
+            def initialize(matrix1:, matrix2:, destination:)
+              @matrix1 = matrix1
+              @matrix2 = matrix2
+              @destination = destination
+              freeze
+            end
+
+            def operand_values = [matrix1, matrix2, destination]
+
+            def self.from_operands(stack)
+              destination = stack.pop
+              matrix2 = stack.pop
+              new(matrix1: stack.pop, matrix2: matrix2,
+                  destination: destination)
+            end
+          end
+
           class Currentmatrix < Operator
             register_as "currentmatrix"
           end
