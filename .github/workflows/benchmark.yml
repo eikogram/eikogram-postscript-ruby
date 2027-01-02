@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: "4.1"
           bundler-cache: true
       - run: bundle exec rake bench
       - uses: actions/upload-artifact@v4
