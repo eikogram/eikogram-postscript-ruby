@@ -77,18 +77,30 @@ module Eikogram
           end
         end
 
+        def push_integer_result(stack, value)
+          stack.push(Computed.new(operator_keyword: keyword,
+                                  integer_value: value))
+        end
+        private :push_integer_result
+
         # Language level from the vocabulary for this operator's keyword.
         def language_level
           Vocabulary.level(keyword)
         end
       end
 
-      # Sentinel value the parser pushes onto the operand stack when an
-      # operator's runtime result is unknown at parse time (e.g. the
-      # output of +findfont+, +add+). Carries no semantic value;
-      # its purpose is to keep the parse-stack shape in sync with the
-      # runtime stack so chained operators parse cleanly.
-      Computed = ::Struct.new(:operator_keyword, keyword_init: true) do
+      # Preserve the producer even when an integer result is known. Variable
+      # arity operators such as copy need that value to track the stack.
+      Computed = ::Struct.new(:operator_keyword, :integer_value,
+                              keyword_init: true) do
+        def self.integer(item)
+          case item
+          when Integer then item
+          when Literals::Number then item.value if item.integer?
+          when Computed then item.integer_value
+          end
+        end
+
         def to_s
           "<computed:#{operator_keyword}>"
         end

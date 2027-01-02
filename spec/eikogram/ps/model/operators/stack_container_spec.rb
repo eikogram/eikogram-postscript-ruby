@@ -46,6 +46,27 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     end
   end
 
+  it "loads literal elements in order below the array itself" do
+    body = Eikogram::Ps.parse("[/key 42] aload pop def").body
+
+    expect(body.last.key).to equal(body.first[0])
+    expect(body.last.value).to equal(body.first[1])
+  end
+
+  it "returns the original array above its loaded elements" do
+    body = Eikogram::Ps.parse("/key [] aload def").body
+
+    expect(body.last.key).to equal(body.first)
+    expect(body.last.value).to equal(body[1])
+  end
+
+  it "loads a procedure's elements after conversion to a literal array" do
+    body = Eikogram::Ps.parse("{ /key 42 } cvlit aload pop def").body
+
+    expect(body.last.key).to equal(body.first.body[0])
+    expect(body.last.value).to equal(body.first.body[1])
+  end
+
   it "packs elements in order and preserves the preceding key" do
     program = Eikogram::Ps.parse("/key 10 20 2 packedarray def")
     packed, definition = program.body.last(2)
@@ -67,6 +88,40 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
 
     expect(body.last.key).to equal(body[0])
     expect(body.last.value).to equal(body[1])
+  end
+
+  [
+    ["1 1 add", "pop pop"],
+    ["1 1 sub", ""],
+    ["1 2 mul", "pop pop"],
+    ["1 2 add 1 sub", "pop pop"],
+    ["count", "pop pop"],
+    ["[1 2] length", "pop pop"],
+    ["(ab) length", "pop pop"],
+    ["4 2 idiv", "pop pop"],
+    ["5 3 mod", "pop pop"],
+  ].each do |count, pops|
+    it "preserves the original operands after #{count} copy #{pops}" do
+      body = Eikogram::Ps.parse("/k 42 #{count} copy #{pops} def").body
+
+      expect(body.last.key).to equal(body.first)
+      expect(body.last.value).to equal(body[1])
+    end
+  end
+
+  it "copies the original objects in order for a computed count" do
+    body = Eikogram::Ps.parse("/k 42 1 1 add copy def def").body
+
+    expect(body[-2]).to have_attributes(key: body.first, value: body[1])
+    expect(body.last).to have_attributes(key: body.first, value: body[1])
+  end
+
+  it "uses the depth of the nearest mark for counttomark copy" do
+    source = "mark 1 mark /key 42 counttomark copy def def"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[-2]).to have_attributes(key: body[3], value: body[4])
+    expect(body.last).to have_attributes(key: body[3], value: body[4])
   end
 
   it "copies only the requested operands in their original order" do
@@ -113,6 +168,21 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     body = Eikogram::Ps.parse("{ 10 10 moveto } cvx exec").body
 
     expect(body.last.operand).to equal(body.first)
+  end
+
+  it "binds a cvlit procedure as a literal array" do
+    body = Eikogram::Ps.parse("/p { stop } cvlit def p").body
+
+    expect(body[-2].value).to be_a(Eikogram::Ps::Model::Literals::ArrayLiteral)
+    expect(body[-2].value.elements).to eq(body[1].body)
+    expect(body.last).not_to be_a(Eikogram::Ps::Model::InvokeProcedure)
+  end
+
+  it "restores the executable procedure when cvx follows cvlit" do
+    body = Eikogram::Ps.parse("/p { stop } cvlit cvx def p").body
+
+    expect(body[-3].operand).to be_a(Eikogram::Ps::Model::Literals::ArrayLiteral)
+    expect(body.last.procedure.body).to eq(body[1].body)
   end
 
   it "passes the original executable procedure to for" do
@@ -162,10 +232,11 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
   end
 
   it "keeps a computed numeric copy count separate from the source" do
-    body = Eikogram::Ps.parse("/k (a) 1 1 add copy pop def").body
+    body = Eikogram::Ps.parse("/k (a) 1 1 add copy pop pop def").body
 
-    expect(body[-3].count.operator_keyword).to eq("add")
+    expect(body[-4].count.operator_keyword).to eq("add")
     expect(body.last.key).to equal(body.first)
+    expect(body.last.value).to equal(body[1])
   end
 
   it "clears through the nearest mark and leaves earlier operands in place" do

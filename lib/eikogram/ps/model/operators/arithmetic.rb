@@ -8,52 +8,45 @@ module Eikogram
           BINARY_DEFAULT = { consumes: 2, produces: 1 }.freeze
           UNARY_DEFAULT = { consumes: 1, produces: 1 }.freeze
 
-          class Add < Operator
+          # Retain exact integer results for variable-arity consumers. A
+          # numeric fallback for an unresolved operand is never a known zero.
+          class IntegerBinary < Operator
+            attr_reader :operand_a, :operand_b
+
+            def self.from_operands(stack)
+              right = Computed.integer(stack.peek)
+              left = Computed.integer(stack.peek(1))
+              result = calculate(left, right) if left && right
+              b = stack.pop_number
+              a = stack.pop_number
+              new(operand_a: a, operand_b: b, result: result)
+            end
+
+            def initialize(operand_a:, operand_b:, result: nil)
+              @operand_a = operand_a
+              @operand_b = operand_b
+              @result = result if result&.between?(-2**31, (2**31) - 1)
+              freeze
+            end
+
+            def push_results(stack)
+              push_integer_result(stack, @result)
+            end
+          end
+
+          class Add < IntegerBinary
             register_as "add", **BINARY_DEFAULT
-            def self.from_operands(stack)
-              b = stack.pop_number
-              a = stack.pop_number
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
-
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            def self.calculate(left, right) = left + right
           end
 
-          class Sub < Operator
+          class Sub < IntegerBinary
             register_as "sub", **BINARY_DEFAULT
-            def self.from_operands(stack)
-              b = stack.pop_number
-              a = stack.pop_number
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
-
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            def self.calculate(left, right) = left - right
           end
 
-          class Mul < Operator
+          class Mul < IntegerBinary
             register_as "mul", **BINARY_DEFAULT
-            def self.from_operands(stack)
-              b = stack.pop_number
-              a = stack.pop_number
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
-
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
-            end
+            def self.calculate(left, right) = left * right
           end
 
           class Div < Operator
@@ -72,35 +65,29 @@ module Eikogram
             end
           end
 
-          class Idiv < Operator
-            register_as "idiv", **BINARY_DEFAULT
-            def self.from_operands(stack)
-              b = stack.pop_number.to_i
-              a = stack.pop_number.to_i
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
-
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
+          class IntegerDivision < IntegerBinary
+            def initialize(operand_a:, operand_b:, result: nil)
+              super(operand_a: operand_a.to_i, operand_b: operand_b.to_i,
+                    result: result)
             end
           end
 
-          class Mod < Operator
-            register_as "mod", **BINARY_DEFAULT
-            def self.from_operands(stack)
-              b = stack.pop_number.to_i
-              a = stack.pop_number.to_i
-              new(operand_a: a, operand_b: b)
-            end
-            attr_reader :operand_a, :operand_b
+          class Idiv < IntegerDivision
+            register_as "idiv", **BINARY_DEFAULT
 
-            def initialize(operand_a:, operand_b:)
-              @operand_a = operand_a
-              @operand_b = operand_b
-              freeze
+            def self.calculate(left, right)
+              return if right.zero?
+
+              # PostScript truncates toward zero, including negative quotients.
+              (left - left.remainder(right)) / right
+            end
+          end
+
+          class Mod < IntegerDivision
+            register_as "mod", **BINARY_DEFAULT
+
+            def self.calculate(left, right)
+              left.remainder(right) unless right.zero?
             end
           end
 

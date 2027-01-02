@@ -87,20 +87,28 @@ module Eikogram
 
           class Count < Operator
             register_as "count", consumes: 0, produces: 1
+
+            def push_results(stack)
+              push_integer_result(stack, stack.length)
+            end
           end
 
           class Mark < Operator
             register_as "mark", produces: 1
+
+            def self.depth(stack)
+              (0...stack.length).find do |offset|
+                item = stack.peek(offset)
+                item.is_a?(Computed) && item.operator_keyword == "mark"
+              end
+            end
           end
 
           class Cleartomark < Operator
             register_as "cleartomark", consumes: nil
 
             def self.from_operands(stack)
-              depth = (0...stack.length).find do |offset|
-                item = stack.peek(offset)
-                item.is_a?(Computed) && item.operator_keyword == "mark"
-              end
+              depth = Mark.depth(stack)
               (depth + 1).times { stack.pop } if depth
               new
             end
@@ -108,6 +116,10 @@ module Eikogram
 
           class Counttomark < Operator
             register_as "counttomark", produces: 1
+
+            def push_results(stack)
+              push_integer_result(stack, Mark.depth(stack))
+            end
           end
 
           class Copy < Operator
@@ -133,15 +145,14 @@ module Eikogram
 
             def self.from_operands(stack)
               top = stack.pop
-              if top.is_a?(Literals::Number) || top.is_a?(Numeric)
-                return copy_items(stack, top.to_i)
+              if computed_count?(top) || top.is_a?(Literals::Number) ||
+                  top.is_a?(Numeric)
+                count = top.is_a?(Computed) ? top : top.to_i
+                copy_items(stack, Computed.integer(count))
+                return new(count: count)
               end
 
-              operator = if computed_count?(top)
-                           new(count: top)
-                         else
-                           new(source: stack.pop, destination: top)
-                         end
+              operator = new(source: stack.pop, destination: top)
               stack.push(Computed.new(operator_keyword: registered_keyword))
               operator
             end
@@ -152,11 +163,10 @@ module Eikogram
             end
 
             def self.copy_items(stack, count)
+              return unless count&.between?(1, stack.length)
+
               # Each push moves the next original into the same offset.
-              if count.between?(1, stack.length)
-                count.times { stack.push(stack.peek(count - 1)) }
-              end
-              new(count: count)
+              count.times { stack.push(stack.peek(count - 1)) }
             end
 
             private_class_method :copy_items, :computed_count?

@@ -17,6 +17,20 @@ module Eikogram
             def self.from_operands(stack)
               new(operand: stack.pop)
             end
+
+            def push_results(stack)
+              size = case operand
+                     when Literals::ArrayLiteral, Literals::Procedure
+                       operand.length
+                     when Literals::StringLiteral, Literals::HexLiteral
+                       operand.bytes.bytesize
+                     when Literals::Dictionary
+                       operand.entries.length
+                     when Literals::Name
+                       operand.value.bytesize
+                     end
+              push_integer_result(stack, size)
+            end
           end
 
           class Get < Operator
@@ -221,8 +235,7 @@ module Eikogram
           end
 
           class Aload < Operator
-            # The array itself is returned above its runtime elements.
-            register_as "aload", consumes: 1, produces: 1
+            register_as "aload", consumes: 1, produces: nil
             attr_reader :array
 
             def initialize(array:)
@@ -232,6 +245,14 @@ module Eikogram
 
             def self.from_operands(stack)
               new(array: stack.pop)
+            end
+
+            def push_results(stack)
+              if array.is_a?(Literals::ArrayLiteral) ||
+                  array.is_a?(Literals::Procedure)
+                array.each { |element| stack.push(element) }
+              end
+              stack.push(array)
             end
           end
 
@@ -270,15 +291,26 @@ module Eikogram
             register_as "cvi", consumes: 1, produces: 1
           end
 
-          # Changing executability preserves the object. Names carry the
-          # attribute explicitly, so leave the source token immutable.
+          # Keep the source token intact. The parse stack represents
+          # executable arrays as procedures and literal arrays as data.
           class ExecutionAttribute < UnaryOperand
             def push_results(stack)
-              if operand.is_a?(Literals::Name)
-                name = Literals::Name.new(operand.value, literal: is_a?(Cvlit))
-                stack.push(name)
+              stack.push(result)
+            end
+
+            private
+
+            def result
+              value = operand
+              case value
+              when Literals::Name
+                Literals::Name.new(value.value, literal: is_a?(Cvlit))
+              when Literals::Procedure
+                is_a?(Cvlit) ? Literals::ArrayLiteral.new(value.body) : value
+              when Literals::ArrayLiteral
+                is_a?(Cvx) ? Literals::Procedure.new(value.elements) : value
               else
-                stack.push(operand)
+                value
               end
             end
           end
