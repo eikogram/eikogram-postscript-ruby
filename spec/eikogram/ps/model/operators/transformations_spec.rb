@@ -6,9 +6,26 @@ RSpec.describe Eikogram::Ps::Model::Operators::Transformations do
   let(:stack) { Eikogram::Ps::Source::OperandStack.new }
 
   matrices = ["", " [1 0 0 1 5 7]"]
+  matrix_expressions = [
+    "matrix defaultmatrix",
+    "matrix identmatrix",
+    "[1 0 0 1 5 7] matrix invertmatrix",
+    "[1 0 0 1 5 7] [2 0 0 2 0 0] matrix concatmatrix",
+  ]
+
   %w[transform itransform dtransform idtransform].each do |keyword|
     describe keyword do
       let(:operator_class) { described_class.const_get(keyword.capitalize) }
+
+      matrix_expressions.each do |expression|
+        it "keeps both coordinates and the result of #{expression}" do
+          op = Eikogram::Ps.parse("10 20 #{expression} #{keyword}").body.last
+
+          expect(op).to have_attributes(x: 10.0, y: 20.0)
+          expect(op.matrix).to be_a(Eikogram::Ps::Model::Computed)
+          expect(op.matrix.operator_keyword).to eq(expression.split.last)
+        end
+      end
 
       it "consumes two coordinates and a computed matrix and returns a pair" do
         matrix = Eikogram::Ps::Model::Computed.new(

@@ -17,6 +17,13 @@ RSpec.describe OperatorInventory do
                          "Run bundle exec rake vocabulary:doc"
   end
 
+  it "lists a typed inventory row for every modeled operator" do
+    rows = File.readlines(described_class::DOC)
+      .grep(/\|`Eikogram::Ps::Model::Operators::/)
+
+    expect(rows.size).to eq(described_class.counters.fetch("modeled"))
+  end
+
   describe "coverage counters" do
     let(:path) { described_class::COVERAGE_DATA }
     let(:committed) { File.read(path) if File.file?(path) }
@@ -77,10 +84,10 @@ RSpec.describe OperatorInventory do
 
   it "reports stable modeled/total counts for each introduction level" do
     expect(described_class.totals_line).to eq(
-      "381 operators; 168 with a gem class; " \
-      "213 represented as UnknownOperator. " \
+      "381 operators; 185 with a gem class; " \
+      "196 represented as UnknownOperator. " \
       "By introduction level (modeled/total): " \
-      "level 1: 119/229, level 2: 44/113, level 3: 5/39.",
+      "level 1: 132/229, level 2: 48/113, level 3: 5/39.",
     )
   end
 

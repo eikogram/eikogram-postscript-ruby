@@ -51,6 +51,23 @@ RSpec.describe Eikogram::Ps::Capability do
       expect(registered - default.names(:operators)).to be_empty
     end
 
+    %i[svg raster].each do |target|
+      it "reports unhandled graphics and page operators for #{target}" do
+        keywords = %w[
+          currentcmykcolor currentdash currentgray currenthsbcolor
+          currentlinecap currentlinejoin currentlinewidth currentmiterlimit
+          currentrgbcolor sethalftone concatmatrix defaultmatrix identmatrix
+          initmatrix invertmatrix currentpagedevice setpagedevice
+        ]
+        program = Eikogram::Ps.parse(keywords.join(" "))
+        report = described_class::Report.call(program, target: target)
+
+        expect(report.entries.map(&:keyword)).to match_array(keywords)
+        expect(report.entries.map(&:reason))
+          .to all(start_with("No visit handler"))
+      end
+    end
+
     it "lists only vocabulary keywords" do
       expect(default.names(:operators) - vocabulary).to be_empty
     end

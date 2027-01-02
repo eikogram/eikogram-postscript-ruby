@@ -67,7 +67,7 @@ module Eikogram
             end
 
             def self.matrix?(value)
-              return value.operator_keyword == "matrix" if value.is_a?(Computed)
+              return value.matrix? if value.is_a?(Computed)
 
               value.is_a?(Literals::ArrayLiteral) && numeric_count(value) == 6
             end
