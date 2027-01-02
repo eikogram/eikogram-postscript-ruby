@@ -10,6 +10,28 @@ RSpec.describe Eikogram::Ps::LensReport do
     Eikogram::Ps.validate(source, engine: :ruby, **options)
   end
 
+  let(:missing_dependency_script) do
+    <<~RUBY
+      require "eikogram/ps"
+      abort "eager LensCore load" if defined?(LensCore)
+      module MissingLensCore
+        def require(path)
+          raise LoadError, "unavailable lens_core" if path == "lens_core"
+          super
+        end
+      end
+      Kernel.prepend(MissingLensCore)
+      Eikogram::Ps.parse("0 0 moveto")
+      begin
+        Eikogram::Ps.validate("0 0 moveto", engine: :ruby)
+      rescue Eikogram::Ps::Error => e
+        puts e.message
+      else
+        abort "expected Eikogram::Ps::Error"
+      end
+    RUBY
+  end
+
   it "documents every requirement ID in the README validation section" do
     readme = File.read(File.expand_path("../../../README.adoc", __dir__))
     validation = readme.partition("== Validation\n").last.split("\n== ").first
@@ -80,28 +102,6 @@ RSpec.describe Eikogram::Ps::LensReport do
   def expect_schema_valid(json)
     schema = JSONSchemer.schema(LensCore::Schema.document)
     expect(schema.validate(JSON.parse(json)).to_a).to be_empty
-  end
-
-  let(:missing_dependency_script) do
-    <<~RUBY
-      require "eikogram/ps"
-      abort "eager LensCore load" if defined?(LensCore)
-      module MissingLensCore
-        def require(path)
-          raise LoadError, "unavailable lens_core" if path == "lens_core"
-          super
-        end
-      end
-      Kernel.prepend(MissingLensCore)
-      Eikogram::Ps.parse("0 0 moveto")
-      begin
-        Eikogram::Ps.validate("0 0 moveto", engine: :ruby)
-      rescue Eikogram::Ps::Error => e
-        puts e.message
-      else
-        abort "expected Eikogram::Ps::Error"
-      end
-    RUBY
   end
 
   it "identifies the producer and profile and accepts Level 1 moveto" do
