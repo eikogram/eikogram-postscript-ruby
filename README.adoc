@@ -141,7 +141,8 @@ points (`Eikogram::Ps.validate_file(path, ...)` reads the file as
 bytes). The lens defines one profile per target language level —
 `postscript-level-1`, `postscript-level-2` and `postscript-level-3` — and the
 requirement IDs `postscript.grammar.syntax`,
-`postscript.level.operator-available` and `postscript.vocabulary.known-name`.
+`postscript.level.operator-available`, `postscript.vocabulary.known-name`
+and `postscript.vocabulary.modelled-operator`.
 `lens_core` is a runtime dependency of the gem and needs Ruby >= 3.1. It loads
 lazily, so parsing and serialization remain usable without it. If it cannot
 load, validation raises `Eikogram::Ps::Error` with the dependency
@@ -165,7 +166,9 @@ Grammar errors stop validation before model checks. Level findings cite
 the operator's vocabulary source and use the same explicit-level, header
 and default rules as `Eikogram::Ps.level_violations`. For invalid grammar,
 the profile uses the explicit level or defaults to Level 3. Unknown names
-produce warnings; warnings alone do not make `valid` false. This static
+and vocabulary operators without a typed class produce distinct warnings.
+The latter include the keyword, required language level, line, column and
+byte offset. Warnings alone do not make `valid` false. This static
 check recognizes `def` bindings but does not simulate execution or
 dictionary scope, and shares the model limitations described above.
 

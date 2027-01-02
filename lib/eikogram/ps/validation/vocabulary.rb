@@ -9,23 +9,41 @@ module Eikogram
       module Vocabulary
         class << self
           def unknown_names(program)
-            names = {}
-            bindings = {}
-            program.body.each { |node| walk(node, names, bindings) }
-            names.keys.reject { |name| bindings.key?(name) }.freeze
+            names = []
+            each_finding(program) do |node, entry|
+              names << node.keyword unless entry
+            end
+            names.freeze
+          end
+
+          # Report every unmodelled occurrence, but only the first use of
+          # each unbound name outside the vocabulary.
+          def each_finding(program)
+            operators = []
+            excluded = {}
+            program.body.each { |node| walk(node, operators, excluded) }
+            operators.each do |node|
+              entry = Model::Vocabulary.entry(node.keyword)
+              unless entry
+                next if excluded.key?(node.keyword)
+
+                excluded[node.keyword] = true
+              end
+              yield node, entry
+            end
           end
 
           private
 
-          def walk(node, names, bindings)
+          def walk(node, operators, bindings)
             case node
             when Model::UnknownOperator
-              names[node.keyword] = true unless Model::Vocabulary.entry(node.keyword)
+              operators << node
             when Model::Operators::Dictionary::Def
               key = node.key
               bindings[key.value] = true if key.is_a?(Model::Literals::Name)
             else
-              children(node).each { |child| walk(child, names, bindings) }
+              children(node).each { |child| walk(child, operators, bindings) }
             end
           end
 

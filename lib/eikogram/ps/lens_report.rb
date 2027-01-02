@@ -10,6 +10,7 @@ module Eikogram
         grammar: "postscript.grammar.syntax",
         level: "postscript.level.operator-available",
         unknown_name: "postscript.vocabulary.known-name",
+        unmodelled_operator: "postscript.vocabulary.modelled-operator",
       }.freeze
 
       class << self
@@ -59,18 +60,27 @@ module Eikogram
         def context(diagnostic, level, engine)
           case diagnostic.kind
           when :grammar
-            { line: diagnostic.line, column: diagnostic.column,
-              offset: diagnostic.offset, rule: diagnostic.rule,
-              expected: diagnostic.expected, engine: engine }
+            coordinates(diagnostic).merge(rule: diagnostic.rule,
+                                          expected: diagnostic.expected,
+                                          engine: engine)
           when :level
-            { "keyword" => diagnostic.entry.keyword,
-              "required_level" => diagnostic.entry.level,
-              "target_level" => level }
+            operator_context(diagnostic.entry).merge(target_level: level)
+          when :unmodelled_operator
+            operator_context(diagnostic.entry).merge(coordinates(diagnostic))
           when :unknown_name
             # The internal Diagnostic has no keyword field; Vocabulary's name
             # is carried verbatim after this prefix by Validator.
             { "keyword" => diagnostic.message.delete_prefix("Unknown name: ") }
           end
+        end
+
+        def operator_context(entry)
+          { keyword: entry.keyword, required_level: entry.level }
+        end
+
+        def coordinates(diagnostic)
+          { line: diagnostic.line, column: diagnostic.column,
+            offset: diagnostic.offset }
         end
 
         def json_value(value)

@@ -16,8 +16,10 @@ module Eikogram
 
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
-        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil)
+        def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil,
+                       &on_unknown)
           @tokens = tokens
+          @on_unknown = on_unknown
           @header_boundary = header_boundary unless in_body
           @header_end = in_body ? 0 : (@header_boundary&.line || Float::INFINITY)
           @last_document_token = tokens.last unless in_body
@@ -31,8 +33,8 @@ module Eikogram
           @recursion_depth = depth
         end
 
-        def self.build(tokens)
-          new(tokens).build
+        def self.build(tokens, &)
+          new(tokens, &).build
         end
 
         def build
@@ -252,7 +254,8 @@ module Eikogram
 
           program = AstBuilder.new(sub_tokens, in_body: true,
                                                depth: recursion_depth + 1,
-                                               reader_boundaries: reader_boundaries).build
+                                               reader_boundaries: reader_boundaries,
+                                               &@on_unknown).build
           # A composite occupies one statement in the enclosing body.
           program.dsc_comments.each { |comment| append_dsc(comment.text) }
           return program.body unless collected
@@ -279,6 +282,7 @@ module Eikogram
           operator_class = Model::Operators[keyword]
           unless operator_class
             unknown = Model::UnknownOperator.new(keyword: keyword)
+            @on_unknown&.call(unknown, token)
             @body << unknown
             collected << unknown
             return 1

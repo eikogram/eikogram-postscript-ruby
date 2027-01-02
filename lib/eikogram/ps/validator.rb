@@ -23,20 +23,42 @@ module Eikogram
                     level || 3]
           end
 
-          program = Source.parse(source, engine: engine)
+          tokens = {}.compare_by_identity
+          program = Source.parse(source, engine: engine) do |node, token|
+            tokens[node] = token
+          end
           level = resolved_level(program, level)
           diagnostics = level_diagnostics(program, level)
-          diagnostics.concat(unknown_diagnostics(program))
+          diagnostics.concat(vocabulary_diagnostics(program, source, tokens))
           [Validation::Report.new(diagnostics: diagnostics), level]
         end
 
-        def unknown_diagnostics(program)
-          Validation::Vocabulary.unknown_names(program).map do |name|
-            Diagnostic.new(
-              code: :unknown_name, kind: :unknown_name,
-              severity: :warning, message: "Unknown name: #{name}"
-            )
+        def vocabulary_diagnostics(program, source, tokens)
+          warnings = []
+          lines = nil
+          Validation::Vocabulary.each_finding(program) do |node, entry|
+            if entry
+              lines ||= Source::NativeLexer::Lines.new(source.b)
+              warnings << unmodelled_operator(entry, tokens.fetch(node), lines)
+            else
+              warnings << Diagnostic.new(
+                code: :unknown_name, kind: :unknown_name,
+                severity: :warning, message: "Unknown name: #{node.keyword}"
+              )
+            end
           end
+          warnings
+        end
+
+        def unmodelled_operator(entry, token, lines)
+          Diagnostic.new(
+            code: :unmodelled_operator, kind: :unmodelled_operator,
+            severity: :warning, entry: entry,
+            message: "Unmodelled operator: #{entry.keyword} " \
+                     "(Level #{entry.level})",
+            line: token.line, column: token.column,
+            offset: lines.offset(token.line, token.column)
+          )
         end
 
         def resolved_level(program, level)

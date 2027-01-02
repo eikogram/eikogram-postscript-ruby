@@ -86,18 +86,45 @@ RSpec.describe Eikogram::Ps::Validator do
     levels = Eikogram::Ps::Validation::Levels
     vocabulary = Eikogram::Ps::Validation::Vocabulary
     allow(levels).to receive(:violations)
-    allow(vocabulary).to receive(:unknown_names).and_call_original
+    allow(vocabulary).to receive(:each_finding).and_call_original
     token = Eikogram::Ps.tokenize("{ unclosed", engine: :ruby).first
     report = validate("{ unclosed", level: 1)
 
     expect(levels).not_to have_received(:violations)
-    expect(vocabulary).not_to have_received(:unknown_names)
+    expect(vocabulary).not_to have_received(:each_finding)
 
     expect(report.diagnostics.size).to eq(1)
     expect(report.diagnostics.find(&:error?).to_h).to include(
       "kind" => "grammar", "severity" => "error",
       "context" => include("line" => token.line, "column" => token.column,
                            "offset" => token.column - 1, "engine" => "ruby")
+    )
+  end
+
+  it "warns once about an unmodelled vocabulary operator at its token" do
+    report = validate("[1 2] aload")
+
+    expect(report.valid).to be(true)
+    expect(report.diagnostics).to contain_exactly(
+      have_attributes(
+        kind: "unmodelled-operator", severity: "warning",
+        context: { "keyword" => "aload", "required_level" => 1,
+                   "line" => 1, "column" => 7, "offset" => 6 }
+      ),
+    )
+  end
+
+  it "distinguishes nested operator occurrences from unknown names" do
+    report = validate("mystery_name\r\n{ aload aload }")
+
+    expect(report.diagnostics.map(&:kind))
+      .to eq(%w[unknown-name unmodelled-operator unmodelled-operator])
+    contexts = report.diagnostics.drop(1).map(&:context)
+    expect(contexts).to match(
+      [
+        include("line" => 2, "column" => 3, "offset" => 16),
+        include("line" => 2, "column" => 9, "offset" => 22),
+      ],
     )
   end
 
