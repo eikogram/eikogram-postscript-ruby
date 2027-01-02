@@ -76,8 +76,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     aload:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     anchorsearch:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
@@ -97,8 +97,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     array:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor handles array literals but does not implement the array allocation operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor handles array literals but does not implement the array allocation operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     ashow:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -169,8 +169,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     cleartomark:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     clip:
       svg: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
       raster: {status: approximate, reason: "Only the innermost clip path is applied; nested clips are not intersected.", source: lib/postsvg/visitors/ps_visitor/painting.rb}
@@ -202,8 +202,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     copy:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     copypage:
       svg: {status: dropped, reason: "No-op: SVG output is a single canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
       raster: {status: dropped, reason: "No-op: SVG output is a single canvas.", source: lib/postsvg/visitors/ps_visitor/device.rb}
@@ -220,8 +220,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     counttomark:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     cshow:
       svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -268,8 +268,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     currentglobal:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     currentgray:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -346,17 +346,17 @@ entries:
       svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
       raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
     cvi:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     cvlit:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     cvn:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     cvr:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     'cvrs':
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -364,8 +364,8 @@ entries:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/container.rb}
     cvx:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     def:
       svg: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
       raster: {status: full, reason: "Kept on the visitor's runtime dictionary stack.", source: lib/postsvg/visitors/ps_visitor/dictionary.rb}
@@ -658,8 +658,8 @@ entries:
       svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     mark:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     matrix:
       svg: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
       raster: {status: full, reason: "Applied to the current transformation matrix.", source: lib/postsvg/visitors/ps_visitor/transformations.rb}
@@ -700,8 +700,8 @@ entries:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
     packedarray:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     'pathbbox':
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -736,11 +736,11 @@ entries:
       svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
       raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
     rand:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     rcheck:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     rcurveto:
       svg: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
       raster: {status: full, reason: "Converted to SVG path data.", source: lib/postsvg/visitors/ps_visitor/path.rb}
@@ -820,8 +820,8 @@ entries:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
     rrand:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     'run':
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -901,8 +901,8 @@ entries:
       svg: {status: approximate, reason: "Font name and size are kept; the font program is not used.", source: lib/postsvg/visitors/ps_visitor/font.rb}
       raster: {status: approximate, reason: "Font name and size are kept; the font program is not used.", source: lib/postsvg/visitors/ps_visitor/font.rb}
     setglobal:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     setgray:
       svg: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
       raster: {status: full, reason: "Converted to an SVG color.", source: lib/postsvg/visitors/ps_visitor/color.rb}
@@ -937,8 +937,8 @@ entries:
       svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     setpacking:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     setpagedevice:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -1003,8 +1003,8 @@ entries:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
     srand:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     'stack':
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -1021,8 +1021,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     stop:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     stopped:
       svg: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
       raster: {status: full, reason: "Executed by the visitor.", source: lib/postsvg/visitors/ps_visitor/control_flow.rb}
@@ -1063,8 +1063,8 @@ entries:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/arithmetic.rb}
     type:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     uappend:
       svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -1081,8 +1081,8 @@ entries:
       svg: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "No visit handler; an unhandled-operator comment is emitted instead.", source: lib/postsvg/visitors/ps_visitor.rb}
     undef:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     undefinefont:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -1123,11 +1123,11 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     wcheck:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     where:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     widthshow:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
@@ -1144,8 +1144,8 @@ entries:
       svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
       raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
     xcheck:
-      svg: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
-      raster: {status: dropped, reason: "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.", source: lib/postsvg/visitors/ps_visitor.rb}
+      svg: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
+      raster: {status: dropped, reason: "The SVG visitor has no handler for this operator.", source: lib/postsvg/visitors/ps_visitor.rb}
     xor:
       svg: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}
       raster: {status: full, reason: "Evaluated on the visitor's operand stack.", source: lib/postsvg/visitors/ps_visitor/boolean.rb}

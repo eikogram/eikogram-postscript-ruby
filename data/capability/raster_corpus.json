@@ -645,14 +645,14 @@
         {
           "count": 2,
           "keyword": "aload",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor has no handler for this operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
         {
           "count": 4,
           "keyword": "array",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor handles array literals but does not implement the array allocation operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -715,7 +715,7 @@
         {
           "count": 2,
           "keyword": "copy",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor has no handler for this operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -932,7 +932,7 @@
         {
           "count": 2,
           "keyword": "mark",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor has no handler for this operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
@@ -1170,14 +1170,14 @@
         {
           "count": 1,
           "keyword": "type",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor has no handler for this operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         },
         {
           "count": 5,
           "keyword": "where",
-          "reason": "Not a registered operator: it parses as an unknown operator, which the visitor drops with a comment.",
+          "reason": "The SVG visitor has no handler for this operator.",
           "source": "lib/postsvg/visitors/ps_visitor.rb",
           "status": "dropped"
         }

@@ -14,6 +14,11 @@ module Eikogram
 
         MAX_PROC_DEPTH = 64
 
+        SETUP_OPERATORS = %w[
+          begin end currentdict dict def load put undef pop dup exch
+        ].freeze
+        private_constant :SETUP_OPERATORS
+
         ATEND_HEADER = /\A(?:BoundingBox|HiResBoundingBox|Pages):\s*\(atend\)\z/
 
         def initialize(tokens, in_body: false, depth: 0, reader_boundaries: nil,
@@ -27,7 +32,8 @@ module Eikogram
           @dsc_comments = []
           @delimited_readers = {}.compare_by_identity
           @reader_boundaries = in_body ? reader_boundaries : @delimited_readers
-          @dict_stack = [{}] # userdict
+          @permanent_dicts = { "systemdict" => {}, "userdict" => {} }
+          @dict_stack = @permanent_dicts.values
           @dictionary_refs = {}.compare_by_identity
           @header = Model::Program::Header.new
           @recursion_depth = depth
@@ -278,8 +284,8 @@ module Eikogram
           value = lookup_user_definition(keyword)
           if value.is_a?(Model::Literals::Procedure)
             inv = Model::InvokeProcedure.new(name: keyword, procedure: value)
-            @body << inv
-            collected << inv
+            append_statement(inv, collected)
+            apply_procedure(value)
             return 1
           end
 
@@ -293,15 +299,48 @@ module Eikogram
             return 1
           end
 
+          operator = apply_operator(operator_class)
+          append_statement(operator, collected) if operator
+          1
+        end
+
+        def apply_operator(operator_class)
           operator = operator_class.from_operands(@stack)
-          return 1 if operator.nil?
+          return unless operator
 
           operator.push_results(@stack)
-
-          @body << operator
-          collected << operator
           apply_side_effects(operator)
-          1
+          operator
+        end
+
+        # Rebuild operands in the caller's scope for straight-line dictionary
+        # and stack procedures. Never append their statements a second time,
+        # follow recursive calls, or try to execute arbitrary PostScript.
+        def apply_procedure(procedure)
+          return unless procedure.is_a?(Model::Literals::Procedure)
+          return unless setup_procedure?(procedure)
+
+          @stack.reserve_expansion(procedure.length)
+          procedure.each do |node|
+            case node
+            when Model::UnknownOperator
+              reference = named_dictionary(node.keyword)
+              @stack.push(reference) if reference
+            when Model::Operator then apply_operator(node.class)
+            else @stack.push(node)
+            end
+          end
+        end
+
+        def setup_procedure?(procedure)
+          @setup_procedures ||= {}.compare_by_identity
+          @setup_procedures.fetch(procedure) do
+            @setup_procedures[procedure] = procedure.all? do |node|
+              !node.is_a?(Model::Operator) ||
+                node.is_a?(Model::UnknownOperator) ||
+                SETUP_OPERATORS.include?(node.keyword)
+            end
+          end
         end
 
         # Keep mutable bindings out of the AST. A currentdict or where
@@ -313,7 +352,7 @@ module Eikogram
           when Model::Operators::Dictionary::Begin
             @dict_stack << bindings_for(operator.dict)
           when Model::Operators::Dictionary::End
-            @dict_stack.pop if @dict_stack.size > 1
+            @dict_stack.pop if @dict_stack.size > @permanent_dicts.size
           when Model::Operators::Dictionary::Currentdict
             @dictionary_refs[@stack.peek] = @dict_stack.last
           when Model::Operators::Dictionary::Def
@@ -327,7 +366,30 @@ module Eikogram
             bindings_for(operator.dict).delete(dictionary_key(operator.key))
           when Model::Operators::Dictionary::Where
             push_lookup(dictionary_key(operator.key))
+          when Model::Operators::Container::Put
+            return unless dictionary_reference?(operator.operand)
+
+            dict = bindings_for(operator.operand)
+            dict[dictionary_key(operator.key)] = operator.value
+          when Model::Operators::ControlFlow::If
+            apply_branch(operator.condition, operator.body)
+          when Model::Operators::ControlFlow::Ifelse
+            apply_branch(operator.condition, operator.if_body,
+                         operator.else_body)
           end
+        end
+
+        def apply_branch(condition, if_body, else_body = nil)
+          return unless condition.is_a?(Model::Computed)
+
+          case condition.operator_keyword
+          when "true" then apply_procedure(if_body)
+          when "false" then apply_procedure(else_body)
+          end
+        end
+
+        def dictionary_reference?(value)
+          @dictionary_refs.key?(value) || value.is_a?(Model::Literals::Dictionary)
         end
 
         def bindings_for(reference)
@@ -339,12 +401,11 @@ module Eikogram
         # A dictionary name remains a source token even when its target
         # is known well enough for a subsequent begin or undef.
         def named_dictionary(key, value = lookup_user_definition(key))
-          return value if @dictionary_refs.key?(value)
-          return value if value.is_a?(Model::Literals::Dictionary)
-          return unless value.nil? && key == "userdict"
+          return value if dictionary_reference?(value)
+          return unless value.nil? && @permanent_dicts.key?(key)
 
           reference = Model::Computed.new(operator_keyword: key)
-          @dictionary_refs[reference] = @dict_stack.first
+          @dictionary_refs[reference] = @permanent_dicts.fetch(key)
           reference
         end
 
@@ -367,9 +428,12 @@ module Eikogram
 
         def push_lookup(key)
           dict = defining_dictionary(key)
-          if dict || Model::Vocabulary.entry(key)
+          if !dict && Model::Vocabulary.entry(key)
+            dict = @permanent_dicts.fetch("systemdict")
+          end
+          if dict
             reference = Model::Computed.new(operator_keyword: "where")
-            @dictionary_refs[reference] = dict if dict
+            @dictionary_refs[reference] = dict
             @stack.push(reference)
             @stack.push(Model::Computed.new(operator_keyword: "true"))
           else

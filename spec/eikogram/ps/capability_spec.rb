@@ -51,6 +51,22 @@ RSpec.describe Eikogram::Ps::Capability do
       expect(registered - default.names(:operators)).to be_empty
     end
 
+    %i[svg raster].each do |target|
+      it "recognizes the newly modeled operators in #{target} reports" do
+        keywords = %w[
+          aload array cleartomark copy counttomark mark cvi cvlit cvn cvr cvx
+          packedarray rcheck wcheck xcheck type setpacking undef where stop
+          rand rrand srand currentglobal setglobal
+        ]
+        program = Eikogram::Ps.parse(keywords.join(" "))
+        entries = described_class::Report.call(program, target: target).entries
+
+        expect(entries.map(&:keyword)).to match_array(keywords)
+        stale = /not a registered|unknown operator/i
+        expect(entries.map(&:reason)).not_to include(stale)
+      end
+    end
+
     it "lists only vocabulary keywords" do
       expect(default.names(:operators) - vocabulary).to be_empty
     end

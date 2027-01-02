@@ -55,13 +55,17 @@ module Eikogram
         def copy(count)
           return unless count&.between?(1, length)
 
-          @budget.consume(count)
+          reserve_expansion(count)
           @items.concat(@items.last(count))
         end
 
         def load_elements(array)
-          @budget.consume(array.length)
+          reserve_expansion(array.length)
           array.each { |element| push(element) }
+        end
+
+        def reserve_expansion(count)
+          @budget.consume(count)
         end
 
         def push(value)
