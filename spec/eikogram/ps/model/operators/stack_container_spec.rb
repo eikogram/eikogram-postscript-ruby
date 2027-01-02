@@ -53,6 +53,65 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(body.last.value).to equal(body.first[1])
   end
 
+  it "loads the result of an array expression and preserves its source" do
+    source = "%!PS-Adobe-3.0\n%%Creator: Eikogram::Ps\n%%LanguageLevel: 3\n" \
+             "%%EndComments\n[ /key 1 2 add ]\naload\npop\ndef\n" \
+             "showpage\n%%EOF\n"
+    program = Eikogram::Ps.parse(source)
+    array, _, _, definition = program.body
+
+    expect(definition.key).to equal(array[0])
+    expect(definition.value).to have_attributes(operator_keyword: "add",
+                                                integer_value: 3)
+    expect(Eikogram::Ps.serialize(program)).to eq(source)
+  end
+
+  it "loads the computed values of nested arrays in stack order" do
+    body = Eikogram::Ps.parse("[[42 /key exch]] aload pop aload pop def").body
+
+    expect(body.last.key).to equal(body.first[0][1])
+    expect(body.last.value).to equal(body.first[0][0])
+  end
+
+  it "preserves computed array values across cvx and cvlit" do
+    source = "[/key 1 2 add] cvx cvlit aload pop def"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.last.key).to equal(body.first[0])
+    expect(body.last.value.integer_value).to eq(3)
+  end
+
+  it "restores a procedure and its name from a packed array" do
+    body = Eikogram::Ps.parse("/p { stop } 2 packedarray aload pop def p").body
+
+    expect(body[-2]).to have_attributes(key: body[0], value: body[1])
+    expect(body.last).to be_a(Eikogram::Ps::Model::InvokeProcedure)
+    expect(body.last.procedure).to equal(body[1])
+  end
+
+  it "keeps the contents of distinct packed arrays separate" do
+    source = "/a 1 2 packedarray /b 2 2 packedarray aload pop def aload pop def"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[-4]).to have_attributes(key: body[4], value: body[5])
+    expect(body.last).to have_attributes(key: body[0], value: body[1])
+  end
+
+  ["[1 2 add 4]", "3 4 2 packedarray"].each do |array|
+    it "counts the same values that aload would load from #{array}" do
+      body = Eikogram::Ps.parse("#{array} length array").body
+
+      expect(body.last.count).to eq(2)
+    end
+  end
+
+  it "retains the computed array size and random seed" do
+    body = Eikogram::Ps.parse("1 2 add array (42) cvi srand").body
+
+    expect(body[3].count).to eq(3)
+    expect(body.last.seed).to eq(42)
+  end
+
   it "returns the original array above its loaded elements" do
     body = Eikogram::Ps.parse("/key [] aload def").body
 
@@ -390,6 +449,24 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
 
     expect(body.last.key).to equal(body[1])
     expect(body.last.dict.operator_keyword).to eq("currentdict")
+  end
+
+  ["(p)", "<70>"].each do |string|
+    it "uses the name from #{string} cvn when removing a procedure" do
+      source = "/p { stop } def currentdict #{string} cvn undef p"
+      body = Eikogram::Ps.parse(source).body
+
+      expect(body[-2].key).to eq(body.first)
+      expect(body.last).to be_a(Eikogram::Ps::Model::UnknownOperator)
+    end
+  end
+
+  it "uses distinct converted names for procedure definitions" do
+    source = "(p) cvn { stop } def (q) cvn { pop } def p q"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body[-2].procedure).to equal(body[2])
+    expect(body.last.procedure).to equal(body[6])
   end
 
   it "stops resolving a procedure removed from the current dictionary" do

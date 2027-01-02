@@ -25,13 +25,31 @@ module Eikogram
           end
         end
 
-        def initialize(token_count: 0, budget: ExpansionBudget.new(token_count))
+        def initialize(token_count: 0, budget: ExpansionBudget.new(token_count),
+                       arrays: {}.compare_by_identity)
           @budget = budget
+          @arrays = arrays
           @items = []
         end
 
         def nested
-          self.class.new(budget: @budget)
+          self.class.new(budget: @budget, arrays: @arrays)
+        end
+
+        # The AST retains the source expressions. Track their results by
+        # identity so even arrays loaded from another array keep their values.
+        def push_array(reference, values)
+          @arrays[reference] = values.freeze
+          push(reference)
+        end
+
+        def array_values(reference)
+          @arrays.fetch(reference) do
+            case reference
+            when Model::Literals::ArrayLiteral then reference.elements
+            when Model::Literals::Procedure then reference.body
+            end
+          end
         end
 
         def copy(count)

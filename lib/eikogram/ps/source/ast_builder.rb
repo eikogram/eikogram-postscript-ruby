@@ -168,10 +168,12 @@ module Eikogram
           end_index = @composite_ends[start_index]
           return consume_operator(tokens[start_index], collected) unless end_index
 
+          operands = @stack.nested
           elements = sub_build(tokens[(start_index + 1)...end_index],
-                               collected: collected, reader_boundaries: @reader_boundaries)
+                               collected: collected, stack: operands,
+                               reader_boundaries: @reader_boundaries)
           array = Model::Literals::ArrayLiteral.new(elements)
-          @stack.push(array)
+          @stack.push_array(array, operands.to_a)
           append_statement(array, collected)
           end_index - start_index + 1
         end
@@ -243,7 +245,8 @@ module Eikogram
           end_index - start_index + 1
         end
 
-        def sub_build(sub_tokens, collected: nil, reader_boundaries: nil)
+        def sub_build(sub_tokens, collected: nil, reader_boundaries: nil,
+                      stack: @stack.nested)
           # Only arrays inherit the enclosing reader boundaries, matching
           # the lexer's handling of procedures and dictionaries.
           # Count all composites, including empty ones, before descending.
@@ -253,7 +256,7 @@ module Eikogram
           return [] if sub_tokens.empty?
 
           program = AstBuilder.new(sub_tokens, in_body: true,
-                                               stack: @stack.nested,
+                                               stack: stack,
                                                depth: recursion_depth + 1,
                                                reader_boundaries: reader_boundaries).build
           # A composite occupies one statement in the enclosing body.

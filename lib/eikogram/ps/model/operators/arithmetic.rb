@@ -270,7 +270,7 @@ module Eikogram
             end
 
             def self.from_operands(stack)
-              new(seed: stack.pop_number.to_i)
+              new(seed: Computed.integer(stack.pop))
             end
           end
         end

@@ -20,14 +20,14 @@ module Eikogram
 
             def push_results(stack)
               size = case operand
-                     when Literals::ArrayLiteral, Literals::Procedure
-                       operand.length
-                     when Literals::StringLiteral, Literals::HexLiteral
+                     when Literals::StringBytes
                        operand.bytes.bytesize
                      when Literals::Dictionary
                        operand.entries.length
                      when Literals::Name
                        operand.value.bytesize
+                     else
+                       stack.array_values(operand)&.length
                      end
               push_integer_result(stack, size)
             end
@@ -230,7 +230,7 @@ module Eikogram
             end
 
             def self.from_operands(stack)
-              new(count: stack.pop_number.to_i)
+              new(count: Computed.integer(stack.pop))
             end
           end
 
@@ -248,10 +248,8 @@ module Eikogram
             end
 
             def push_results(stack)
-              if array.is_a?(Literals::ArrayLiteral) ||
-                  array.is_a?(Literals::Procedure)
-                stack.load_elements(array)
-              end
+              values = stack.array_values(array)
+              stack.load_elements(values) if values
               stack.push(array)
             end
           end
@@ -271,6 +269,13 @@ module Eikogram
               size = count.to_i.clamp(0, stack.length)
               elements = ::Array.new(size) { stack.pop }.reverse
               new(count: count, elements: elements)
+            end
+
+            def push_results(stack)
+              return super unless count == elements.length
+
+              reference = Computed.new(operator_keyword: keyword)
+              stack.push_array(reference, elements)
             end
           end
 
@@ -306,22 +311,21 @@ module Eikogram
           # executable arrays as procedures and literal arrays as data.
           class ExecutionAttribute < UnaryOperand
             def push_results(stack)
-              stack.push(result)
+              stack.push(result(stack))
             end
 
             private
 
-            def result
+            def result(stack)
               value = operand
               case value
               when Literals::Name
                 Literals::Name.new(value.value, literal: is_a?(Cvlit))
               when Literals::Procedure
                 is_a?(Cvlit) ? Literals::ArrayLiteral.new(value.body) : value
-              when Literals::ArrayLiteral
-                is_a?(Cvx) ? Literals::Procedure.new(value.elements) : value
               else
-                value
+                values = stack.array_values(value) if is_a?(Cvx)
+                values ? Literals::Procedure.new(values) : value
               end
             end
           end
@@ -332,6 +336,12 @@ module Eikogram
 
           class Cvn < UnaryOperand
             register_as "cvn", consumes: 1, produces: 1
+
+            def push_results(stack)
+              return super unless operand.is_a?(Literals::StringBytes)
+
+              stack.push(Literals::Name.new(operand.bytes, literal: true))
+            end
           end
 
           class Cvr < UnaryOperand
