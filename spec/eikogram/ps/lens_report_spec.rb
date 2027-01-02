@@ -16,6 +16,8 @@ RSpec.describe Eikogram::Ps::LensReport do
                             false],
     "mystery_name" => ["unknown-name", "postscript.vocabulary.known-name",
                        true],
+    "aload" => ["unmodelled-operator",
+                "postscript.vocabulary.modelled-operator", true],
   }.each do |source, (kind, requirement, valid)|
     it "renders schema-valid, round-trippable JSON for #{kind}" do
       report = validate(source, level: 1)
@@ -151,8 +153,11 @@ RSpec.describe Eikogram::Ps::LensReport do
   it "uses the same requirement ID for different operator names" do
     report = validate("shfill currentglobal", level: 1)
 
-    expect(report.diagnostics.map(&:requirement_id).uniq)
-      .to eq(["postscript.level.operator-available"])
+    errors, warnings = report.diagnostics.partition(&:error?)
+    expect(errors.map(&:requirement_id))
+      .to eq(["postscript.level.operator-available"] * 2)
+    expect(warnings.map(&:requirement_id))
+      .to eq(["postscript.vocabulary.modelled-operator"])
   end
 
   it "uses entry citations and remediation for level findings" do

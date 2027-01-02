@@ -32,8 +32,10 @@ module Eikogram
       end
 
       # One-shot convenience: PS source -> Model::Program.
-      def parse(source, engine: :ruby)
-        AstBuilder.build(tokenize(mask_preamble(source.to_s), engine: engine))
+      # Yield unknown operators with their tokens for source diagnostics.
+      def parse(source, engine: :ruby, &on_unknown)
+        tokens = tokenize(mask_preamble(source.to_s), engine: engine)
+        AstBuilder.build(tokens, &on_unknown)
       end
 
       # Only consume printer controls and complete PJL lines. A %!PS comment

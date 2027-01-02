@@ -10,6 +10,7 @@ module Eikogram
         grammar: "postscript.grammar.syntax",
         level: "postscript.level.operator-available",
         unknown_name: "postscript.vocabulary.known-name",
+        unmodelled_operator: "postscript.vocabulary.modelled-operator",
       }.freeze
 
       class << self
@@ -66,6 +67,11 @@ module Eikogram
             { "keyword" => diagnostic.entry.keyword,
               "required_level" => diagnostic.entry.level,
               "target_level" => level }
+          when :unmodelled_operator
+            { keyword: diagnostic.entry.keyword,
+              required_level: diagnostic.entry.level,
+              line: diagnostic.line, column: diagnostic.column,
+              offset: diagnostic.offset }
           when :unknown_name
             # The internal Diagnostic has no keyword field; Vocabulary's name
             # is carried verbatim after this prefix by Validator.
