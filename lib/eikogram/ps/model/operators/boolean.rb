@@ -176,18 +176,36 @@ module Eikogram
 
           class Bitshift < Operator
             register_as "bitshift", consumes: 2, produces: 1
+
             def self.from_operands(stack)
+              bits = Computed.integer(stack.peek)
+              input = Computed.integer(stack.peek(1))
               shift = stack.pop_number.to_i
               value = stack.pop_number.to_i
-              new(operand: value, shift: shift)
+              result = evaluate(input, bits) if input && bits
+              new(operand: value, shift: shift, result: result)
             end
             attr_reader :operand, :shift
 
-            def initialize(operand:, shift:)
+            def initialize(operand:, shift:, result: nil)
               @operand = operand
               @shift = shift
+              @result = result
               freeze
             end
+
+            def push_results(stack)
+              push_integer_result(stack, @result)
+            end
+
+            # PostScript shifts a 32-bit word and fills vacant bits with zero.
+            def self.evaluate(input, bits)
+              return 0 if bits.abs >= 32
+
+              word = ((input & 0xffff_ffff) << bits) & 0xffff_ffff
+              word >= 2**31 ? word - (2**32) : word
+            end
+            private_class_method :evaluate
           end
         end
       end

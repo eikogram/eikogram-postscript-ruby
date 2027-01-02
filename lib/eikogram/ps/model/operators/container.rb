@@ -289,6 +289,17 @@ module Eikogram
 
           class Cvi < UnaryOperand
             register_as "cvi", consumes: 1, produces: 1
+
+            def push_results(stack)
+              value = case operand
+                      when Literals::Number then operand.to_i
+                      when Literals::StringLiteral, Literals::HexLiteral
+                        number = Float(operand.bytes, exception: false)
+                        number.to_i if number&.finite?
+                      else Computed.integer(operand)
+                      end
+              push_integer_result(stack, value)
+            end
           end
 
           # Keep the source token intact. The parse stack represents

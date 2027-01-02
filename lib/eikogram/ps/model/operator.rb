@@ -78,6 +78,8 @@ module Eikogram
         end
 
         def push_integer_result(stack, value)
+          # Out-of-range arithmetic results cannot supply an integer count.
+          value = nil unless value&.between?(-2**31, (2**31) - 1)
           stack.push(Computed.new(operator_keyword: keyword,
                                   integer_value: value))
         end

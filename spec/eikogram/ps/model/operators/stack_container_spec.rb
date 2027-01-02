@@ -91,6 +91,17 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
   end
 
   [
+    ["-2 abs", "pop pop"],
+    ["1 3 sub abs", "pop pop"],
+    ["-2 neg", "pop pop"],
+    ["2 ceiling", "pop pop"],
+    ["2 floor", "pop pop"],
+    ["2 round", "pop pop"],
+    ["2 truncate", "pop pop"],
+    ["2.5 cvi", "pop pop"],
+    ["(2) cvi", "pop pop"],
+    ["1 1 bitshift", "pop pop"],
+    ["4 -1 bitshift", "pop pop"],
     ["1 1 add", "pop pop"],
     ["1 1 sub", ""],
     ["1 2 mul", "pop pop"],
@@ -114,6 +125,29 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
 
     expect(body[-2]).to have_attributes(key: body.first, value: body[1])
     expect(body.last).to have_attributes(key: body.first, value: body[1])
+  end
+
+  it "keeps the count producer and both copies after abs" do
+    body = Eikogram::Ps.parse("/k 42 -2 abs copy def def").body
+    copy, copied, original = body.last(3)
+
+    expect(copy.count).to have_attributes(operator_keyword: "abs",
+                                          integer_value: 2)
+    expect(copied).to have_attributes(key: body.first, value: body[1])
+    expect(original).to have_attributes(key: body.first, value: body[1])
+  end
+
+  it "keeps an unresolved abs count distinct from a known zero" do
+    body = Eikogram::Ps.parse("rand abs copy 0 abs copy").body
+
+    expect(body[2].count.integer_value).to be_nil
+    expect(body.last.count.integer_value).to eq(0)
+  end
+
+  it "leaves an overflowing absolute value unresolved" do
+    body = Eikogram::Ps.parse("-2147483648 abs copy").body
+
+    expect(body.last.count.integer_value).to be_nil
   end
 
   it "uses the depth of the nearest mark for counttomark copy" do

@@ -25,7 +25,7 @@ module Eikogram
             def initialize(operand_a:, operand_b:, result: nil)
               @operand_a = operand_a
               @operand_b = operand_b
-              @result = result if result&.between?(-2**31, (2**31) - 1)
+              @result = result
               freeze
             end
 
@@ -91,88 +91,63 @@ module Eikogram
             end
           end
 
-          class Neg < Operator
+          # Rounding operators preserve integer operands. Keep the integer
+          # type separate from pop_number's fallback for unresolved values.
+          class IntegerUnary < Operator
+            attr_reader :operand
+
+            def self.from_operands(stack)
+              integer = Computed.integer(stack.peek)
+              number = stack.pop_number
+              new(operand: integer || number)
+            end
+
+            def initialize(operand:)
+              @operand = operand
+              freeze
+            end
+
+            def push_results(stack)
+              integer = Computed.integer(operand)
+              result = calculate(integer) if integer
+              push_integer_result(stack, result)
+            end
+
+            private
+
+            def calculate(value) = value
+          end
+
+          class Neg < IntegerUnary
             register_as "neg", **UNARY_DEFAULT
-            attr_reader :operand
 
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
+            private
 
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
+            def calculate(value) = -value
           end
 
-          class Abs < Operator
+          class Abs < IntegerUnary
             register_as "abs", **UNARY_DEFAULT
-            attr_reader :operand
 
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
+            private
 
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
+            def calculate(value) = value.abs
           end
 
-          class Ceiling < Operator
+          class Ceiling < IntegerUnary
             register_as "ceiling", **UNARY_DEFAULT
-            attr_reader :operand
-
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
-
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
           end
 
-          class Floor < Operator
+          class Floor < IntegerUnary
             register_as "floor", **UNARY_DEFAULT
-            attr_reader :operand
-
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
-
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
           end
 
-          class Round < Operator
+          class Round < IntegerUnary
             register_as "round", **UNARY_DEFAULT
-            attr_reader :operand
-
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
-
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
           end
 
-          class Truncate < Operator
+          class Truncate < IntegerUnary
             register_as "truncate", **UNARY_DEFAULT
-            attr_reader :operand
-
-            def initialize(operand:)
-              @operand = operand
-              freeze
-            end
-
-            def self.from_operands(stack)
-              new(operand: stack.pop_number)
-            end
           end
 
           class Sqrt < Operator
