@@ -4,6 +4,12 @@ require "spec_helper"
 require "yaml"
 
 RSpec.describe Eikogram::Ps::Model::Vocabulary do
+  let(:guide) { YAML.safe_load_file(described_class::GUIDE).fetch("operators") }
+  let(:overrides) do
+    YAML.safe_load_file(described_class::OVERRIDES).fetch("operators")
+  end
+  let(:plrm) { YAML.safe_load_file(described_class::PLRM).fetch("operators") }
+
   describe ".entry" do
     it "reads moveto from the Guide" do
       entry = described_class.entry("moveto")
@@ -23,7 +29,7 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
       expect(entry.categories).to eq(["font-text"])
     end
 
-    it "includes shfill from the overrides alone" do
+    it "prefers the shfill override to the PLRM" do
       entry = described_class.entry("shfill")
 
       expect(entry.level).to eq(3)
@@ -31,8 +37,19 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
       expect(entry.categories).to eq(["painting"])
     end
 
-    it "uses empty categories when neither file supplies them" do
+    it "preserves the override's empty categories for currentglobal" do
       expect(described_class.entry("currentglobal").categories).to eq([])
+    end
+
+    it "uses the PLRM when an operator has no Guide entry or override" do
+      allow(described_class).to receive(:operators).and_call_original
+      allow(described_class).to receive(:operators)
+        .with(described_class::OVERRIDES).and_return(overrides.except("shfill"))
+
+      entries = described_class.send(:load_entries)
+      expect(entries.fetch("shfill")).to have_attributes(
+        level: 3, categories: ["painting"], source: :plrm,
+      )
     end
 
     it "returns nil for unknown keywords" do
@@ -58,6 +75,15 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
   end
 
   describe ".level" do
+    it "preserves every Guide level, including those supplied by overrides" do
+      guide.each do |keyword, fields|
+        level = fields.fetch("level") || overrides.fetch(keyword).fetch("level")
+        expect(described_class.entry(keyword)).to have_attributes(
+          level: level, categories: fields.fetch("categories"),
+        )
+      end
+    end
+
     it "returns the corrected level for setblackgeneration" do
       expect(described_class.level("setblackgeneration")).to eq(2)
     end
@@ -72,16 +98,30 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
   end
 
   describe ".keywords" do
-    it "returns a frozen, sorted union of both files' operator names" do
-      guide = YAML.safe_load_file(described_class::GUIDE).fetch("operators")
-      overrides =
-        YAML.safe_load_file(described_class::OVERRIDES).fetch("operators")
-      additions = overrides.keys - guide.keys
-      keywords = described_class.keywords
+    let(:keywords) { described_class.keywords }
+
+    it "counts each operator once at its introduction level" do
+      expect(keywords.size).to eq(381)
+      expect(keywords.map { |name| described_class.level(name) }.tally)
+        .to eq(1 => 229, 2 => 113, 3 => 39)
+    end
+
+    it "records the full set of names, levels and categories in the PLRM" do
+      levels = keywords.to_h { |name| [name, described_class.level(name)] }
+
+      expect(plrm.transform_values { |fields| fields.fetch("level") })
+        .to eq(levels)
+      categories = plrm.values.map { |fields| fields.fetch("categories") }
+      expect(categories).to all(be_an(Array).and(satisfy(&:any?)))
+      expect(categories.flatten).to all(a_string_matching(/\S/))
+    end
+
+    it "returns a frozen, sorted union of all three files' operator names" do
+      additions = (overrides.keys | plrm.keys) - guide.keys
 
       expect(guide.size).to eq(163)
       expect(keywords.size).to eq(guide.size + additions.size)
-      expect(keywords).to eq((guide.keys | overrides.keys).sort)
+      expect(keywords).to eq((guide.keys | overrides.keys | plrm.keys).sort)
       expect(keywords).to eq(keywords.sort)
       expect(keywords).to be_frozen
       expect(keywords).to all(be_a(String).and(be_frozen))
@@ -89,7 +129,7 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
   end
 
   describe "gem packaging" do
-    it "includes both vocabulary data files" do
+    it "includes all three vocabulary data files" do
       path = File.expand_path("../../../../eikogram-ps.gemspec",
                               __dir__)
       specification = Gem::Specification.load(path)
@@ -97,6 +137,7 @@ RSpec.describe Eikogram::Ps::Model::Vocabulary do
       expect(specification.files).to include(
         "data/guide_operators.yml",
         "data/operator_overrides.yml",
+        "data/plrm_operators.yml",
       )
     end
   end
