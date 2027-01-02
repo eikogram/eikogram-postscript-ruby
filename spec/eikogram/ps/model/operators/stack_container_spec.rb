@@ -434,6 +434,40 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(body[-2]).to be_a(Eikogram::Ps::Model::UnknownOperator)
   end
 
+  ["1 dict", "<< >>"].each do |dictionary|
+    it "keeps procedures when load reopens #{dictionary}" do
+      source = "/d #{dictionary} def d begin /p { stop } def end " \
+               "/d load begin p end"
+      body = Eikogram::Ps.parse(source).body
+      procedure = body.grep(Eikogram::Ps::Model::Literals::Procedure).first
+
+      expect(body[-4]).to be_a(Eikogram::Ps::Model::Operators::Dictionary::Load)
+      expect(body[-2]).to be_a(Eikogram::Ps::Model::InvokeProcedure)
+      expect(body[-2].procedure).to equal(procedure)
+    end
+  end
+
+  it "shares definitions and removals across separate loads of a dictionary" do
+    source = "/d 1 dict def /d load begin /p { stop } def end " \
+             "d begin p end /d load begin p end /d load /p undef d begin p end"
+    body = Eikogram::Ps.parse(source).body
+
+    expect(body.grep(Eikogram::Ps::Model::InvokeProcedure).map(&:name))
+      .to eq(%w[p p])
+    expect(body[-2]).to be_a(Eikogram::Ps::Model::UnknownOperator)
+  end
+
+  it "uses the nearest dictionary binding when load resolves a shadowed name" do
+    source = "/d 1 dict def d begin /p { stop } def end " \
+             "1 dict begin /d << /p { pop } >> def /d load begin p end end " \
+             "/d load begin p end"
+    body = Eikogram::Ps.parse(source).body
+    calls = body.grep(Eikogram::Ps::Model::InvokeProcedure)
+
+    expect(calls.map { |call| call.procedure.body.first.keyword })
+      .to eq(%w[pop stop])
+  end
+
   it "exposes the outer procedure when undef removes an inner definition" do
     source = "/p { stop } def 1 dict begin /p { pop } def " \
              "currentdict /p undef p end p"

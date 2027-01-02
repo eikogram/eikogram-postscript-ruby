@@ -282,7 +282,8 @@ module Eikogram
 
           operator_class = Model::Operators[keyword]
           unless operator_class
-            push_named_dictionary(keyword, value)
+            reference = named_dictionary(keyword, value)
+            @stack.push(reference) if reference
             unknown = Model::UnknownOperator.new(keyword: keyword)
             @body << unknown
             collected << unknown
@@ -314,6 +315,11 @@ module Eikogram
             @dictionary_refs[@stack.peek] = @dict_stack.last
           when Model::Operators::Dictionary::Def
             @dict_stack.last[dictionary_key(operator.key)] = operator.value
+          when Model::Operators::Dictionary::Load
+            # Keep the load result in the AST, but share the dictionary's
+            # bindings with direct references and other loads.
+            reference = named_dictionary(dictionary_key(operator.key))
+            @dictionary_refs[@stack.peek] = bindings_for(reference) if reference
           when Model::Operators::Dictionary::Undef
             bindings_for(operator.dict).delete(dictionary_key(operator.key))
           when Model::Operators::Dictionary::Where
@@ -329,14 +335,14 @@ module Eikogram
 
         # A dictionary name remains a source token even when its target
         # is known well enough for a subsequent begin or undef.
-        def push_named_dictionary(keyword, value)
-          if @dictionary_refs.key?(value) || value.is_a?(Model::Literals::Dictionary)
-            @stack.push(value)
-          elsif value.nil? && keyword == "userdict"
-            reference = Model::Computed.new(operator_keyword: keyword)
-            @dictionary_refs[reference] = @dict_stack.first
-            @stack.push(reference)
-          end
+        def named_dictionary(key, value = lookup_user_definition(key))
+          return value if @dictionary_refs.key?(value)
+          return value if value.is_a?(Model::Literals::Dictionary)
+          return unless value.nil? && key == "userdict"
+
+          reference = Model::Computed.new(operator_keyword: key)
+          @dictionary_refs[reference] = @dict_stack.first
+          reference
         end
 
         def dictionary_key(key)
