@@ -96,7 +96,7 @@ module Eikogram
           class Copy < Operator
             # The count form copies a variable number of objects. The
             # composite form returns the destination after copying into it.
-            register_as "copy", consumes: nil, produces: 1
+            register_as "copy", consumes: nil, produces: nil
             attr_reader :count, :source, :destination
 
             def initialize(count: nil, source: nil, destination: nil)
@@ -110,9 +110,24 @@ module Eikogram
 
             def self.from_operands(stack)
               top = stack.pop
-              return new(count: top.to_i) if top.is_a?(Literals::Number) ||
-                top.is_a?(Numeric)
+              if top.is_a?(Literals::Number) || top.is_a?(Numeric)
+                return copy_items(stack, top.to_i)
+              end
 
+              operator = from_destination(stack, top)
+              stack.push(Computed.new(operator_keyword: registered_keyword))
+              operator
+            end
+
+            def self.copy_items(stack, count)
+              # Each push moves the next original into the same offset.
+              if count.between?(1, stack.length)
+                count.times { stack.push(stack.peek(count - 1)) }
+              end
+              new(count: count)
+            end
+
+            def self.from_destination(stack, top)
               # An unresolved count must not consume an unrelated source.
               if top.is_a?(Computed) &&
                   !COMPOSITE_RESULTS.include?(top.operator_keyword)
@@ -121,6 +136,7 @@ module Eikogram
 
               new(source: stack.pop, destination: top)
             end
+            private_class_method :copy_items, :from_destination
           end
         end
       end

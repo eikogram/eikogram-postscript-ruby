@@ -62,6 +62,29 @@ RSpec.describe Eikogram::Ps::Model::Operators::Stack do
     expect(body.last).to have_attributes(source: body[3], destination: body[4])
   end
 
+  it "leaves the operands below a zero copy count in place" do
+    body = Eikogram::Ps.parse("/key 42 0 copy def").body
+
+    expect(body.last.key).to equal(body[0])
+    expect(body.last.value).to equal(body[1])
+  end
+
+  it "copies only the requested operands in their original order" do
+    body = Eikogram::Ps.parse("/outer 99 /inner 42 2 copy def def def").body
+    copied, original, outer = body.last(3)
+
+    expect(copied).to have_attributes(key: body[2], value: body[3])
+    expect(original).to have_attributes(key: body[2], value: body[3])
+    expect(outer).to have_attributes(key: body[0], value: body[1])
+  end
+
+  it "leaves a single result for a composite copy" do
+    body = Eikogram::Ps.parse("/key (a) (b) copy def").body
+
+    expect(body.last.key).to equal(body.first)
+    expect(body.last.value.operator_keyword).to eq("copy")
+  end
+
   it "copies into an array constructed on the stack" do
     body = Eikogram::Ps.parse("[1 2] 2 array copy").body
 
