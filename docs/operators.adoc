@@ -26,14 +26,14 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+abs+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Abs`
 |`+add+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Add`
 |`+addglyph+` |font-text |3 |override |`UnknownOperator`
-|`+aload+` |array-string |1 |guide |`UnknownOperator`
+|`+aload+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Aload`
 |`+anchorsearch+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Anchorsearch`
 |`+and+` |relational-boolean |1 |override |`Eikogram::Ps::Model::Operators::Boolean::And`
 |`+arc+` |path-construction |1 |guide |`Eikogram::Ps::Model::Operators::Path::Arc`
 |`+arcn+` |path-construction |1 |guide |`Eikogram::Ps::Model::Operators::Path::Arcn`
 |`+arct+` |path-construction |2 |guide |`Eikogram::Ps::Model::Operators::Path::Arct`
 |`+arcto+` |path-construction |1 |guide |`UnknownOperator`
-|`+array+` |array-string |1 |guide |`UnknownOperator`
+|`+array+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Array`
 |`+ashow+` |font-text |1 |override |`UnknownOperator`
 |`+astore+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Astore`
 |`+atan+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Atan`
@@ -57,7 +57,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+charpath+` |font-text |1 |override |`Eikogram::Ps::Model::Operators::Font::Charpath`
 |`+clear+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Clear`
 |`+cleardictstack+` |dictionary |1 |override |`UnknownOperator`
-|`+cleartomark+` |stack-manipulation |1 |guide |`UnknownOperator`
+|`+cleartomark+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Cleartomark`
 |`+clip+` |painting |1 |guide |`Eikogram::Ps::Model::Operators::Painting::Clip`
 |`+clippath+` |painting |1 |guide |`UnknownOperator`
 |`+cliprestore+` |graphics-state |3 |override |`Eikogram::Ps::Model::Operators::GraphicsState::Cliprestore`
@@ -68,13 +68,13 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+composefont+` |font-text |3 |override |`Eikogram::Ps::Model::Operators::Font::Composefont`
 |`+concat+` |transformations |1 |guide |`Eikogram::Ps::Model::Operators::Transformations::Concat`
 |`+concatmatrix+` |transformations |1 |guide |`UnknownOperator`
-|`+copy+` |stack-manipulation |1 |guide |`UnknownOperator`
+|`+copy+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Copy`
 |`+copypage+` |device-output |1 |override |`Eikogram::Ps::Model::Operators::Device::Copypage`
 |`+cos+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Cos`
 |`+count+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Count`
 |`+countdictstack+` |dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Countdictstack`
 |`+countexecstack+` |control-flow |1 |override |`UnknownOperator`
-|`+counttomark+` |stack-manipulation |1 |guide |`UnknownOperator`
+|`+counttomark+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Counttomark`
 |`+cshow+` |font-text |2 |guide |`Eikogram::Ps::Model::Operators::Font::Cshow`
 |`+currentblackgeneration+` |color |2 |override |`UnknownOperator`
 |`+currentcacheparams+` |interpreter-parameters |2 |override |`UnknownOperator`
@@ -90,7 +90,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+currentfile+` |file-io |1 |override |`UnknownOperator`
 |`+currentflat+` |graphics-state |1 |override |`UnknownOperator`
 |`+currentfont+` |font-text |1 |override |`UnknownOperator`
-|`+currentglobal+` |- |2 |override |`UnknownOperator`
+|`+currentglobal+` |- |2 |override |`Eikogram::Ps::Model::Operators::Container::Currentglobal`
 |`+currentgray+` |graphics-state |1 |guide |`UnknownOperator`
 |`+currentgstate+` |graphics-state |2 |guide |`Eikogram::Ps::Model::Operators::GraphicsState::Currentgstate`
 |`+currenthalftone+` |graphics-state |2 |override |`UnknownOperator`
@@ -116,13 +116,13 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+currentundercolorremoval+` |color |2 |override |`UnknownOperator`
 |`+currentuserparams+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+curveto+` |path-construction |1 |guide |`Eikogram::Ps::Model::Operators::Path::Curveto`
-|`+cvi+` |array-string |1 |guide |`UnknownOperator`
-|`+cvlit+` |array-string |1 |guide |`UnknownOperator`
-|`+cvn+` |array-string |1 |guide |`UnknownOperator`
-|`+cvr+` |array-string |1 |guide |`UnknownOperator`
+|`+cvi+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvi`
+|`+cvlit+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvlit`
+|`+cvn+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvn`
+|`+cvr+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvr`
 |`+cvrs+` |type-conversion |1 |override |`UnknownOperator`
 |`+cvs+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvs`
-|`+cvx+` |array-string, control-flow |1 |guide |`UnknownOperator`
+|`+cvx+` |array-string, control-flow |1 |guide |`Eikogram::Ps::Model::Operators::Container::Cvx`
 |`+def+` |dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Def`
 |`+defaultmatrix+` |transformations |1 |guide |`UnknownOperator`
 |`+definefont+` |font-text |1 |override |`Eikogram::Ps::Model::Operators::Font::Definefont`
@@ -220,7 +220,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+lt+` |relational-boolean |1 |override |`Eikogram::Ps::Model::Operators::Boolean::Lt`
 |`+makefont+` |font-text |1 |override |`UnknownOperator`
 |`+makepattern+` |color |2 |override |`Eikogram::Ps::Model::Operators::Color::Makepattern`
-|`+mark+` |stack-manipulation |1 |guide |`UnknownOperator`
+|`+mark+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Mark`
 |`+matrix+` |transformations |1 |guide |`Eikogram::Ps::Model::Operators::Transformations::Matrix`
 |`+maxlength+` |dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Maxlength`
 |`+mod+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Mod`
@@ -234,7 +234,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+null+` |miscellaneous |1 |override |`UnknownOperator`
 |`+nulldevice+` |device-output |1 |override |`Eikogram::Ps::Model::Operators::Device::Nulldevice`
 |`+or+` |relational-boolean |1 |override |`Eikogram::Ps::Model::Operators::Boolean::Or`
-|`+packedarray+` |array-string |2 |guide |`UnknownOperator`
+|`+packedarray+` |array-string |2 |guide |`Eikogram::Ps::Model::Operators::Container::Packedarray`
 |`+pathbbox+` |path-construction |1 |override |`UnknownOperator`
 |`+pathforall+` |path-construction |1 |override |`UnknownOperator`
 |`+pop+` |stack-manipulation |1 |guide |`Eikogram::Ps::Model::Operators::Stack::Pop`
@@ -246,8 +246,8 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+put+` |array-string, dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Container::Put`
 |`+putinterval+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Putinterval`
 |`+quit+` |control-flow |1 |guide |`Eikogram::Ps::Model::Operators::ControlFlow::Quit`
-|`+rand+` |arithmetic-math |1 |guide |`UnknownOperator`
-|`+rcheck+` |array-string |1 |guide |`UnknownOperator`
+|`+rand+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Rand`
+|`+rcheck+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Rcheck`
 |`+rcurveto+` |path-construction |1 |guide |`Eikogram::Ps::Model::Operators::Path::Rcurveto`
 |`+read+` |file-io |1 |override |`UnknownOperator`
 |`+readhexstring+` |file-io |1 |override |`UnknownOperator`
@@ -274,7 +274,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+rootfont+` |font-text |2 |override |`Eikogram::Ps::Model::Operators::Font::Rootfont`
 |`+rotate+` |transformations |1 |guide |`Eikogram::Ps::Model::Operators::Transformations::Rotate`
 |`+round+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Round`
-|`+rrand+` |arithmetic-math |1 |guide |`UnknownOperator`
+|`+rrand+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Rrand`
 |`+run+` |file-io |1 |override |`UnknownOperator`
 |`+save+` |virtual-memory |1 |override |`UnknownOperator`
 |`+scale+` |transformations |1 |guide |`Eikogram::Ps::Model::Operators::Transformations::Scale`
@@ -301,7 +301,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setfileposition+` |file-io |2 |override |`UnknownOperator`
 |`+setflat+` |graphics-state |1 |override |`UnknownOperator`
 |`+setfont+` |font-text |1 |override |`Eikogram::Ps::Model::Operators::Font::Setfont`
-|`+setglobal+` |- |2 |override |`UnknownOperator`
+|`+setglobal+` |- |2 |override |`Eikogram::Ps::Model::Operators::Container::Setglobal`
 |`+setgray+` |graphics-state |1 |guide |`Eikogram::Ps::Model::Operators::Color::Setgray`
 |`+setgstate+` |graphics-state |2 |guide |`Eikogram::Ps::Model::Operators::GraphicsState::Setgstate`
 |`+sethalftone+` |graphics-state |2 |override |`UnknownOperator`
@@ -313,7 +313,7 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+setmiterlimit+` |graphics-state |1 |guide |`Eikogram::Ps::Model::Operators::GraphicsState::Setmiterlimit`
 |`+setobjectformat+` |file-io |2 |override |`UnknownOperator`
 |`+setoverprint+` |graphics-state |2 |override |`Eikogram::Ps::Model::Operators::GraphicsState::Setoverprint`
-|`+setpacking+` |array-string |2 |override |`UnknownOperator`
+|`+setpacking+` |array-string |2 |override |`Eikogram::Ps::Model::Operators::Container::Setpacking`
 |`+setpagedevice+` |device-output |2 |override |`UnknownOperator`
 |`+setpattern+` |color |2 |override |`Eikogram::Ps::Model::Operators::Color::Setpattern`
 |`+setrgbcolor+` |graphics-state |1 |guide |`Eikogram::Ps::Model::Operators::Color::Setrgbcolor`
@@ -335,13 +335,13 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+showpage+` |device-output |1 |override |`Eikogram::Ps::Model::Operators::Device::Showpage`
 |`+sin+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Sin`
 |`+sqrt+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Sqrt`
-|`+srand+` |arithmetic-math |1 |guide |`UnknownOperator`
+|`+srand+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Srand`
 |`+stack+` |file-io |1 |override |`UnknownOperator`
 |`+start+` |control-flow |1 |override |`UnknownOperator`
 |`+startjob+` |virtual-memory |2 |override |`UnknownOperator`
 |`+status+` |file-io |1 |override |`UnknownOperator`
 |`+statusdict+` |dictionary |1 |override |`UnknownOperator`
-|`+stop+` |control-flow |1 |guide |`UnknownOperator`
+|`+stop+` |control-flow |1 |guide |`Eikogram::Ps::Model::Operators::ControlFlow::Stop`
 |`+stopped+` |control-flow |1 |guide |`Eikogram::Ps::Model::Operators::ControlFlow::Stopped`
 |`+store+` |dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Store`
 |`+string+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::String`
@@ -355,13 +355,13 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+translate+` |transformations |1 |guide |`Eikogram::Ps::Model::Operators::Transformations::Translate`
 |`+true+` |relational-boolean |1 |override |`Eikogram::Ps::Model::Operators::Boolean::True`
 |`+truncate+` |arithmetic-math |1 |guide |`Eikogram::Ps::Model::Operators::Arithmetic::Truncate`
-|`+type+` |array-string |1 |guide |`UnknownOperator`
+|`+type+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Type`
 |`+uappend+` |path-construction |2 |override |`Eikogram::Ps::Model::Operators::Path::Uappend`
 |`+ucache+` |path-construction |2 |override |`Eikogram::Ps::Model::Operators::Path::Ucache`
 |`+ucachestatus+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+ueofill+` |painting |2 |guide |`Eikogram::Ps::Model::Operators::Painting::Ueofill`
 |`+ufill+` |painting |2 |guide |`Eikogram::Ps::Model::Operators::Painting::Ufill`
-|`+undef+` |dictionary |2 |guide |`UnknownOperator`
+|`+undef+` |dictionary |2 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Undef`
 |`+undefinefont+` |font-text |2 |guide |`UnknownOperator`
 |`+undefineresource+` |resource |2 |override |`Eikogram::Ps::Model::Operators::Resource::Undefineresource`
 |`+undefineuserobject+` |virtual-memory |2 |override |`UnknownOperator`
@@ -375,14 +375,14 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 |`+version+` |miscellaneous |1 |override |`UnknownOperator`
 |`+vmreclaim+` |interpreter-parameters |2 |override |`UnknownOperator`
 |`+vmstatus+` |interpreter-parameters |1 |override |`UnknownOperator`
-|`+wcheck+` |array-string |1 |guide |`UnknownOperator`
-|`+where+` |dictionary |1 |guide |`UnknownOperator`
+|`+wcheck+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Wcheck`
+|`+where+` |dictionary |1 |guide |`Eikogram::Ps::Model::Operators::Dictionary::Where`
 |`+widthshow+` |font-text |1 |override |`UnknownOperator`
 |`+write+` |file-io |1 |override |`UnknownOperator`
 |`+writehexstring+` |file-io |1 |override |`UnknownOperator`
 |`+writeobject+` |file-io |2 |override |`UnknownOperator`
 |`+writestring+` |file-io |1 |override |`UnknownOperator`
-|`+xcheck+` |array-string |1 |guide |`UnknownOperator`
+|`+xcheck+` |array-string |1 |guide |`Eikogram::Ps::Model::Operators::Container::Xcheck`
 |`+xor+` |relational-boolean |1 |override |`Eikogram::Ps::Model::Operators::Boolean::Xor`
 |`+xshow+` |font-text |2 |override |`Eikogram::Ps::Model::Operators::Font::Xshow`
 |`+xyshow+` |font-text |2 |override |`Eikogram::Ps::Model::Operators::Font::Xyshow`
@@ -391,4 +391,4 @@ This page is generated; do not edit. Regenerate with `bundle exec rake vocabular
 
 Coverage is grouped by introduction level, not cumulative interpreter support; modeled/total counts registered gem classes against vocabulary entries. Level 1 includes core operators and predefined names from the PLRM section 8.1 operator summary. The Level 2/3 vocabulary includes the operators listed in https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf[PLRM 3rd edition, Appendix A.1 and A.2], including compatibility aliases and Level 3 ProcSet operators (which require their respective resource).
 
-381 operators; 168 with a gem class; 213 represented as UnknownOperator. By introduction level (modeled/total): level 1: 119/229, level 2: 44/113, level 3: 5/39.
+381 operators; 193 with a gem class; 188 represented as UnknownOperator. By introduction level (modeled/total): level 1: 139/229, level 2: 49/113, level 3: 5/39.
