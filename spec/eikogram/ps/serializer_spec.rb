@@ -3,6 +3,16 @@
 require "eikogram/ps"
 
 RSpec.describe Eikogram::Ps::Serializer do
+  it "omits header and body creation dates only in canonical mode" do
+    source = "%%CreationDate: yesterday\n%%+ UTC\n%%EndComments\n" \
+             "%%CreationDate: today\nshowpage\n"
+    program = Eikogram::Ps.parse(source)
+
+    expect(described_class.call(program, canonical: true))
+      .to eq(described_class.call(Eikogram::Ps.parse("showpage\n")))
+    expect(described_class.call(program)).to include("yesterday", "UTC", "today")
+  end
+
   def serialize(program, **opts)
     Eikogram::Ps::Serializer.call(program, **opts)
   end
