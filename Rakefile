@@ -8,3 +8,8 @@ RSpec::Core::RakeTask.new(:spec)
 RuboCop::RakeTask.new
 
 task default: %i[spec rubocop]
+
+desc "Benchmark the Ruby parser on the pinned corpus and write tmp/summary.json"
+task :bench do
+  ruby "benchmark/parse.rb", "--corpus", "--engine", "ruby"
+end
