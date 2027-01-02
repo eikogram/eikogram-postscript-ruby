@@ -1,0 +1,31 @@
+# Upper bounds for both engines, keyed relative to spec/fixtures/.
+# Based on warmed Ruby 3.4 runs on arm64 macOS. Allow ~4x time (20 ms floor),
+# ~1.75x process RSS (KiB) and ~1.5x objects over the slower/larger engine.
+canonical/dictionaries.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1600 }
+canonical/strings.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 900 }
+eps2svg/img.eps: { time_ms: 90, peak_rss_kb: 98304, allocated_objects: 15000 }
+fonts/cff.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 800 }
+fonts/cid.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1200 }
+fonts/cid_fdarray.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1900 }
+fonts/helvetica.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 200 }
+fonts/type0_cmap.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 900 }
+fonts/type1.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1500 }
+ps2svg/colors.ps: { time_ms: 110, peak_rss_kb: 81920, allocated_objects: 9000 }
+ps2svg/example_full.ps: { time_ms: 170, peak_rss_kb: 98304, allocated_objects: 18000 }
+ps2svg/file.ps: { time_ms: 130, peak_rss_kb: 98304, allocated_objects: 22000 }
+ps2svg/img.ps: { time_ms: 1000, peak_rss_kb: 114688, allocated_objects: 150000 }
+ps2svg/new_tests/01_paths.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 4000 }
+ps2svg/new_tests/02_transforms.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 3000 }
+ps2svg/new_tests/03_clipping.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 4000 }
+ps2svg/new_tests/04_text_fonts.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1900 }
+ps2svg/new_tests/05_images.ps: { time_ms: 30, peak_rss_kb: 81920, allocated_objects: 4000 }
+ps2svg/new_tests/06_color_shading.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1800 }
+ps2svg/new_tests/07_patterns.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 2500 }
+ps2svg/new_tests/08_stroke_composite.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1800 }
+ps2svg/new_tests/09_page_device.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1500 }
+ps2svg/new_tests/10_procedures_dicts.ps: { time_ms: 20, peak_rss_kb: 81920, allocated_objects: 1100 }
+ps2svg/new_tests/11_level2_level3.ps: { time_ms: 30, peak_rss_kb: 81920, allocated_objects: 1000 }
+ps2svg/new_tests/12_full_feature_test.ps: { time_ms: 30, peak_rss_kb: 81920, allocated_objects: 4000 }
+ps2svg/prog.ps: { time_ms: 60, peak_rss_kb: 81920, allocated_objects: 10000 }
+img.ps x8: { time_ms: 7500, peak_rss_kb: 212992, allocated_objects: 1200000 }
+img.ps x30: { time_ms: 17500, peak_rss_kb: 475136, allocated_objects: 4480000 }
