@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: "4.1"
       # parsanol is not a dependency of this gem; only this check needs it.
       # Pinned to the compiler that built the vendored artifact (its envelope
       # records compiler_version) — a floating install breaks this check on
