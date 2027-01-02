@@ -3,8 +3,33 @@
 require "eikogram/ps"
 
 RSpec.describe Eikogram::Ps::Serializer do
+  it "omits header and body creation dates only in canonical mode" do
+    source = "%%CreationDate: yesterday\n%%+ UTC\n%%EndComments\n" \
+             "%%CreationDate: today\nshowpage\n"
+    program = Eikogram::Ps.parse(source)
+
+    expect(described_class.call(program, canonical: true))
+      .to eq(described_class.call(Eikogram::Ps.parse("showpage\n")))
+    expect(described_class.call(program)).to include("yesterday", "UTC", "today")
+  end
+
   def serialize(program, **opts)
     Eikogram::Ps::Serializer.call(program, **opts)
+  end
+
+  [" ", "\t"].product(%i[header body]).each do |separator, location|
+    it "omits a colon-less #{location} date after #{separator.inspect}" do
+      date = "%%CreationDate#{separator}2024-01-01\n%%+ 12:00\n%%+ UTC\n"
+      header = "%!PS\n%%CreationDateSource: Writer\n"
+      body = "%%EndComments\nshowpage\n"
+      suffix = "%%Vendor: retained\n"
+      source = location == :header ? header + date + body : header + body + date
+      program = Eikogram::Ps.parse(source + suffix)
+      clean = Eikogram::Ps.parse(header + body + suffix)
+
+      expect(serialize(program, canonical: true)).to eq(serialize(clean))
+      expect(serialize(program)).to include(date)
+    end
   end
 
   [
