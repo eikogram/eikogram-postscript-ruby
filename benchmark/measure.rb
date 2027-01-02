@@ -7,12 +7,13 @@ module ParseBenchmark
   module_function
 
   def measure(source, engine)
+    method = rss_method
     command = [RbConfig.ruby, "-I#{__dir__}/../lib", __FILE__, engine.to_s,
-               rss_method.to_s]
+               method.to_s]
     Open3.popen2(*command) do |input, output, child|
       input.write(source)
       input.close
-      peak = sample_rss(child) if rss_method == :ps
+      peak = sample_rss(child) if method == :ps
       metrics = read_result(output, child)
       metrics["peak_rss_kb"] = peak if peak
       metrics
@@ -28,15 +29,17 @@ module ParseBenchmark
 
   def rss_method
     return :linux if RUBY_PLATFORM.include?("linux")
+    return :unavailable if Gem.win_platform?
+    return :ps if ps_available?
+    return :darwin if RUBY_PLATFORM.include?("darwin")
 
-    @rss_method ||= begin
-      process_rss(Process.pid)
-      :ps
-    rescue Errno::EPERM
-      raise unless RUBY_PLATFORM.include?("darwin")
+    :unavailable
+  end
 
-      :darwin
-    end
+  def ps_available?
+    process_rss(Process.pid).positive?
+  rescue Errno::EPERM, Errno::EACCES, Errno::ENOENT
+    false
   end
 
   def process_rss(pid)
@@ -49,7 +52,8 @@ module ParseBenchmark
       peak = [peak, process_rss(child.pid)].max
       break if child.join(0.01)
     end
-    abort("could not sample peak RSS") if peak.zero?
+    raise "could not sample peak RSS" if peak.zero?
+
     peak
   end
 
@@ -98,6 +102,8 @@ if $PROGRAM_NAME == __FILE__
     metrics[:peak_rss_kb] = Integer(peak)
   when "darwin"
     metrics[:peak_rss_kb] = ParseBenchmark.darwin_peak
+  when "unavailable"
+    metrics[:error] ||= "peak RSS unavailable"
   end
   puts JSON.generate(metrics)
 end
