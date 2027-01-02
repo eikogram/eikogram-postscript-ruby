@@ -168,10 +168,6 @@ module Eikogram
           end
 
           class CoordinateTransform < Operator
-            MATRIX_RESULTS = %w[
-              matrix defaultmatrix identmatrix invertmatrix concatmatrix
-            ].freeze
-
             attr_reader :x, :y, :matrix
 
             def initialize(x:, y:, matrix: nil)
@@ -192,9 +188,7 @@ module Eikogram
             end
 
             def self.matrix?(value)
-              if value.is_a?(Computed)
-                return MATRIX_RESULTS.include?(value.operator_keyword)
-              end
+              return value.matrix? if value.is_a?(Computed)
 
               value.is_a?(Literals::ArrayLiteral) || value.is_a?(Array)
             end

@@ -179,6 +179,47 @@ RSpec.describe Eikogram::Ps::Model::Operators::Painting do
       end
     end
 
+    matrix_expressions = [
+      "matrix identmatrix",
+      "matrix defaultmatrix",
+      "[1 0 0 1 5 7] matrix invertmatrix",
+      "[1 0 0 1 5 7] [2 0 0 2 0 0] matrix concatmatrix",
+    ]
+    %w[ustroke ustrokepath].each do |keyword|
+      matrix_expressions.each do |expression|
+        it "binds #{expression} above the user path for #{keyword}" do
+          source = "42 false upath #{expression} #{keyword} setgray"
+          program = Eikogram::Ps.parse(source)
+          op = program.body[-2]
+
+          expect(op.userpath.operator_keyword).to eq("upath")
+          expect(op.matrix.operator_keyword).to eq(expression.split.last)
+          expect(program.body.last.gray).to eq(42)
+        end
+      end
+    end
+
+    matrix_expressions.each do |expression|
+      it "keeps the point below the path and #{expression} for inustroke" do
+        source = "3 4 false upath #{expression} inustroke"
+        op = Eikogram::Ps.parse(source).body.last
+
+        expect(op.point).to eq([3.0, 4.0])
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(op.matrix.operator_keyword).to eq(expression.split.last)
+      end
+
+      it "keeps the probe below the path and #{expression} for inustroke" do
+        source = "[] false upath #{expression} inustroke"
+        program = Eikogram::Ps.parse(source)
+        op = program.body.last
+
+        expect(op.probe).to be(program.body.first)
+        expect(op.userpath.operator_keyword).to eq("upath")
+        expect(op.matrix.operator_keyword).to eq(expression.split.last)
+      end
+    end
+
     %w[ustroke ustrokepath].each do |keyword|
       it "keeps a calculated matrix above the path for #{keyword}" do
         source = "42 false upath [1 0 0 1 2 3 add 0] #{keyword} setgray"
