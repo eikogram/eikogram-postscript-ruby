@@ -1,0 +1,37 @@
+name: benchmark
+
+'on':
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: bundle exec rake bench
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'schedule'
+        with:
+          name: bench-summary
+          path: tmp/summary.json
+          if-no-files-found: error
+      - name: Check parse budgets
+        run: bundle exec ruby benchmark/check_budgets.rb tmp/summary.json
+        continue-on-error: >-
+          ${{ github.event_name == 'pull_request' &&
+          contains(github.event.pull_request.labels.*.name, 'perf-budget-override') }}
